@@ -15,6 +15,10 @@ import {
     SyncOutlined,
 } from '@ant-design/icons-vue'
 
+definePageMeta({
+    middleware: 'auth-user',
+})
+
 const router = useRouter()
 const authStore = useAuthStore()
 
@@ -31,7 +35,7 @@ const {
     immediate: !!userEmail.value,
 })
 
-console.log(myTickets);
+console.log(myTickets)
 
 const goBack = () => router.push('/')
 
@@ -39,7 +43,7 @@ const isQrModalOpen = ref(false)
 const selectedTicket = ref(null)
 
 const handleTicketClick = (ticket) => {
-    console.log(ticket);
+    console.log(ticket)
     if (ticket.is_used) return
 
     Modal.confirm({
@@ -404,14 +408,13 @@ const handleTicketClick = (ticket) => {
         columns: 1;
     }
 }
-
 </style>
 
 <style lang="scss">
 // Modal
 .celestial-qr-modal {
     & .ant-modal-content {
-        background: #001c36; 
+        background: #001c36;
         border: 1px solid rgba($color-gold, 0.3);
         border-radius: 32px;
         padding: 0;
