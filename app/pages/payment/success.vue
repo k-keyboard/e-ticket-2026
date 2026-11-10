@@ -1,6 +1,10 @@
 <script setup>
 import { CheckCircleFilled, ArrowRightOutlined, HomeOutlined, LoadingOutlined } from '@ant-design/icons-vue'
 
+definePageMeta({
+    middleware: 'auth-user',
+})
+
 const route = useRoute()
 const sessionId = route.query.session_id
 

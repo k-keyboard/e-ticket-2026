@@ -10,8 +10,10 @@ export default defineEventHandler(async (event) => {
   const formData = await readMultipartFormData(event)
   if (!formData) throw createError({ statusCode: 400, message: 'No data provided' })
 
-  // ที่เก็บไฟล์ตามที่คุณกำหนด (ออกไปนอก project folder 1 ชั้น)
-  const uploadDir = path.resolve(process.cwd(), '../uploads_data/articles')
+  for (const item of formData) {
+    if (item.name && item.filename) validateUploadedImage(item.filename, item.data)
+  }
+  const uploadDir = getUploadPath(event, 'articles')
   if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true })
 
   const data: any = {}
@@ -21,7 +23,7 @@ export default defineEventHandler(async (event) => {
   for (const item of formData) {
     if (item.name && item.filename && item.data) {
       // จัดการไฟล์รูปภาพ
-      const ext = path.extname(item.filename).toLowerCase()
+      const ext = validateUploadedImage(item.filename, item.data)
       const newFileName = `${crypto.randomBytes(16).toString('hex')}${ext}`
       const filePath = path.join(uploadDir, newFileName)
 

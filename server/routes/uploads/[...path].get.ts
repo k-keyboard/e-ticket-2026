@@ -1,17 +1,9 @@
-import fs from 'node:fs'
-import path from 'node:path'
-
-export default defineEventHandler(async (event) => {
-  // ดึง path ต่อจาก /uploads/... มา
-  const relPath = event.context.params?.path // เช่น articles/filename.png
-  
-  // ชี้ไปยังโฟลเดอร์ภายนอกที่คุณกำหนดไว้
-  const absolutePath = path.resolve(process.cwd(), '../uploads_data', relPath || '')
-
-  if (fs.existsSync(absolutePath)) {
-    // ส่ง Stream ของไฟล์ภาพกลับไปให้ Browser
-    return sendStream(event, fs.createReadStream(absolutePath))
+export default defineEventHandler((event) => {
+  const relPath = getRouterParam(event, 'path')
+  if (!relPath) throw createError({ statusCode: 404, message: 'Image not found' })
+  const segments = relPath.split('/')
+  if (segments.length !== 2 || !['articles', 'gallery'].includes(segments[0]!)) {
+    throw createError({ statusCode: 400, message: 'Invalid image path' })
   }
-  
-  throw createError({ statusCode: 404, message: 'Image not found' })
+  return sendUploadedImage(event, ...segments)
 })

@@ -3,6 +3,9 @@
   "type": "module",
   "private": true,
   "scripts": {
+    "start": "node .output/server/index.mjs",
+    "test:uploads": "node --experimental-strip-types --test tests/uploads.test.mjs",
+    "test:uploads:production": "node --test tests/uploads.production.test.mjs",
     "build": "nuxt build",
     "dev": "nuxt dev",
     "generate": "nuxt generate",

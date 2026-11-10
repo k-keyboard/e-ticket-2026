@@ -9,7 +9,7 @@ export default defineEventHandler(async (event) => {
         )
 
         // ส่ง URL ที่ Client จะเอาไปเรียกใช้งาน
-        // (โดยเราจะตั้งค่า Symlink หรือ Route พิเศษให้เข้าถึง uploads_data ได้)
+        // Keep the existing URL; the view route reads from the configured upload root.
         return rows.map((row: any) => ({
             id: row.id,
             url: `/api/gallery/view/${row.image_name}` // ใช้ API ในการดึงรูปมาโชว์
