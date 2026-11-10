@@ -1,4 +1,6 @@
 // nuxt.config.ts
+import { fileURLToPath } from 'node:url'
+
 export default defineNuxtConfig({
     compatibilityDate: '2025-12-28',
     app: {
@@ -73,6 +75,8 @@ export default defineNuxtConfig({
                 },
                 workbox: {
                     navigateFallback: '/',
+                    navigateFallbackDenylist: [/^\/uploads\//, /^\/api\//],
+                    globIgnores: ['**/uploads/**'],
                     globPatterns: process.env.NODE_ENV === 'production'
                         ? ['**/*.{js,css,html,png,svg,ico}']
                         : [],
@@ -84,6 +88,8 @@ export default defineNuxtConfig({
     ],
 
     runtimeConfig: {
+        // Same relative path locally and on Railway; start from the project root.
+        uploadDir: './public/uploads',
         smtpHost: process.env.SMTP_HOST,
         smtpPort: process.env.SMTP_PORT,
         smtpUser: process.env.SMTP_USER,
@@ -93,6 +99,11 @@ export default defineNuxtConfig({
             siteUrl: process.env.PUBLIC_SITE_URL || 'http://localhost:3000',
             apiBase: process.env.NUXT_PUBLIC_API_BASE || 'http://localhost:3000'
         }
+    },
+
+    // Runtime uploads must not be copied into the deployment's static assets.
+    nitro: {
+        ignore: [fileURLToPath(new URL('./public/uploads/**', import.meta.url))],
     },
 
     vite: {

@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtemp, mkdir, writeFile, symlink, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { test } from 'node:test'
+
+test('production routes use runtime storage, reject unsafe uploads, and survive restart', async () => {
+  const temp = await mkdtemp(path.join(tmpdir(), 'e-ticket-uploads-'))
+  const root = path.join(temp, 'public/uploads')
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')
+  let server
+  let logs = ''
+  let base
+  const stop = async () => {
+    if (server && server.exitCode === null) {
+      const exited = once(server, 'exit')
+      server.kill('SIGTERM')
+      await exited
+    }
+  }
+  const start = async () => {
+    logs = ''
+    server = spawn(process.execPath, [path.resolve(import.meta.dirname, '../.output/server/index.mjs')], {
+      cwd: temp,
+      env: { ...process.env, NUXT_UPLOAD_DIR: './public/uploads', NITRO_PORT: '0', NITRO_HOST: '127.0.0.1', NODE_ENV: 'production' },
+      stdio: ['ignore', 'pipe', 'pipe']
+    })
+    server.stdout.on('data', chunk => { logs += chunk })
+    server.stderr.on('data', chunk => { logs += chunk })
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const match = logs.match(/http:\/\/127\.0\.0\.1:(\d+)/)
+      if (match) { base = match[0]; return }
+      if (server.exitCode !== null) throw new Error(logs)
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    throw new Error(`Server startup timed out: ${logs}`)
+  }
+  try {
+    await mkdir(path.join(root, 'articles'), { recursive: true })
+    await mkdir(path.join(root, 'gallery'), { recursive: true })
+    await writeFile(path.join(root, 'articles', 'test.png'), png)
+    await writeFile(path.join(root, 'gallery', 'test.png'), png)
+    await writeFile(path.join(temp, 'outside.png'), png)
+    await symlink(path.join(temp, 'outside.png'), path.join(root, 'articles', 'escape.png'))
+    await start()
+    for (const url of ['/uploads/articles/test.png', '/uploads/gallery/test.png', '/api/gallery/view/test.png']) {
+      const response = await fetch(base + url)
+      assert.equal(response.status, 200, url)
+      assert.equal(response.headers.get('content-type'), 'image/png')
+      assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()), png)
+    }
+    for (const [url, status] of [
+      ['/uploads/articles/missing.png', 404],
+      ['/api/gallery/view/missing.png', 404],
+      ['/uploads/articles/escape.png', 404],
+      ['/uploads/unknown/test.png', 400],
+      ['/uploads/articles/nested/test.png', 400],
+      // Nitro may reject encoded separators before invoking the route.
+      ['/api/gallery/view/..%5Coutside.png', 404]
+    ]) assert.equal((await fetch(base + url)).status, status, url)
+
+    // Invalid uploads are rejected before any DB operation or file write.
+    for (const [url, method] of [['/api/gallery/upload', 'POST'], ['/api/articles', 'POST'], ['/api/articles/1', 'PUT']]) {
+      for (const [filename, data, status] of [
+        ['bad.svg', '<svg/>', 415],
+        ['bad.png', 'not an image', 415],
+        ['large.png', Buffer.alloc(5 * 1024 * 1024 + 1), 413]
+      ]) {
+        const form = new FormData()
+        form.append('images', new Blob([data]), filename)
+        assert.equal((await fetch(base + url, { method, body: form })).status, status, `${method} ${url}: ${filename}`)
+      }
+    }
+    await stop()
+    await start()
+    assert.equal((await fetch(base + '/uploads/articles/test.png')).status, 200)
+    assert.equal((await fetch(base + '/api/gallery/view/test.png')).status, 200)
+  } finally {
+    await stop()
+    await rm(temp, { recursive: true, force: true })
+  }
+})

@@ -1,5 +1,4 @@
 import fs from 'node:fs'
-import path from 'node:path'
 
 export default defineEventHandler(async (event) => {
     // 1. รับ ID จาก URL Parameter
@@ -20,9 +19,7 @@ export default defineEventHandler(async (event) => {
         }
 
         const fileName = rows[0].image_name
-        // กำหนด Path ไปยังโฟลเดอร์ภายนอก (ต้องตรงกับตอนอัพโหลด)
-        const uploadDir = path.resolve(process.cwd(), '../uploads_data/gallery')
-        const filePath = path.join(uploadDir, fileName)
+        const filePath = getUploadPath(event, 'gallery', fileName)
 
         // 3. ลบข้อมูลใน Database
         await db.query('DELETE FROM gallery WHERE id = ?', [id])
