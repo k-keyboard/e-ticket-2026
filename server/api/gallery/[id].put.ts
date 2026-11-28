@@ -5,6 +5,7 @@ export default defineEventHandler(async (event) => {
     const id = validateGalleryId(getRouterParam(event, 'id'))
     const body = await readBody(event)
     const year = validateGalleryYear(body?.event_year)
+    await requireGalleryYear(year)
     const caption = validateGalleryCaption(body?.caption)
     const [rows] = await db.query<RowDataPacket[]>('SELECT id FROM gallery WHERE id = ?', [id])
     if (!rows.length) throw createError({ statusCode: 404, message: 'Image not found' })

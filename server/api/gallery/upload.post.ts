@@ -15,6 +15,7 @@ export default defineEventHandler(async (event) => {
     if (files.length > 100) throw createError({ statusCode: 400, message: 'Upload at most 100 images per request' })
     for (const file of files) validateUploadedImage(file.filename!, file.data)
     const year = validateGalleryYear(formData.find(item => item.name === 'event_year')?.data.toString())
+    await requireGalleryYear(year)
     let rawCaptions: unknown
     try {
         rawCaptions = JSON.parse(formData.find(item => item.name === 'captions')?.data.toString() || '[]')

@@ -43,3 +43,23 @@ export const parseGalleryPagination = (limit: unknown, offset: unknown) => {
     if (!size) throw createError({ statusCode: 400, message: 'Limit must be positive' })
     return { limit: size, offset: parse(offset, 0, 1000000000) }
 }
+
+export const parseGalleryFilters = (query: Record<string, unknown>) => {
+    const search = query.search ?? ''
+    const caption = query.caption ?? 'all'
+    const sort = query.sort ?? 'newest'
+    if (typeof search !== 'string' || search.length > 200) throw createError({ statusCode: 400, message: 'Search must be text up to 200 characters' })
+    if (!['all', 'with', 'without'].includes(caption as string)) throw createError({ statusCode: 400, message: 'Invalid caption filter' })
+    if (!['newest', 'oldest'].includes(sort as string)) throw createError({ statusCode: 400, message: 'Invalid sort order' })
+    const conditions: string[] = []
+    const values: string[] = []
+    if (search.trim()) {
+        // Use = as LIKE escape, independent of MySQL backslash SQL mode.
+        const pattern = `%${search.trim().replace(/[=%_]/g, char => `=${char}`)}%`
+        conditions.push("(original_name LIKE ? ESCAPE '=' OR caption LIKE ? ESCAPE '=' OR CAST(id AS CHAR) = ?)")
+        values.push(pattern, pattern, search.trim().replace(/^#/, ''))
+    }
+    if (caption === 'with') conditions.push("NULLIF(TRIM(caption), '') IS NOT NULL")
+    if (caption === 'without') conditions.push("NULLIF(TRIM(caption), '') IS NULL")
+    return { conditions, values, orderBy: sort === 'oldest' ? 'id ASC' : 'id DESC' }
+}

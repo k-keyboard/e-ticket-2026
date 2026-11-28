@@ -113,3 +113,22 @@ Customers read published FAQs at /faq using the footer link. Active owner/staff 
 Configure JWT_SECRET in the server environment to match login. FAQ admin APIs verify signed tokens and check current account role/status in MySQL; customer accounts cannot manage FAQs.
 
 Run npm run test:faq with Node 22. Build using npm run build. Successful database CRUD needs verification after importing the migration in a test database.
+
+## Gallery management setup
+
+Back up MySQL before importing Gallery migrations, once each, in this order:
+
+1. `database/migrations/20261128_gallery_year_caption.sql`
+2. `database/migrations/20261128_gallery_year_management.sql`
+
+If the first migration was already imported, do not run it again. The second creates `gallery_years`, seeds existing event years, and adds a foreign key. Check that `gallery` uses InnoDB and `event_year` is `SMALLINT UNSIGNED` before importing. Stop Gallery writes during migration; MySQL DDL is not an all-or-nothing transaction. No migration runs automatically.
+
+Active owner/staff accounts can add Gregorian years (1900–9999) through the year Select in upload, bulk assignment, and the image editor. Only empty years can be deleted; the database constraint also blocks concurrent deletion of years still in use. New uploads and year changes must select a registered year. Public Gallery/homepage still use only years with images, not empty planned years. Unassigned legacy images remain unassigned.
+
+Admin Gallery supports server-side filename/caption/ID search, caption filters, upload-ID ordering, Grid/list views, thumbnail sizes, and 24/48/96 images per page. Search/filter/page/view settings are stored in the URL. Selection applies only to the current page and clears when search/filter/page changes. The preview editor navigates within that page and warns before discarding unsaved changes. Saving keeps the current page unless it becomes empty.
+
+Bulk deletion confirms the exact selected images, removes database records in a transaction, then cleans up external files. A cleanup failure is logged and reported without claiming that database deletion failed; the administrator must remove any orphan files after checking logs/backups. Storage remains controlled by `NUXT_UPLOAD_DIR`; this feature does not move existing images.
+
+Use Node 22 for `npm run test:gallery`, `npm run test:uploads:production` (after building), and `npm run build`. Database CRUD, foreign-key behavior and concurrent writes need verification against a migrated test database before deployment.
+
+Gallery uploads open in a modal from the page header. The local-only preview queue supports image enlargement, per-image captions and removal, adding more files, and clearing the queue. The queue scrolls independently of the year selector and footer. Selecting files does not send them to the server; only the upload button submits them. Early browser checks enforce supported file types, the 5MB per-file limit and the 100-file limit, while server image-signature checks remain authoritative. Preview object URLs are released when removing/clearing images, closing after confirmation/success, or leaving the page. Failed requests retain the queue and warn before retrying, since the server may already have saved some images. No additional SQL migration is needed for the upload modal.

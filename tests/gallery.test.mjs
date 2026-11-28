@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { validateGalleryYear, validateGalleryCaption, validateGalleryIds, parseGalleryPagination } from '../server/utils/galleryValidation.ts'
+import { validateGalleryYear, validateGalleryCaption, validateGalleryIds, parseGalleryPagination, parseGalleryFilters } from '../server/utils/galleryValidation.ts'
 
 test('event year is explicit and independent of upload date', () => {
     assert.equal(validateGalleryYear('2026'), 2026)
@@ -29,5 +29,23 @@ test('gallery pagination supports all years without silently truncating records'
     assert.deepEqual(parseGalleryPagination('24', '48'), { limit: 24, offset: 48 })
     for (const [limit, offset] of [['0', '0'], ['101', '0'], ['24', '-1'], ['bad', '0'], [['24'], '0']]) {
         assert.throws(() => parseGalleryPagination(limit, offset), error => error.statusCode === 400)
+    }
+})
+
+test('gallery search escapes LIKE wildcards and binds input, including image IDs', () => {
+    assert.deepEqual(parseGalleryFilters({}), { conditions: [], values: [], orderBy: 'id DESC' })
+    const filters = parseGalleryFilters({ search: '  50%_done=  ', caption: 'without', sort: 'oldest' })
+    assert.deepEqual(filters.values, ['%50=%=_done==%', '%50=%=_done==%', '50%_done='])
+    assert.equal(filters.orderBy, 'id ASC')
+    assert.match(filters.conditions[1], /IS NULL/)
+    assert.equal(parseGalleryFilters({ search: '#125' }).values[2], '125')
+    assert.match(parseGalleryFilters({ caption: 'with' }).conditions[0], /IS NOT NULL/)
+    const injection = "' OR 1=1 --"
+    assert.ok(!parseGalleryFilters({ search: injection }).conditions.join('').includes(injection))
+})
+
+test('gallery filters reject malformed query values and SQL sort injection', () => {
+    for (const query of [{ search: ['x'] }, { search: 'x'.repeat(201) }, { caption: ['all'] }, { caption: 'invalid' }, { sort: 'id; DROP TABLE gallery' }, { sort: ['oldest'] }]) {
+        assert.throws(() => parseGalleryFilters(query), error => error.statusCode === 400)
     }
 })

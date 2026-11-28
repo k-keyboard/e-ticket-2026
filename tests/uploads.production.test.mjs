@@ -65,7 +65,7 @@ test('production routes use runtime storage, reject unsafe uploads, and survive 
     ]) assert.equal((await fetch(base + url)).status, status, url)
 
     // Gallery mutations and management reads require authentication before DB access.
-    for (const [url, method] of [['/api/gallery/upload', 'POST'], ['/api/gallery/1', 'PUT'], ['/api/gallery/1', 'DELETE'], ['/api/admin/gallery/year', 'PUT'], ['/api/admin/gallery', 'GET']]) {
+    for (const [url, method] of [['/api/gallery/upload', 'POST'], ['/api/gallery/1', 'PUT'], ['/api/gallery/1', 'DELETE'], ['/api/admin/gallery/year', 'PUT'], ['/api/admin/gallery', 'GET'], ['/api/admin/gallery/years', 'GET'], ['/api/admin/gallery/years', 'POST'], ['/api/admin/gallery/years/2026', 'DELETE'], ['/api/admin/gallery/bulk-delete', 'POST']]) {
       assert.equal((await fetch(base + url, { method })).status, 401, `${method} ${url}`)
       assert.equal((await fetch(base + url, { method, headers: { Authorization: 'Bearer invalid' } })).status, 401, `${method} ${url}: invalid token`)
     }
