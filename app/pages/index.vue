@@ -14,9 +14,12 @@ import {
 import dayjs from 'dayjs'
 
 // 1. Fetch Gallery
-const { data: galleryPhotos, pending: galleryPending } = await useFetch('/api/gallery', {
-    query: { limit: 8 },
+const { data: galleryResult, pending: galleryPending } = await useFetch('/api/gallery', {
+    query: { limit: 8, year: 'latest' },
 })
+const galleryPhotos = computed(() => galleryResult.value?.items || [])
+const galleryYear = computed(() => galleryResult.value?.selectedYear)
+const galleryLink = computed(() => galleryYear.value ? `/gallery?year=${galleryYear.value}` : '/gallery')
 
 // 2. Fetch Articles (4 รายการล่าสุด)
 const { data: articles, pending: articlesPending } = await useFetch('/api/articles', {
@@ -187,9 +190,9 @@ const showLoginWarning = () => {
                     <div class="section-header text-center flex-header">
                         <div>
                             <span class="sub-label">ATMOSPHERE</span>
-                            <h2 class="title-v2">Event Gallery</h2>
+                            <h2 class="title-v2">Event Gallery <span v-if="galleryYear">{{ galleryYear }}</span></h2>
                         </div>
-                        <NuxtLink to="/gallery" class="view-all-link"> VIEW ALL <AppstoreOutlined /> </NuxtLink>
+                        <NuxtLink :to="galleryLink" class="view-all-link"> VIEW ALL <AppstoreOutlined /> </NuxtLink>
                     </div>
 
                     <div v-if="galleryPending" class="text-center py-20">
@@ -199,7 +202,7 @@ const showLoginWarning = () => {
                     <div v-else class="gallery-premium-grid">
                         <a-image-preview-group>
                             <div v-for="img in galleryPhotos" :key="img.id" class="gallery-item">
-                                <a-image :src="img.url" :alt="img.alt || 'Yi Peng Moment'" class="gallery-img-custom">
+                                <a-image :src="img.url" :alt="img.caption || 'Yi Peng Moment'" class="gallery-img-custom">
                                     <template #previewMask>
                                         <div class="custom-mask">
                                             <EyeOutlined />

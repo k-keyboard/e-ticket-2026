@@ -10,10 +10,10 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
 
 test('configured root, shared relative path and default fallback', () => {
   assert.equal(getUploadPath({}, 'articles', 'test.png'), '/tmp/e-ticket-test-uploads/articles/test.png')
-  uploadDir = './public/uploads'
-  assert.equal(getUploadPath({}, 'gallery'), path.resolve(process.cwd(), 'public/uploads/gallery'))
+  uploadDir = '../uploads_data'
+  assert.equal(getUploadPath({}, 'gallery'), path.resolve(process.cwd(), '../uploads_data/gallery'))
   uploadDir = ''
-  assert.equal(getUploadPath({}, 'gallery'), path.resolve(process.cwd(), 'public/uploads/gallery'))
+  assert.equal(getUploadPath({}, 'gallery'), path.resolve(process.cwd(), '../uploads_data/gallery'))
   uploadDir = '/tmp/e-ticket-test-uploads'
 })
 

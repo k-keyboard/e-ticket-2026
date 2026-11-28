@@ -2,7 +2,8 @@ import fs from 'node:fs'
 
 export default defineEventHandler(async (event) => {
     // 1. รับ ID จาก URL Parameter
-    const id = getRouterParam(event, 'id')
+    await requireGalleryAdmin(event)
+    const id = validateGalleryId(getRouterParam(event, 'id'))
 
     try {
         // 2. ดึงข้อมูลชื่อไฟล์จาก Database มาเก็บไว้ก่อนลบ
@@ -36,7 +37,7 @@ export default defineEventHandler(async (event) => {
 
     } catch (error: any) {
         throw createError({
-            statusCode: 500,
+            statusCode: error.statusCode || 500,
             statusMessage: error.message || 'Failed to delete image'
         })
     }

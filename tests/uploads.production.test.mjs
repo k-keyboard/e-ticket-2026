@@ -8,7 +8,8 @@ import { test } from 'node:test'
 
 test('production routes use runtime storage, reject unsafe uploads, and survive restart', async () => {
   const temp = await mkdtemp(path.join(tmpdir(), 'e-ticket-uploads-'))
-  const root = path.join(temp, 'public/uploads')
+  const root = path.join(temp, 'uploads_data')
+  const app = path.join(temp, 'public_html')
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')
   let server
   let logs = ''
@@ -23,8 +24,8 @@ test('production routes use runtime storage, reject unsafe uploads, and survive 
   const start = async () => {
     logs = ''
     server = spawn(process.execPath, [path.resolve(import.meta.dirname, '../.output/server/index.mjs')], {
-      cwd: temp,
-      env: { ...process.env, NUXT_UPLOAD_DIR: './public/uploads', NITRO_PORT: '0', NITRO_HOST: '127.0.0.1', NODE_ENV: 'production' },
+      cwd: app,
+      env: { ...process.env, JWT_SECRET: 'upload-smoke-test-only', NUXT_UPLOAD_DIR: '../uploads_data', PORT: '43189', NITRO_PORT: '43189', NITRO_HOST: '127.0.0.1', NODE_ENV: 'production' },
       stdio: ['ignore', 'pipe', 'pipe']
     })
     server.stdout.on('data', chunk => { logs += chunk })
@@ -38,6 +39,7 @@ test('production routes use runtime storage, reject unsafe uploads, and survive 
     throw new Error(`Server startup timed out: ${logs}`)
   }
   try {
+    await mkdir(app, { recursive: true })
     await mkdir(path.join(root, 'articles'), { recursive: true })
     await mkdir(path.join(root, 'gallery'), { recursive: true })
     await writeFile(path.join(root, 'articles', 'test.png'), png)
@@ -62,8 +64,13 @@ test('production routes use runtime storage, reject unsafe uploads, and survive 
       ['/api/gallery/view/..%5Coutside.png', 404]
     ]) assert.equal((await fetch(base + url)).status, status, url)
 
-    // Invalid uploads are rejected before any DB operation or file write.
-    for (const [url, method] of [['/api/gallery/upload', 'POST'], ['/api/articles', 'POST'], ['/api/articles/1', 'PUT']]) {
+    // Gallery mutations and management reads require authentication before DB access.
+    for (const [url, method] of [['/api/gallery/upload', 'POST'], ['/api/gallery/1', 'PUT'], ['/api/gallery/1', 'DELETE'], ['/api/admin/gallery/year', 'PUT'], ['/api/admin/gallery', 'GET']]) {
+      assert.equal((await fetch(base + url, { method })).status, 401, `${method} ${url}`)
+      assert.equal((await fetch(base + url, { method, headers: { Authorization: 'Bearer invalid' } })).status, 401, `${method} ${url}: invalid token`)
+    }
+    // Article uploads retain their existing pre-DB validation checks.
+    for (const [url, method] of [['/api/articles', 'POST'], ['/api/articles/1', 'PUT']]) {
       for (const [filename, data, status] of [
         ['bad.svg', '<svg/>', 415],
         ['bad.png', 'not an image', 415],

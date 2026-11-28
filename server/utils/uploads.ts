@@ -11,7 +11,7 @@ const imageTypes: Record<string, string> = {
 }
 
 export const getUploadPath = (event: H3Event, ...segments: string[]) => {
-  const root = path.resolve(useRuntimeConfig(event).uploadDir || './public/uploads')
+  const root = path.resolve(useRuntimeConfig(event).uploadDir || '../uploads_data')
   if (segments.some(segment => !segment || segment.includes('\0') || segment.includes('\\') || path.isAbsolute(segment))) {
     throw createError({ statusCode: 400, message: 'Invalid image path' })
   }
@@ -47,7 +47,7 @@ export const sendUploadedImage = (event: H3Event, ...segments: string[]) => {
   const mime = imageTypes[path.extname(filePath).toLowerCase()]
   if (!mime) throw createError({ statusCode: 404, message: 'Image not found' })
   try {
-    const root = path.resolve(useRuntimeConfig(event).uploadDir || './public/uploads')
+    const root = path.resolve(useRuntimeConfig(event).uploadDir || '../uploads_data')
     const relative = path.relative(fs.realpathSync(root), fs.realpathSync(filePath))
     if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative) || !fs.statSync(filePath).isFile()) {
       throw createError({ statusCode: 404, message: 'Image not found' })

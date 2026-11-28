@@ -10,7 +10,9 @@
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
-    "postinstall": "nuxt prepare"
+    "postinstall": "nuxt prepare",
+    "test:faq": "node --experimental-strip-types --test tests/faq.test.mjs",
+    "test:gallery": "node --experimental-strip-types --test tests/gallery.test.mjs"
   },
   "dependencies": {
     "@google-translate-select/vue3": "^0.1.9",

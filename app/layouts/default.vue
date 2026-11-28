@@ -114,6 +114,7 @@ const handleGoogleTranslateSelect = (language) => {
         <a-layout-footer class="custom-footer">
             <div class="footer-container">
                 <div class="footer-line"></div>
+                <NuxtLink to="/faq" class="faq-footer-link">FAQ / คำถามที่พบบ่อย</NuxtLink>
                 <p class="footer-text">CHIANG MAI HERITAGE &bull; YI PENG FESTIVAL</p>
                 <p class="copyright">© 2026 Created with Passion</p>
             </div>
@@ -126,6 +127,8 @@ const handleGoogleTranslateSelect = (language) => {
 
 $color-gold: #d4af37;
 $night: #020617;
+
+.faq-footer-link { display: inline-block; margin: 16px 0; color: #d4af37; }
 
 .main-layout {
     min-height: 100vh;

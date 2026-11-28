@@ -88,8 +88,8 @@ export default defineNuxtConfig({
     ],
 
     runtimeConfig: {
-        // Same relative path locally and on Railway; start from the project root.
-        uploadDir: './public/uploads',
+        // Store images outside the deployment root locally and on hosting.
+        uploadDir: '../uploads_data',
         smtpHost: process.env.SMTP_HOST,
         smtpPort: process.env.SMTP_PORT,
         smtpUser: process.env.SMTP_USER,
@@ -103,7 +103,7 @@ export default defineNuxtConfig({
 
     // Runtime uploads must not be copied into the deployment's static assets.
     nitro: {
-        ignore: [fileURLToPath(new URL('./public/uploads/**', import.meta.url))],
+        ignore: [fileURLToPath(new URL('../uploads_data/**', import.meta.url))],
     },
 
     vite: {

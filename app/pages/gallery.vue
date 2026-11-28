@@ -1,10 +1,26 @@
 <script setup>
 import { ArrowLeftOutlined, ExpandOutlined, PictureOutlined, EyeOutlined } from '@ant-design/icons-vue'
 
-// ดึงรูปภาพจาก API จริง
-const { data: fullGallery } = await useFetch('/api/gallery', {
-    query: { limit: 100 },
-})
+useHead({ title: 'Gallery | Yi Peng Lanna Ticket' })
+const route = useRoute()
+const router = useRouter()
+const page = ref(1)
+const pageSize = 24
+const year = computed(() => typeof route.query.year === 'string' ? route.query.year : 'latest')
+const query = computed(() => ({ year: year.value, limit: pageSize, offset: (page.value - 1) * pageSize }))
+const { data: result, pending, error, refresh } = await useFetch('/api/gallery', { query })
+const fullGallery = computed(() => result.value?.items || [])
+const yearOptions = computed(() => (result.value?.years || []).map(value => ({ label: String(value), value: String(value) })))
+watch(year, () => { page.value = 1 })
+const selectYear = value => {
+    page.value = 1
+    router.replace({ query: { ...route.query, year: value } })
+}
+const previewCurrent = ref(0)
+const previewOpen = ref(false)
+watch(fullGallery, () => { previewCurrent.value = 0; previewOpen.value = false })
+const openPreview = index => { previewCurrent.value = index; previewOpen.value = true }
+const previewCaption = computed(() => fullGallery.value[previewCurrent.value]?.caption || '')
 
 const goBack = () => {
     useRouter().push('/')
@@ -25,22 +41,23 @@ const goBack = () => {
                     <h1 class="gallery-title">Celestial <span class="gold-text">Gallery</span></h1>
                 </div>
                 <div class="lanna-divider-small"></div>
+                <div class="year-picker">
+                    <label for="gallery-year">Event year / ปีที่จัดงาน (ค.ศ.)</label>
+                    <a-select id="gallery-year" :value="result?.selectedYear ? String(result.selectedYear) : undefined" :options="yearOptions" :disabled="!yearOptions.length" placeholder="Select year" aria-label="เลือกปีที่จัดงาน" @change="selectYear" />
+                </div>
             </div>
         </section>
 
         <main class="gallery-container">
-            <div class="gallery-masonry">
-                <a-image-preview-group>
-                    <div v-for="img in fullGallery" :key="img.id" class="masonry-item">
+            <div v-if="pending" class="gallery-state"><a-spin size="large" /></div>
+            <div v-else-if="error" class="gallery-state" role="alert"><p>Unable to load gallery / โหลดข้อมูลไม่สำเร็จ</p><a-button @click="refresh()">Retry / ลองใหม่</a-button></div>
+            <div v-else-if="!fullGallery.length" class="gallery-state">No photos for this year / ยังไม่มีรูปภาพของปีนี้</div>
+            <div v-else class="gallery-masonry">
+                    <div v-for="(img, index) in fullGallery" :key="img.id" class="masonry-item">
                         <div class="image-card">
-                            <a-image :src="img.url" :alt="img.title">
-                                <template #previewMask>
-                                    <div class="custom-mask">
-                                        <EyeOutlined />
-                                        <span class="ml-2">View Full Size</span>
-                                    </div>
-                                </template>
-                            </a-image>
+                            <button class="image-preview-button" :aria-label="img.caption || 'View full size image'" @click="openPreview(index)">
+                                <img :src="img.url" :alt="img.caption || `Yi Peng ${img.event_year}`" loading="lazy" />
+                            </button>
 
                             <div class="card-overlay">
                                 <!-- <div class="overlay-info">
@@ -52,9 +69,21 @@ const goBack = () => {
                                 </div>
                             </div>
                         </div>
+                        <p v-if="img.caption" class="gallery-caption">{{ img.caption }}</p>
                     </div>
-                </a-image-preview-group>
             </div>
+            <a-pagination v-if="result?.total > pageSize" v-model:current="page" :total="result.total" :page-size="pageSize" :show-size-changer="false" class="gallery-pagination" />
+            <a-modal v-model:open="previewOpen" title="Gallery" :footer="null" width="90vw" centered>
+                <div class="full-image-preview" @keydown.left.prevent="previewCurrent = Math.max(0, previewCurrent - 1)" @keydown.right.prevent="previewCurrent = Math.min(fullGallery.length - 1, previewCurrent + 1)">
+                    <img v-if="fullGallery[previewCurrent]" :src="fullGallery[previewCurrent].url" :alt="previewCaption || 'Yi Peng gallery image'" />
+                    <p v-if="previewCaption" class="preview-caption">{{ previewCaption }}</p>
+                    <a-space>
+                        <a-button :disabled="previewCurrent === 0" @click="previewCurrent--">← Previous</a-button>
+                        <span>{{ previewCurrent + 1 }} / {{ fullGallery.length }}</span>
+                        <a-button :disabled="previewCurrent >= fullGallery.length - 1" @click="previewCurrent++">Next →</a-button>
+                    </a-space>
+                </div>
+            </a-modal>
         </main>
 
         <footer class="gallery-footer">
@@ -66,6 +95,16 @@ const goBack = () => {
 
 <style lang="scss" scoped>
 @use 'sass:math';
+
+.year-picker { display: flex; flex-direction: column; align-items: center; gap: 12px; color: $color-gold; :deep(.ant-select) { width: 180px; text-align: left; } }
+.gallery-state { padding: 60px 0; text-align: center; color: #cbd5e1; }
+.gallery-caption, .preview-caption { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
+.gallery-caption { padding: 12px 4px; margin: 0; color: rgba(255,255,255,.8); }
+.preview-caption { max-width: min(80vw, 800px); max-height: 20vh; overflow: auto; margin: 12px auto; font-size: 14px; }
+.image-preview-button { display: block; width: 100%; border: none; padding: 0; background: transparent; cursor: zoom-in; img { display: block; width: 100%; height: auto; transition: transform .5s; } }
+.image-preview-button:focus-visible { outline: 3px solid $color-gold; outline-offset: -3px; }
+.full-image-preview { text-align: center; img { display: block; max-width: 100%; max-height: 70vh; object-fit: contain; margin: 0 auto; } }
+.gallery-pagination { margin-top: 24px; text-align: center; }
 
 // ส่วนแก้ไขเพิ่มเติมเพื่อรองรับ a-image ใน Masonry 4 คอลัมน์
 .gallery-masonry {

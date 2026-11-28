@@ -1,5 +1,6 @@
 <script setup>
 import {
+    QuestionCircleOutlined,
     DashboardOutlined,
     IdcardOutlined,
     UserOutlined,
@@ -44,6 +45,7 @@ const menuItems = [
     { key: '5', icon: ScheduleOutlined, label: 'จัดการกิจกรรม', path: '/admin/events' },
     { key: '6', icon: PictureOutlined, label: 'จัดการแกลอรี่', path: '/admin/gallery' },
     { key: '7', icon: FileTextOutlined, label: 'จัดการบทความ', path: '/admin/articles' },
+    { key: "faq", icon: QuestionCircleOutlined, label: "คำถามที่พบบ่อย", path: "/admin/faqs" },
 ]
 
 watchEffect(() => {
