@@ -1,11 +1,14 @@
 <script setup>
 import { storeToRefs } from 'pinia'
-import { UserOutlined, LogoutOutlined, AuditOutlined, DownOutlined, HomeOutlined } from '@ant-design/icons-vue'
+import { UserOutlined, LogoutOutlined, AuditOutlined, DownOutlined, HomeOutlined, DashboardOutlined } from '@ant-design/icons-vue'
 import GoogleTranslateSelect from '@google-translate-select/vue3'
+import { canShowAdminShortcut } from '~/utils/adminShortcut'
 
 
 const authStore = useAuthStore()
 const { isLoggedIn, user } = storeToRefs(authStore)
+const showCookieConsent = useState('cookie-consent-visible', () => false)
+const showAdminShortcut = computed(() => canShowAdminShortcut(isLoggedIn.value, user.value?.role))
 
 const userInitial = computed(() => user.value?.email?.charAt(0).toUpperCase() || 'U')
 const displayName = computed(() => (user.value?.email ? user.value.email.split('@')[0] : 'Guest'))
@@ -111,7 +114,7 @@ const handleGoogleTranslateSelect = (language) => {
             <div class="page-wrapper"><slot /></div>
         </a-layout-content>
 
-        <a-layout-footer class="custom-footer">
+        <a-layout-footer :class="['custom-footer', { 'has-admin-shortcut': showAdminShortcut }]">
             <div class="footer-container">
                 <div class="footer-line"></div>
                 <NuxtLink to="/faq" class="faq-footer-link">FAQ / คำถามที่พบบ่อย</NuxtLink>
@@ -119,6 +122,12 @@ const handleGoogleTranslateSelect = (language) => {
                 <p class="copyright">© 2026 Created with Passion</p>
             </div>
         </a-layout-footer>
+        <ClientOnly>
+            <NuxtLink v-if="showAdminShortcut && !showCookieConsent" to="/admin" class="admin-shortcut" aria-label="ไปยังระบบจัดการหลังบ้าน" title="ไปยังระบบจัดการหลังบ้าน">
+                <DashboardOutlined aria-hidden="true" />
+                <span>หลังบ้าน</span>
+            </NuxtLink>
+        </ClientOnly>
     </a-layout>
 </template>
 
@@ -127,6 +136,34 @@ const handleGoogleTranslateSelect = (language) => {
 
 $color-gold: #d4af37;
 $night: #020617;
+
+.admin-shortcut {
+    position: fixed;
+    right: calc(20px + env(safe-area-inset-right, 0px));
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    z-index: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 0 20px;
+    border-radius: 28px;
+    border: 1px solid rgba($color-gold, .7);
+    background: #0f172a;
+    color: $color-gold;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .35);
+    transition: background .2s, color .2s;
+    &:hover { background: $color-gold; color: $night; }
+    &:focus-visible { outline: 3px solid $color-gold; outline-offset: 4px; }
+}
+.custom-footer.has-admin-shortcut { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 600px) {
+    .admin-shortcut { right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); padding-inline: 16px; }
+}
 
 .faq-footer-link { display: inline-block; margin: 16px 0; color: #d4af37; }
 

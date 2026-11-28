@@ -20,7 +20,7 @@ useSeoMeta({
 
 // --- 3. States ---
 const showBanner = ref(false)
-const showCookieConsent = ref(false)
+const showCookieConsent = useState('cookie-consent-visible', () => false)
 const isPrivacyVisible = ref(false)
 const isIOS = ref(false)
 const isMacSafari = ref(false)

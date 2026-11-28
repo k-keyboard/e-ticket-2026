@@ -43,7 +43,7 @@ const goBack = () => {
                 <div class="lanna-divider-small"></div>
                 <div class="year-picker">
                     <label for="gallery-year">Event year / ปีที่จัดงาน (ค.ศ.)</label>
-                    <a-select id="gallery-year" :value="result?.selectedYear ? String(result.selectedYear) : undefined" :options="yearOptions" :disabled="!yearOptions.length" placeholder="Select year" aria-label="เลือกปีที่จัดงาน" @change="selectYear" />
+                    <a-select id="gallery-year" class="public-gallery-year" popup-class-name="public-gallery-year-dropdown" :value="result?.selectedYear ? String(result.selectedYear) : undefined" :options="yearOptions" :disabled="!yearOptions.length" :loading="pending" placeholder="Select year" aria-label="เลือกปีที่จัดงาน" @change="selectYear" />
                 </div>
             </div>
         </section>
@@ -93,10 +93,38 @@ const goBack = () => {
     </div>
 </template>
 
+<!-- Select's dropdown is teleported to body; scope these rules by popup class. -->
+<style lang="scss">
+.public-gallery-year-dropdown.ant-select-dropdown {
+    background: #0f172a;
+    border: 1px solid rgba(212, 175, 55, .5);
+    border-radius: 8px;
+    padding: 6px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
+    .ant-select-item { color: #e2e8f0; min-height: 40px; padding: 9px 12px; border-radius: 5px; }
+    .ant-select-item-option-active:not(.ant-select-item-option-disabled) { background: rgba(212, 175, 55, .12); }
+    .ant-select-item-option-selected:not(.ant-select-item-option-disabled) { background: rgba(212, 175, 55, .22); color: #f0cf6a; font-weight: 600; }
+    .ant-select-item-option-state { color: #d4af37; }
+    .ant-select-item-option-disabled { color: #64748b; }
+    .ant-empty-description { color: #94a3b8; }
+}
+</style>
+
 <style lang="scss" scoped>
 @use 'sass:math';
 
 .year-picker { display: flex; flex-direction: column; align-items: center; gap: 12px; color: $color-gold; :deep(.ant-select) { width: 180px; text-align: left; } }
+.year-picker .public-gallery-year {
+    height: 44px;
+    :deep(.ant-select-selector) { height: 44px; padding-inline: 16px; background: #0f172a; border: 1px solid rgba($color-gold, .6); border-radius: 8px; color: #f8fafc; }
+    :deep(.ant-select-selection-item), :deep(.ant-select-selection-placeholder) { line-height: 42px; }
+    :deep(.ant-select-selection-placeholder) { color: #94a3b8; }
+    :deep(.ant-select-arrow) { color: $color-gold; }
+    :deep(.ant-select-selection-search-input) { height: 42px; }
+    &:not(.ant-select-disabled):hover :deep(.ant-select-selector) { border-color: $color-gold; }
+    &.ant-select-focused :deep(.ant-select-selector), &.ant-select-open :deep(.ant-select-selector) { border-color: $color-gold; box-shadow: 0 0 0 3px rgba($color-gold, .2); }
+    &.ant-select-disabled :deep(.ant-select-selector) { background: #111827; color: #94a3b8; border-color: #475569; }
+}
 .gallery-state { padding: 60px 0; text-align: center; color: #cbd5e1; }
 .gallery-caption, .preview-caption { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
 .gallery-caption { padding: 12px 4px; margin: 0; color: rgba(255,255,255,.8); }
