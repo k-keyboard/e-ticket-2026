@@ -1,5 +1,6 @@
 <script setup>
 import { CheckCircleFilled, ArrowRightOutlined, HomeOutlined, LoadingOutlined } from '@ant-design/icons-vue'
+import { formatEventDates } from '#shared/eventEdition'
 
 definePageMeta({
     middleware: 'auth-user',
@@ -68,6 +69,10 @@ watchEffect(() => {
                 <div class="divider-gold"></div>
 
                 <div class="summary-box">
+                    <div v-for="(edition, index) in sessionData?.events || []" :key="index" class="summary-item">
+                        <span class="label">EVENT</span>
+                        <span class="value">{{ edition.event_name_snapshot }} {{ edition.event_year }} · {{ formatEventDates(edition.event_starts_on, edition.event_ends_on) }}</span>
+                    </div>
                     <div class="summary-item">
                         <span class="label">ORDER ID</span>
                         <span class="value">#{{ sessionData?.order_id }}</span>

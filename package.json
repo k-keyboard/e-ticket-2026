@@ -3,6 +3,7 @@
   "type": "module",
   "private": true,
   "scripts": {
+    "test:stripe": "node --experimental-strip-types --test tests/stripe-customer.test.mjs tests/checkout-fulfillment.test.mjs tests/event-edition.test.mjs tests/event-edition-diagnostics.test.mjs",
     "start": "node .output/server/index.mjs",
     "test:uploads": "node --experimental-strip-types --test tests/uploads.test.mjs",
     "test:uploads:production": "node --test tests/uploads.production.test.mjs",

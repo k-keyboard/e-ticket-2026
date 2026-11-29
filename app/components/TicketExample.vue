@@ -1,5 +1,7 @@
 <script setup>
 import { ref } from 'vue'
+import { formatEventDates } from '#shared/eventEdition'
+import { requireActiveTicketEvent } from '#shared/activeTicket'
 import { CheckCircleOutlined, ClockCircleOutlined, SwapOutlined } from '@ant-design/icons-vue'
 
 const props = defineProps({
@@ -18,6 +20,10 @@ const props = defineProps({
     },
 })
 
+const hasEventDetails = computed(() => {
+    try { return Boolean(requireActiveTicketEvent(props.data)) } catch { return false }
+})
+
 // --- Mock Data ส่วนที่ไม่มีใน Data Prop ---
 const mockOrder = {
     id: 999,
@@ -25,7 +31,7 @@ const mockOrder = {
 }
 
 const mockTicketData = {
-    ticket_code: 'LN-2026-EXAMPLE',
+    ticket_code: 'LN-DEMO-EXAMPLE',
     ticket_description: 'Experience the magic of the North with our premium sky lantern experience.',
 }
 
@@ -47,6 +53,8 @@ const toggleStatus = () => {
 
 <template>
     <div class="example-wrapper">
+        <a-alert v-if="!hasEventDetails" type="warning" show-icon message="Ticket event details are unavailable. Please reload before purchasing." />
+        <template v-else>
         <div class="control-panel">
             <div class="status-indicator" :class="{ 'is-used-active': isUsedMode }">
                 <component :is="isUsedMode ? CheckCircleOutlined : ClockCircleOutlined" />
@@ -58,7 +66,8 @@ const toggleStatus = () => {
         <div class="user-ticket-wrapper">
             <div class="ticket-container" :class="{ 'is-used': isUsedMode }">
                 <div class="ticket-info" :style="{ '--ticket-bg': `url(${data?.image || '../assets/images/bg-ticket.png'})` }">
-                    <div class="lanna-badge">YI PENG 2026</div>
+                    <div class="lanna-badge">{{ `YI PENG ${data.event_year}` }}</div>
+                    <p class="event-details">{{ data.event_name }} · {{ formatEventDates(data.event_starts_on, data.event_ends_on) }}</p>
                     <h3 class="ticket-title">{{ data.name }}</h3>
                     <p class="ticket-desc">{{ mockTicketData.ticket_description }}</p>
 
@@ -103,6 +112,7 @@ const toggleStatus = () => {
         </div>
 
         <p class="demo-note">* This is a preview of the ticket interface for your customers.</p>
+        </template>
     </div>
 </template>
 
@@ -115,6 +125,7 @@ $night: #020617;
     max-width: 600px;
     margin: 0 auto;
 }
+.event-details { position: relative; color: #334155; font-size: 13px; line-height: 1.6; margin: 10px 0; overflow-wrap: anywhere; }
 
 .control-panel {
     display: flex;

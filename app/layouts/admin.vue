@@ -40,6 +40,7 @@ const selectedKeys = ref([])
 const menuItems = [
     { key: '1', icon: DashboardOutlined, label: 'Dashboard', path: '/admin' },
     { key: '2', icon: IdcardOutlined, label: 'จัดการตั๋ว', path: '/admin/tickets' },
+    { key: 'event-editions', icon: ScheduleOutlined, label: 'ปีงานและวันจัดงาน', path: '/admin/event-editions' },
     { key: '3', icon: ProfileOutlined, label: 'คำสั่งซื้อ', path: '/admin/orders' },
     { key: '4', icon: UserOutlined, label: 'จัดการผู้ใช้งาน', path: '/admin/users' },
     { key: '5', icon: ScheduleOutlined, label: 'จัดการกิจกรรม', path: '/admin/events' },

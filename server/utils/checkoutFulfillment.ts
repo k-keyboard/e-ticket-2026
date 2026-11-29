@@ -1,0 +1,122 @@
+import { randomBytes } from 'node:crypto'
+import { createError } from 'h3'
+import type Stripe from 'stripe'
+import type { Pool } from 'mysql2/promise'
+import { getCheckoutCustomerName } from './stripeCustomer.ts'
+import { parseTicketMetadata } from './ticketMetadata.ts'
+import { parseEventSnapshot } from '../../shared/eventEdition.ts'
+
+type Confirmation = {
+    email: string
+    orderId: number
+    customerName: string
+    items: { event_year: number | null }[]
+}
+
+type Dependencies = {
+    stripe: Stripe
+    db: Pool
+    sendConfirmationEmail: (data: Confirmation) => Promise<unknown>
+}
+
+export const fulfillCheckoutSession = async ({ stripe, db, sendConfirmationEmail }: Dependencies, sessionId: string) => {
+    const session = await stripe.checkout.sessions.retrieve(sessionId)
+    if (session.mode !== 'payment' || session.payment_status !== 'paid') {
+        throw createError({ statusCode: 402, message: 'Payment is not completed' })
+    }
+    // This application sells THB tickets; do not silently divide zero/three-decimal currencies by 100.
+    if (session.currency !== 'thb' || !Number.isSafeInteger(session.amount_total) || session.amount_total! <= 0) {
+        throw createError({ statusCode: 409, message: 'Unsupported payment currency or amount; manual review required' })
+    }
+    const customerName = getCheckoutCustomerName(session)
+    const email = session.customer_details?.email
+    if (!email) throw createError({ statusCode: 409, message: 'Paid session has no customer email; manual review required' })
+
+    // Fetch every line page; webhook payloads do not contain a complete cart.
+    const items: Stripe.LineItem[] = []
+    for await (const item of stripe.checkout.sessions.listLineItems(sessionId, { limit: 100 })) items.push(item)
+    // Current checkout deliberately sells exactly one unit, not a general shopping cart.
+    if (items.length !== 1 || items[0]!.quantity !== 1 || !items[0]!.price?.id) {
+        throw createError({ statusCode: 409, message: 'Unexpected ticket quantity or price; manual review required' })
+    }
+    const item = items[0]!
+    const connection = await db.getConnection()
+    let orderId: number
+    try {
+        await connection.beginTransaction()
+        // Concurrent INSERTs on the same PK wait for the first transaction to finish.
+        await connection.query('INSERT INTO checkout_fulfillments (session_id) VALUES (?) ON DUPLICATE KEY UPDATE session_id = VALUES(session_id)', [session.id])
+        const [claims]: any = await connection.query('SELECT order_id FROM checkout_fulfillments WHERE session_id = ? FOR UPDATE', [session.id])
+        if (claims[0].order_id) {
+            orderId = Number(claims[0].order_id)
+        } else {
+            const [existing]: any = await connection.query('SELECT id FROM orders WHERE stripe_session_id = ?', [session.id])
+            if (existing.length) {
+                // Old writes may be partially fulfilled; never blindly recreate/decrement them.
+                throw createError({ statusCode: 409, message: 'Legacy order requires reconciliation before fulfillment' })
+            }
+            const [tickets]: any = await connection.query('SELECT id, name, stripe_product_id, stock_quantity FROM tickets WHERE stripe_price_id = ? FOR UPDATE', [item.price!.id])
+            const ticket = tickets[0]
+            const productId = typeof item.price!.product === 'string' ? item.price!.product : item.price!.product?.id
+            if (tickets.length !== 1 || !productId || ticket.stripe_product_id !== productId) {
+                throw createError({ statusCode: 409, message: 'Paid price has no unique matching ticket; manual review required' })
+            }
+            // New sessions snapshot trusted product metadata at creation. Old unfulfilled
+            // sessions require explicit reconciliation, rather than guessing their event year.
+            if (session.metadata?.ticket_id !== String(ticket.id) || session.metadata?.stripe_price_id !== item.price!.id) {
+                throw createError({ statusCode: 409, message: 'Session lacks a trusted ticket snapshot; manual review required' })
+            }
+            const metadata = parseTicketMetadata(session.metadata)
+            let edition
+            try { edition = parseEventSnapshot(session.metadata || {}) } catch {
+                throw createError({ statusCode: 409, message: 'Missing valid event dates snapshot; manual review required' })
+            }
+            const eventYear = metadata.event_year
+            const [stock]: any = await connection.query('UPDATE tickets SET stock_quantity = stock_quantity - 1 WHERE id = ? AND stock_quantity >= 1', [ticket.id])
+            if (stock.affectedRows !== 1) throw createError({ statusCode: 409, message: 'Paid ticket has insufficient stock; manual review/refund required' })
+            const [order]: any = await connection.query(`INSERT INTO orders
+                (stripe_session_id, customer_name, customer_email, customer_phone, total_amount, status, payment_status, currency, created_at)
+                VALUES (?, ?, ?, ?, ?, 'paid', 'paid', 'THB', NOW())`, [
+                session.id, customerName, email, session.customer_details?.phone || null, session.amount_total! / 100,
+            ])
+            orderId = order.insertId
+            const code = `YP${eventYear}-${orderId}-${randomBytes(16).toString('hex').toUpperCase()}`
+            await connection.query(`INSERT INTO order_tickets
+                (order_id, ticket_id, ticket_code, is_used, event_code, event_year, ticket_type, ticket_name_snapshot,
+                 event_edition_id, event_name_snapshot, event_starts_on, event_ends_on)
+                VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+                orderId, ticket.id, code, metadata.event_code, eventYear, metadata.ticket_type,
+                session.metadata!.ticket_name || ticket.name,
+                edition.id, edition.name, edition.starts_on, edition.ends_on,
+            ])
+            await connection.query('UPDATE checkout_fulfillments SET order_id = ? WHERE session_id = ?', [orderId, session.id])
+        }
+        await connection.commit()
+    } catch (error) {
+        await connection.rollback()
+        throw error
+    } finally {
+        connection.release()
+    }
+
+    // Retry failed emails without issuing tickets again. An atomic claim prevents
+    // simultaneous webhook/landing requests from sending the same email concurrently.
+    const [mailClaim]: any = await db.query(`UPDATE checkout_fulfillments SET email_status = 'sending', email_updated_at = NOW()
+        WHERE session_id = ? AND email_status IN ('pending', 'failed')`, [session.id])
+    if (mailClaim.affectedRows === 1) {
+        try {
+            const [snapshots]: any = await db.query(`SELECT event_year, event_name_snapshot,
+                DATE_FORMAT(event_starts_on, '%Y-%m-%d') AS event_starts_on,
+                DATE_FORMAT(event_ends_on, '%Y-%m-%d') AS event_ends_on FROM order_tickets WHERE order_id = ?`, [orderId])
+            await sendConfirmationEmail({ email, orderId, customerName, items: snapshots })
+            await db.query("UPDATE checkout_fulfillments SET email_status = 'sent', email_updated_at = NOW() WHERE session_id = ?", [session.id])
+        } catch {
+            await db.query("UPDATE checkout_fulfillments SET email_status = 'failed', email_updated_at = NOW() WHERE session_id = ?", [session.id])
+            throw createError({ statusCode: 503, message: 'Tickets saved but confirmation email failed; retry is safe' })
+        }
+    }
+    const [eventSnapshots]: any = await db.query(`SELECT event_year, event_name_snapshot,
+        DATE_FORMAT(event_starts_on, '%Y-%m-%d') AS event_starts_on,
+        DATE_FORMAT(event_ends_on, '%Y-%m-%d') AS event_ends_on FROM order_tickets WHERE order_id = ?`, [orderId])
+    return { success: true, order_id: orderId, customer_name: customerName, total: session.amount_total! / 100, events: eventSnapshots }
+}

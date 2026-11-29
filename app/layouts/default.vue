@@ -6,6 +6,7 @@ import { canShowAdminShortcut } from '~/utils/adminShortcut'
 
 
 const authStore = useAuthStore()
+const { data: selectedEvent } = await useFetch('/api/event-editions/selected')
 const { isLoggedIn, user } = storeToRefs(authStore)
 const showCookieConsent = useState('cookie-consent-visible', () => false)
 const showAdminShortcut = computed(() => canShowAdminShortcut(isLoggedIn.value, user.value?.role))
@@ -31,7 +32,7 @@ const handleGoogleTranslateSelect = (language) => {
                     <NuxtLink to="/" class="logo-link">
                         <div class="brand-text">
                             <span class="small-brand">CHIANG MAI</span>
-                            <span class="main-brand">YI PENG <span class="gold-accent">2026</span></span>
+                            <span class="main-brand">YI PENG<span v-if="selectedEvent" class="gold-accent">{{ ` ${selectedEvent.event_year}` }}</span></span>
                         </div>
                     </NuxtLink>
                 </div>

@@ -1,19 +1,28 @@
 import { useServerStripe } from '#stripe/server'
 
 export default defineEventHandler(async (event) => {
+    await requireFaqAdmin(event)
     const stripe = await useServerStripe(event)
 
     try {
-        const stripeProducts = await stripe.products.list({
+        const products = []
+        for await (const product of stripe.products.list({
             expand: ['data.default_price'],
             active: true,
             limit: 100
-        })
+        })) products.push(product)
 
-        const stripeIds = stripeProducts.data.map(p => p.id)
+        const configured = products.map(product => {
+            const price: any = product.default_price
+            if (!price?.id || price.currency !== 'thb' || price.type !== 'one_time') {
+                throw createError({ statusCode: 409, message: 'Only one-time THB ticket prices are supported' })
+            }
+            return { product }
+        })
+        const stripeIds = products.map(p => p.id)
 
         if (stripeIds.length > 0) {
-            for (const product of stripeProducts.data) {
+            for (const { product } of configured) {
                 const price: any = product.default_price
                 // ดึงรูปภาพแรกจากรายการ images ของ Stripe
                 const imageUrl = product.images.length > 0 ? product.images[0] : null
@@ -23,14 +32,13 @@ export default defineEventHandler(async (event) => {
                         stripe_product_id, stripe_price_id, name, description, 
                         image, price, currency, is_active, deleted_at
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, 'active', NULL)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, 'suspended', NULL)
                     ON DUPLICATE KEY UPDATE 
                         name = VALUES(name),
                         description = VALUES(description),
                         image = VALUES(image),
                         price = VALUES(price),
                         stripe_price_id = VALUES(stripe_price_id),
-                        is_active = 'active',
                         deleted_at = NULL
                 `, [
                     product.id,
@@ -39,7 +47,7 @@ export default defineEventHandler(async (event) => {
                     product.description,
                     imageUrl, // บันทึกรูปภาพ
                     (price?.unit_amount / 100) || 0,
-                    price?.currency || 'thb'
+                    price.currency
                 ])
             }
 

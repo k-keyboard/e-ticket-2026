@@ -5,12 +5,16 @@ export default defineEventHandler(async (event) => {
               o.id,
               o.customer_name,
               o.customer_email,
+              o.customer_phone,
               o.total_amount,
               o.payment_status,
               o.created_at,
               ot.ticket_code,
               ot.is_used,
-              t.name as ticket_type
+              COALESCE(ot.ticket_name_snapshot, t.name) as ticket_type,
+              ot.event_year, ot.event_code, ot.event_name_snapshot,
+              DATE_FORMAT(ot.event_starts_on, '%Y-%m-%d') AS event_starts_on,
+              DATE_FORMAT(ot.event_ends_on, '%Y-%m-%d') AS event_ends_on
           FROM orders o
           JOIN order_tickets ot ON o.id = ot.order_id
           JOIN tickets t ON ot.ticket_id = t.id

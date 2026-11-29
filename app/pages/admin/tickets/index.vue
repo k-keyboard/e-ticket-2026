@@ -9,6 +9,7 @@ import {
     ExclamationCircleOutlined,
 } from '@ant-design/icons-vue'
 import { message, Modal } from 'ant-design-vue'
+import { formatEventDates } from '#shared/eventEdition'
 
 // 1. Setup Layout & Meta
 definePageMeta({ layout: 'admin' })
@@ -32,6 +33,8 @@ const {
 
 // 3. States
 const syncing = ref(false)
+const auth = useAuthStore()
+const adminHeaders = computed(() => ({ Authorization: auth.token ? `Bearer ${auth.token}` : '' }))
 const isStockModalOpen = ref(false)
 const stockLoading = ref(false)
 const selectedTicket = ref(null)
@@ -48,7 +51,7 @@ const finalStock = computed(() => {
 const handleSync = async () => {
     syncing.value = true
     try {
-        await $fetch('/api/tickets/sync', { method: 'POST' })
+        await $fetch('/api/tickets/sync', { method: 'POST', headers: adminHeaders.value })
         message.success('ซิงค์ข้อมูลสำเร็จ')
         refresh()
     } catch (e) {
@@ -168,6 +171,10 @@ const columns = [
                             </a-typography-text>
                             <a-tag v-if="record.deleted_at" color="error">Mismatch</a-tag>
                         </a-space>
+                        <div class="ticket-binding-info">
+                            <template v-if="record.bound_event_name"><div>{{ record.bound_event_name }} — {{ record.bound_event_year }}</div><div>{{ formatEventDates(record.bound_event_starts_on, record.bound_event_ends_on) }}</div><div>ประเภท: {{ record.ticket_type || 'ยังไม่ระบุ' }}</div></template>
+                            <a-tag v-else color="orange">{{ record.event_edition_id ? 'ไม่พบข้อมูลงานที่ผูก' : 'ยังไม่ได้ผูกกับงาน' }}</a-tag>
+                        </div>
                     </template>
 
                     <template v-else-if="column.key === 'price'">
@@ -225,6 +232,10 @@ const columns = [
                         </div>
 
                         <div class="card-body">
+                            <div class="ticket-binding-info">
+                                <template v-if="item.bound_event_name"><div>{{ item.bound_event_name }} — {{ item.bound_event_year }}</div><div>{{ formatEventDates(item.bound_event_starts_on, item.bound_event_ends_on) }}</div><div>ประเภท: {{ item.ticket_type || 'ยังไม่ระบุ' }}</div></template>
+                                <a-tag v-else color="orange">{{ item.event_edition_id ? 'ไม่พบข้อมูลงานที่ผูก' : 'ยังไม่ได้ผูกกับงาน' }}</a-tag>
+                            </div>
                             <div class="info-row">
                                 <span class="label">ราคา:</span>
                                 <span>{{ item.price.toLocaleString() }} {{ item.currency.toUpperCase() }}</span>
@@ -297,6 +308,7 @@ const columns = [
 </template>
 
 <style scoped>
+.ticket-binding-info { margin: 8px 0; font-size: 12px; color: #595959; overflow-wrap: anywhere; }
 /* Layout Styles */
 .admin-container {
     padding: 24px;

@@ -1,4 +1,6 @@
 import nodemailer from 'nodemailer'
+import { escapeTicketHtml } from './ticketMetadata'
+import { formatEventDates } from '../../shared/eventEdition'
 
 export const sendConfirmationEmail = async (data: {
   email: string,
@@ -6,6 +8,9 @@ export const sendConfirmationEmail = async (data: {
   customerName: string,
   items: any[]
 }) => {
+  const years = [...new Set(data.items.map(item => item.event_year).filter(Boolean))].join(', ')
+  const eventTitle = `YI PENG LANNA${years ? ` ${years}` : ''}`
+  const eventDetails = [...new Set(data.items.map(item => `${item.event_name_snapshot || 'Yi Peng'} ${item.event_year || ''} · ${formatEventDates(item.event_starts_on, item.event_ends_on)}`))]
   // 1. สร้าง Transporter โดยดึงค่าจาก .env ตามชื่อที่คุณตั้งไว้ในรูปภาพ
   const transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST, 
@@ -46,12 +51,13 @@ export const sendConfirmationEmail = async (data: {
             <div class="email-wrapper">
                 <div class="container">
                     <div class="gold-text">THE GOLDEN PASSAGE</div>
-                    <h1 class="title">YI PENG LANNA 2026</h1>
+                    <h1 class="title">${escapeTicketHtml(eventTitle)}</h1>
                     
                     <div class="divider"></div>
                     
                     <div class="content">
-                        <p>Dear ${data.customerName},</p>
+                        <p>Dear ${escapeTicketHtml(data.customerName)},</p>
+                        ${eventDetails.map(detail => `<p>${escapeTicketHtml(detail)}</p>`).join('')}
                         <p>Your celestial journey is confirmed. Your order <strong>#${data.orderId}</strong> has been processed successfully.</p>
                     </div>
 
@@ -72,7 +78,7 @@ export const sendConfirmationEmail = async (data: {
   return await transporter.sendMail({
     from: `"Yi Peng Lanna Festival" <${process.env.SMTP_USER}>`,
     to: data.email,
-    subject: `Your Yi Peng 2026 Confirmation - Order #${data.orderId}`,
+    subject: `Your ${eventTitle} Confirmation - Order #${data.orderId}`,
     html: htmlContent,
   })
 }

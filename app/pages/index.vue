@@ -12,6 +12,8 @@ import {
     EyeOutlined, // เพิ่มตัวนี้เพราะใน template มีการเรียกใช้ <EyeOutlined /> ใน Gallery
 } from '@ant-design/icons-vue'
 import dayjs from 'dayjs'
+import { formatEventDates } from '#shared/eventEdition'
+import { requireActiveTicketEvent } from '#shared/activeTicket'
 
 // 1. Fetch Gallery
 const { data: galleryResult, pending: galleryPending } = await useFetch('/api/gallery', {
@@ -26,7 +28,11 @@ const { data: articles, pending: articlesPending } = await useFetch('/api/articl
     query: { limit: 4, status: 'published' },
 })
 
-const { data: activeTicket, pending: ticketPending, refresh } = await useFetch('/api/tickets/active')
+const { data: activeTicket, pending: ticketPending, error: ticketError, refresh } = await useFetch('/api/tickets/active', {
+    key: 'active-ticket-with-event-v1',
+    transform: requireActiveTicketEvent,
+})
+const { data: selectedEvent } = await useFetch('/api/event-editions/selected')
 
 // 3. Fetch Events Schedule
 const { data: schedule, pending, error } = await useFetch('/api/events')
@@ -51,6 +57,7 @@ const handleCheckout = async (priceId) => {
             body: {
                 priceId: priceId,
                 email: user.value?.email,
+                eventEditionId: activeTicket.value?.event_edition_id,
             },
         })
 
@@ -66,9 +73,14 @@ const handleCheckout = async (priceId) => {
 }
 
 const validateAndCheckout = async () => {
+    const displayedEdition = activeTicket.value?.event_edition_id
     // ดึงข้อมูลล่าสุดจาก Server ก่อน (กันคนค้างหน้าเว็บไว้นาน)
     await refresh()
     const ticket = await activeTicket.value
+    if (!ticket || ticket.event_edition_id !== displayedEdition) {
+        message.warning('The event on sale has changed. Please review the new event dates before purchasing.')
+        return
+    }
     // 1. ตรวจสอบสต๊อกตั๋ว
     if (ticket.stock_quantity <= 0) {
         Modal.info({
@@ -121,7 +133,8 @@ const showLoginWarning = () => {
             <div class="hero-inner">
                 <div class="location-tag"><EnvironmentOutlined /> CHIANG MAI, THAILAND</div>
                 <h1 class="main-title">Yi Peng <span class="gold-text">Festival</span></h1>
-                <p class="main-subtitle">The Light of Spiritual Heritage 2026</p>
+                <p class="main-subtitle">{{ selectedEvent ? `The Light of Spiritual Heritage ${selectedEvent.event_year}` : 'The Light of Spiritual Heritage' }}</p>
+                <p v-if="selectedEvent">{{ selectedEvent.name }} · {{ formatEventDates(selectedEvent.starts_on, selectedEvent.ends_on) }}</p>
                 <div class="hero-actions">
                     <a-button type="primary" class="btn-reserve" href="#ticket">
                         RESERVE NOW <ArrowRightOutlined />
@@ -248,8 +261,13 @@ const showLoginWarning = () => {
             </section>
 
             <div v-if="activeTicket" class="lanna-divider"></div>
+            <section v-if="ticketError" id="ticket" class="section-v2">
+                <a-alert type="warning" show-icon message="Ticket information is temporarily unavailable" description="We could not verify this ticket’s event year and dates. Please reload or contact support before purchasing.">
+                    <template #action><a-button @click="refresh()" :loading="ticketPending">Try again</a-button></template>
+                </a-alert>
+            </section>
 
-            <section v-if="activeTicket" id="ticket" class="section-v2">
+            <section v-else-if="activeTicket" id="ticket" class="section-v2">
                 <div class="section-header text-center">
                     <span class="sub-label">ADMISSION</span>
                     <h2 class="title-v2">Your Golden Passage</h2>
@@ -393,6 +411,7 @@ const showLoginWarning = () => {
 
 <style lang="scss" scoped>
 @use 'sass:math';
+.admission-event-details { margin: 16px auto 0; color: #e2e8f0; line-height: 1.7; max-width: 720px; }
 
 .ticket-perks {
     margin-top: 25px;

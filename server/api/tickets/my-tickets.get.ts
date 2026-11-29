@@ -21,7 +21,11 @@ export default defineEventHandler(async (event) => {
               SELECT 
                   ot.ticket_code, 
                   ot.is_used, 
-                  t.name as ticket_name,
+                   ot.event_code, ot.event_year, ot.ticket_type,
+                   ot.event_name_snapshot,
+                   DATE_FORMAT(ot.event_starts_on, '%Y-%m-%d') AS event_starts_on,
+                   DATE_FORMAT(ot.event_ends_on, '%Y-%m-%d') AS event_ends_on,
+                   COALESCE(ot.ticket_name_snapshot, t.name) as ticket_name,
                   t.description as ticket_description
               FROM order_tickets ot
               LEFT JOIN tickets t ON ot.ticket_id = t.id
