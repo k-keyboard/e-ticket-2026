@@ -49,16 +49,16 @@ const changePassword = async () => {
                 <a-card title="เปลี่ยนอีเมล">
                     <a-alert type="info" show-icon message="ต้องยืนยันอีเมลใหม่ก่อนเปลี่ยน คำสั่งซื้อที่ผูกบัญชีจะยังอยู่กับคุณ" />
                     <a-form layout="vertical" :disabled="busy" @finish="changeEmail">
-                        <a-form-item label="อีเมลใหม่" required><a-input v-model:value="email" type="email" autocomplete="email" :maxlength="255" /></a-form-item>
-                        <a-form-item label="รหัสผ่านปัจจุบัน" required><a-input-password v-model:value="emailPassword" autocomplete="current-password" /></a-form-item>
+                        <a-form-item label="อีเมลใหม่" required><a-input v-model:value="email" type="email" placeholder="กรอกอีเมลใหม่" autocomplete="email" :maxlength="255" /></a-form-item>
+                        <a-form-item label="รหัสผ่านปัจจุบัน" required><a-input-password v-model:value="emailPassword" placeholder="กรอกรหัสผ่านปัจจุบัน" autocomplete="current-password" /></a-form-item>
                         <a-button type="primary" html-type="submit" :loading="busy">ส่งลิงก์ยืนยันอีเมลใหม่</a-button>
                     </a-form>
                 </a-card>
                 <a-card title="เปลี่ยนรหัสผ่าน">
                     <a-form layout="vertical" :disabled="busy" @finish="changePassword">
-                        <a-form-item label="รหัสผ่านปัจจุบัน" required><a-input-password v-model:value="currentPassword" autocomplete="current-password" /></a-form-item>
-                        <a-form-item label="รหัสผ่านใหม่" required extra="อย่างน้อย 12 ตัวอักษร ไม่เกิน 72 ไบต์"><a-input-password v-model:value="newPassword" autocomplete="new-password" /></a-form-item>
-                        <a-form-item label="ยืนยันรหัสผ่านใหม่" required><a-input-password v-model:value="confirmation" autocomplete="new-password" /></a-form-item>
+                        <a-form-item label="รหัสผ่านปัจจุบัน" required><a-input-password v-model:value="currentPassword" placeholder="กรอกรหัสผ่านปัจจุบัน" autocomplete="current-password" /></a-form-item>
+                        <a-form-item label="รหัสผ่านใหม่" required extra="อย่างน้อย 12 ตัวอักษร ไม่เกิน 72 ไบต์"><a-input-password v-model:value="newPassword" placeholder="กรอกรหัสผ่านใหม่" autocomplete="new-password" /></a-form-item>
+                        <a-form-item label="ยืนยันรหัสผ่านใหม่" required><a-input-password v-model:value="confirmation" placeholder="กรอกรหัสผ่านใหม่อีกครั้ง" autocomplete="new-password" /></a-form-item>
                         <p>เมื่อเปลี่ยนสำเร็จ ทุก session เดิมจะใช้งานไม่ได้ ต้องเข้าสู่ระบบใหม่</p>
                         <a-button type="primary" html-type="submit" :loading="busy">เปลี่ยนรหัสผ่าน</a-button>
                     </a-form>
@@ -71,6 +71,14 @@ const changePassword = async () => {
 .account-settings { max-width: 800px; margin: auto; padding: 24px; }
 .account-settings :deep(.ant-card) { margin-bottom: 24px; }
 .account-settings :deep(.ant-alert) { margin-bottom: 20px; }
+/* The shared input height must not add another 40px inside the password wrapper. */
+.account-settings :deep(.ant-input-affix-wrapper),
+.account-settings :deep(input.ant-input) { height: 40px; box-sizing: border-box; }
+.account-settings :deep(.ant-input-affix-wrapper > input.ant-input) {
+    height: auto;
+    min-height: 0;
+    padding: 0;
+}
 .account-email { overflow-wrap: anywhere; }
 @media (max-width: 640px) { .account-settings { padding: 16px; } }
 </style>

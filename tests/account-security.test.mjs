@@ -11,6 +11,18 @@ const owner = { id: 1, role: 'owner', status: 'active' }
 const staff = { id: 2, role: 'staff', status: 'active' }
 const traveler = { id: 3, role: 'traveler', status: 'active' }
 
+test('account inputs have placeholders and avoid nested fixed password heights', () => {
+    const component = read('app/components/AccountSettings.vue')
+    const inputs = component.match(/<a-input(?:-password)?\s[^>]*\/>/g) || []
+    assert.equal(inputs.length, 5)
+    for (const input of inputs) {
+        assert.match(input, /placeholder="[^"]+"/)
+        assert.match(input, /autocomplete="(?:email|current-password|new-password)"/)
+    }
+    assert.match(component, /\.account-settings :deep\(\.ant-input-affix-wrapper\)/)
+    assert.match(component, /:deep\(\.ant-input-affix-wrapper > input.ant-input\)\s*\{\s*height: auto;/)
+})
+
 test('staff cannot modify owners or grant owner; travelers cannot manage accounts', () => {
     for (const role of ['owner', 'staff', 'traveler']) {
         assert.equal(canManageAccount(staff, owner, role), false)
