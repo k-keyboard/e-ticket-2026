@@ -33,6 +33,7 @@ const { data: activeTicket, pending: ticketPending, error: ticketError, refresh 
     transform: requireActiveTicketEvent,
 })
 const { data: selectedEvent } = await useFetch('/api/event-editions/selected')
+const { data: selectedVenue, error: venueError } = await useFetch('/api/venues/selected')
 
 // 3. Fetch Events Schedule
 const { data: schedule, pending, error } = await useFetch('/api/events')
@@ -313,10 +314,10 @@ const showLoginWarning = () => {
 
             <div class="lanna-divider"></div>
 
-            <section id="venue" class="section-v2">
+            <section v-if="selectedVenue && !venueError" id="venue" class="section-v2">
                 <div class="section-header text-center">
                     <span class="sub-label">THE VENUE</span>
-                    <h2 class="title-v2">Ban Pao, Mae Taeng</h2>
+                    <h2 class="title-v2">{{ selectedVenue.name }}</h2>
                 </div>
 
                 <div class="venue-container">
@@ -325,21 +326,22 @@ const showLoginWarning = () => {
                             <EnvironmentOutlined class="v-icon" />
                             <div>
                                 <h4>Location</h4>
-                                <p>Ban Pao Subdistrict, Mae Taeng District, Chiang Mai 50150</p>
+                                <p class="venue-configured-text">{{ selectedVenue.address }}</p>
                             </div>
                         </div>
                         <div class="venue-detail">
-                            <GlobalOutlined class="v-icon" />
                             <div>
                                 <h4>Atmosphere</h4>
-                                <p>Surrounded by nature and traditional Lanna charm near the Ping River.</p>
+                                <p class="venue-configured-text">{{ selectedVenue.atmosphere }}</p>
                             </div>
                         </div>
                     </div>
 
                     <div class="map-wrapper">
                         <iframe
-                            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d15086.123456789!2d98.9!3d19.1!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zMTnCsDA2JzAwLjAiTiA5OMKwNTQnMDAuMCJF!5e0!3m2!1sth!2sth!4v1234567890"
+                            :src="selectedVenue.map_embed_url"
+                            :title="`Map: ${selectedVenue.name}`"
+                            referrerpolicy="no-referrer"
                             width="100%"
                             height="450"
                             style="border: 0"
@@ -412,6 +414,7 @@ const showLoginWarning = () => {
 <style lang="scss" scoped>
 @use 'sass:math';
 .admission-event-details { margin: 16px auto 0; color: #e2e8f0; line-height: 1.7; max-width: 720px; }
+.venue-configured-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .ticket-perks {
     margin-top: 25px;
