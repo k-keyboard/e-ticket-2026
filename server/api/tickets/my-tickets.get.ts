@@ -2,11 +2,7 @@ import { resolvePurchasedTicketEvent } from '../../../shared/purchasedTicketEven
 
 export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'Cache-Control', 'no-store')
-  const { email } = getQuery(event)
-  
-  if (!email) {
-      return []
-  }
+  const user = await requireAccount(event)
 
   try {
       // 1. ดึงข้อมูล Orders ที่ชำระเงินแล้วของ Email นี้
@@ -14,9 +10,9 @@ export default defineEventHandler(async (event) => {
       const [orders]: any = await db.query(`
           SELECT id, total_amount, status, created_at 
           FROM orders 
-          WHERE customer_email = ? AND (status = 'paid' OR payment_status = 'paid')
+          WHERE customer_user_id = ? AND (status = 'paid' OR payment_status = 'paid')
           ORDER BY created_at DESC
-      `, [email])
+      `, [user.id])
 
       // 2. วนลูปเพื่อดึงรายการตั๋วในแต่ละออเดอร์
       for (const order of orders) {

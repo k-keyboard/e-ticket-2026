@@ -3,6 +3,7 @@ import { parseTicketMetadata } from '../../utils/ticketMetadata'
 import { parseEventSnapshot } from '../../../shared/eventEdition'
 
 export default defineEventHandler(async (event) => {
+    const user = await requireAccount(event)
     const stripe = await useServerStripe(event)
     const body = await readBody(event)
 
@@ -41,10 +42,11 @@ export default defineEventHandler(async (event) => {
 
     try {
         const session = await stripe.checkout.sessions.create({
-            customer_email: body.email, 
+            customer_email: user.email,
             metadata: {
                 ...metadata,
                 ...snapshot,
+                customer_user_id: String(user.id),
                 event_year: String(metadata.event_year),
                 ticket_id: String(ticket.id),
                 stripe_price_id: price.id,

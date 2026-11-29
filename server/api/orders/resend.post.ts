@@ -1,4 +1,5 @@
 export default defineEventHandler(async (event) => {
+  await requireAccountAdmin(event)
   const { orderId } = await readBody(event)
 
   if (!orderId) {

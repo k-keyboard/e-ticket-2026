@@ -22,6 +22,8 @@ const fixture = () => {
             return [{ affectedRows: 1 }]
         }
         if (sql.startsWith('INSERT INTO orders')) { state.order = { id: 11, values }; return [{ insertId: 11 }] }
+        if (sql.startsWith('SELECT id FROM users')) return [[{ id: values[0] }]]
+        if (sql.startsWith('UPDATE orders SET customer_user_id')) { state.order.userId = values[0]; return [{ affectedRows: 1 }] }
         if (sql.startsWith('INSERT INTO order_tickets')) { state.tickets.push(values); return [{}] }
         if (sql.startsWith('UPDATE checkout_fulfillments SET order_id')) { state.claim = values[0]; return [{}] }
         if (sql.includes("SET email_status = 'sending'")) {
@@ -75,6 +77,17 @@ test('concurrent callers share one database claim', async () => {
     assert.equal(state.tickets.length, 1)
     assert.equal(state.stock, 1)
     assert.equal(state.sends, 1)
+})
+
+test('authenticated checkout ownership survives contact email changes and retries', async () => {
+    const { deps, state, session } = fixture()
+    session.metadata.customer_user_id = '42'
+    session.customer_details.email = 'different-contact@example.invalid'
+    await fulfillCheckoutSession(deps, session.id)
+    await fulfillCheckoutSession(deps, session.id)
+    assert.equal(state.order.userId, 42)
+    assert.equal(state.tickets.length, 1)
+    assert.equal(state.stock, 1)
 })
 
 test('unpaid sessions never issue tickets', async () => {

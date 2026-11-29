@@ -74,12 +74,23 @@ export const fulfillCheckoutSession = async ({ stripe, db, sendConfirmationEmail
             const eventYear = metadata.event_year
             const [stock]: any = await connection.query('UPDATE tickets SET stock_quantity = stock_quantity - 1 WHERE id = ? AND stock_quantity >= 1', [ticket.id])
             if (stock.affectedRows !== 1) throw createError({ statusCode: 409, message: 'Paid ticket has insufficient stock; manual review/refund required' })
+            const accountId = session.metadata?.customer_user_id
+            let customerUserId: number | null = null
+            if (accountId) {
+                if (!/^[1-9]\d*$/.test(accountId) || !Number.isSafeInteger(Number(accountId))) {
+                    throw createError({ statusCode: 409, message: 'Invalid account snapshot; manual review required' })
+                }
+                const [accounts]: any = await connection.query('SELECT id FROM users WHERE id = ? FOR UPDATE', [Number(accountId)])
+                if (!accounts.length) throw createError({ statusCode: 409, message: 'Purchased account is missing; manual review required' })
+                customerUserId = Number(accountId)
+            }
             const [order]: any = await connection.query(`INSERT INTO orders
                 (stripe_session_id, customer_name, customer_email, customer_phone, total_amount, status, payment_status, currency, created_at)
                 VALUES (?, ?, ?, ?, ?, 'paid', 'paid', 'THB', NOW())`, [
                 session.id, customerName, email, session.customer_details?.phone || null, session.amount_total! / 100,
             ])
             orderId = order.insertId
+            if (customerUserId) await connection.query('UPDATE orders SET customer_user_id = ? WHERE id = ?', [customerUserId, orderId])
             const code = `YP${eventYear}-${orderId}-${randomBytes(16).toString('hex').toUpperCase()}`
             await connection.query(`INSERT INTO order_tickets
                 (order_id, ticket_id, ticket_code, is_used, event_code, event_year, ticket_type, ticket_name_snapshot,

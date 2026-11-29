@@ -29,11 +29,12 @@ const userEmail = computed(() => user.value?.email || '')
 const {
     data: myTickets,
     pending,
+    error: ticketsError,
     refresh,
 } = await useFetch('/api/tickets/my-tickets', {
-    query: { email: userEmail },
-    watch: [userEmail],
-    immediate: !!userEmail.value,
+    headers: computed(() => ({ Authorization: `Bearer ${authStore.token}` })),
+    watch: [() => authStore.token],
+    immediate: !!authStore.token,
 })
 
 console.log(myTickets)
@@ -105,13 +106,16 @@ const handleTicketClick = (ticket) => {
                 <p class="mt-4 pulse-text">Reading the constellations...</p>
             </div>
 
+            <div v-else-if="ticketsError" class="state-container">
+                <a-alert type="error" show-icon message="โหลดตั๋วไม่สำเร็จ กรุณาเข้าสู่ระบบใหม่ หรือติดต่อผู้ดูแลเพื่อตรวจการผูกคำสั่งซื้อกับบัญชี" />
+            </div>
             <div v-else-if="!myTickets || myTickets.length === 0" class="state-container">
                 <div class="empty-card">
                     <div class="icon-circle">
                         <ExclamationCircleOutlined class="empty-icon" />
                     </div>
                     <h3>No Passage Found</h3>
-                    <p>It seems you haven't secured your place in the festival yet.</p>
+                    <p>No orders are linked to this account. For older purchases, contact support to verify and link your order.</p>
                     <NuxtLink to="/tickets">
                         <a-button type="primary" class="gold-btn mt-6">EXPLORE TICKETS</a-button>
                     </NuxtLink>

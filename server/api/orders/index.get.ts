@@ -1,4 +1,6 @@
 export default defineEventHandler(async (event) => {
+  await requireAccountAdmin(event)
+  setResponseHeader(event, 'Cache-Control', 'no-store')
   try {
       const [rows] = await db.query(`
           SELECT 

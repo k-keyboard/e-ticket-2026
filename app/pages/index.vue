@@ -55,6 +55,7 @@ const handleCheckout = async (priceId) => {
     try {
         const response = await $fetch('/api/stripe/checkout', {
             method: 'POST',
+            headers: { Authorization: `Bearer ${authStore.token}` },
             body: {
                 priceId: priceId,
                 email: user.value?.email,
