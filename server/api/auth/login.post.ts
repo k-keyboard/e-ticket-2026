@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
+import { normalizeAccountEmail } from '../../../shared/accountPolicy'
 
 export default defineEventHandler(async (event) => {
   // 1. ตั้งค่า Header เพื่อรองรับการเรียกจากต่าง Domain (CORS)
@@ -15,9 +16,12 @@ export default defineEventHandler(async (event) => {
 
   // 2. รับข้อมูลจาก Body
   const body = await readBody(event)
-  const { email, password } = body
+  const { password } = body
+  let email
+  try { email = normalizeAccountEmail(body.email) } catch { throw createError({ statusCode: 400, message: 'Invalid email' }) }
+  await limitAccountAction(event, 'login')
 
-  if (!email || !password) {
+  if (!email || typeof password !== 'string' || !password || new TextEncoder().encode(password).length > 72) {
     throw createError({
       statusCode: 400,
       statusMessage: 'Please provide email and password',
@@ -28,7 +32,7 @@ export default defineEventHandler(async (event) => {
     // 3. ค้นหา User จาก Database
     // ใช้ชื่อคอลัมน์ password_hash ตามที่ตั้งไว้ใน DB
     const [users]: any = await db.query(
-      'SELECT id, email, password_hash, role, status FROM users WHERE email = ? LIMIT 1',
+      'SELECT id, email, password_hash, role, status, session_version FROM users WHERE email = ? LIMIT 1',
       [email]
     )
 
@@ -50,7 +54,7 @@ export default defineEventHandler(async (event) => {
       })
     }
 
-    if (user.status === 'inactive') {
+    if (user.status !== 'active') {
       throw createError({
         statusCode: 403,
         statusMessage: 'Account has been disabled. Please contact admin.',
@@ -68,14 +72,15 @@ export default defineEventHandler(async (event) => {
     }
 
     // 6. สร้าง JWT Token
-    // ดึง Secret Key จาก .env (ถ้าไม่มีให้ใช้ค่า Default ซึ่งไม่แนะนำใน Production)
-    const jwtSecret = process.env.JWT_SECRET || 'yi-peng-secret-2026-key'
+    // Fail closed when JWT_SECRET is absent; never use a hardcoded secret.
+    const jwtSecret = accountJwtSecret()
 
     const token = jwt.sign(
       {
         id: user.id,
         email: user.email,
-        role: user.role
+        role: user.role,
+        session_version: user.session_version
       },
       jwtSecret,
       { expiresIn: '24h' } // Token มีอายุ 24 ชั่วโมง

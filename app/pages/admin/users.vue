@@ -9,13 +9,17 @@ import {
     MoreOutlined, // เพิ่ม icon สำหรับเมนูมือถือ
 } from '@ant-design/icons-vue'
 import { message, Modal } from 'ant-design-vue'
+import { canManageAccount } from '#shared/accountPolicy'
 
 // 1. Setup Layout & Meta
 definePageMeta({ layout: 'admin' })
 useHead({ title: 'จัดการผู้ใช้งาน | Lanna Admin' })
 
 // 2. Data Fetching
-const { data, pending, refresh } = await useFetch('/api/users')
+const auth = useAuthStore()
+const headers = computed(() => ({ Authorization: `Bearer ${auth.token}` }))
+const canManage = record => !!auth.user && canManageAccount(auth.user, record)
+const { data, pending, error: usersError, refresh } = await useFetch('/api/users', { headers })
 const userList = ref([])
 
 watch(
@@ -61,6 +65,7 @@ const openAddModal = () => {
 }
 
 const openEditModal = (record) => {
+    if (!canManage(record)) return
     isEditing.value = true
     Object.assign(formState, { ...record })
     isModalOpen.value = true
@@ -73,12 +78,17 @@ const handleSave = async () => {
         submitting.value = true
         const method = isEditing.value ? 'PUT' : 'POST'
         const url = isEditing.value ? `/api/users/${formState.id}` : '/api/users'
-        await $fetch(url, { method, body: formState })
+        await $fetch(url, { method, headers: headers.value, body: isEditing.value ? { role: formState.role } : formState })
         message.success(`${isEditing.value ? 'แก้ไข' : 'เพิ่ม'}ผู้ใช้งานสำเร็จ`)
         isModalOpen.value = false
+        if (isEditing.value && formState.id === auth.user?.id) {
+            auth.clearAuth()
+            await navigateTo('/login')
+            return
+        }
         refresh()
     } catch (err) {
-        if (err.name !== 'ValidationError') message.error('บันทึกข้อมูลล้มล้ว')
+        if (err.name !== 'ValidationError') message.error(err.data?.message || 'บันทึกข้อมูลล้มเหลว')
     } finally {
         submitting.value = false
     }
@@ -86,6 +96,7 @@ const handleSave = async () => {
 
 // 6. Status Toggle
 const handleSwitchStatus = async (record, checked) => {
+    if (!canManage(record) || record.id === auth.user?.id) return
     const index = userList.value.findIndex((u) => u.id === record.id)
     if (index === -1) return
     const oldStatus = userList.value[index].status
@@ -94,7 +105,7 @@ const handleSwitchStatus = async (record, checked) => {
     userList.value[index].status = newStatus
     userList.value[index].statusLoading = true
     try {
-        await $fetch(`/api/users/${record.id}/status`, { method: 'PATCH', body: { status: newStatus } })
+        await $fetch(`/api/users/${record.id}/status`, { method: 'PATCH', headers: headers.value, body: { status: newStatus } })
         message.success(`สถานะผู้ใช้: ${checked ? 'เปิดใช้งาน' : 'ระงับ'}`)
     } catch (err) {
         userList.value[index].status = oldStatus
@@ -112,7 +123,7 @@ const sendResetPassword = (email) => {
         centered: true,
         onOk: async () => {
             try {
-                await $fetch('/api/users/forgot-password', { method: 'POST', body: { email } })
+                await $fetch('/api/users/forgot-password', { method: 'POST', headers: headers.value, body: { email } })
                 message.success('ส่งอีเมลเรียบร้อยแล้ว')
             } catch (err) {
                 message.error('ส่งอีเมลไม่สำเร็จ')
@@ -129,7 +140,7 @@ const handleDelete = (id) => {
         centered: true,
         onOk: async () => {
             try {
-                await $fetch(`/api/users/${id}`, { method: 'DELETE' })
+                await $fetch(`/api/users/${id}`, { method: 'DELETE', headers: headers.value })
                 message.success('ลบผู้ใช้งานเรียบร้อย')
                 refresh()
             } catch (err) {
@@ -175,6 +186,7 @@ const getRoleColor = (role) => {
             </a-space>
         </div>
 
+        <a-alert v-if="usersError" type="error" show-icon message="โหลดผู้ใช้ไม่สำเร็จ กรุณาเข้าสู่ระบบใหม่ หรือตรวจ migration บัญชี" />
         <a-card :bordered="false" class="shadow-sm desktop-only">
             <a-table :columns="columns" :data-source="userList" :loading="pending" row-key="id">
                 <template #bodyCell="{ column, record }">
@@ -195,20 +207,21 @@ const getRoleColor = (role) => {
                         <a-switch
                             :checked="record.status === 'active'"
                             :loading="record.statusLoading"
+                            :disabled="!canManage(record) || record.id === auth.user?.id"
                             size="small"
                             @change="(checked) => handleSwitchStatus(record, checked)"
                         />
                     </template>
 
                     <template v-else-if="column.key === 'action'">
-                        <a-space>
+                        <a-space v-if="canManage(record)">
                             <a-button size="small" @click="openEditModal(record)">
                                 <template #icon><EditOutlined /></template>
                             </a-button>
                             <a-button size="small" @click="sendResetPassword(record.email)">
                                 <template #icon><MailOutlined /></template>
                             </a-button>
-                            <a-button size="small" danger @click="handleDelete(record.id)">
+                            <a-button size="small" danger :disabled="record.id === auth.user?.id" @click="handleDelete(record.id)">
                                 <template #icon><DeleteOutlined /></template>
                             </a-button>
                         </a-space>
@@ -233,18 +246,19 @@ const getRoleColor = (role) => {
                             <a-switch
                                 :checked="item.status === 'active'"
                                 :loading="item.statusLoading"
+                                :disabled="!canManage(item) || item.id === auth.user?.id"
                                 size="small"
                                 @change="(checked) => handleSwitchStatus(item, checked)"
                             />
                         </div>
 
                         <div class="card-footer">
-                            <a-space>
+                            <a-space v-if="canManage(item)">
                                 <a-button size="small" @click="openEditModal(item)"> <EditOutlined /> แก้ไข </a-button>
                                 <a-button size="small" @click="sendResetPassword(item.email)">
                                     <MailOutlined /> รีเซ็ต
                                 </a-button>
-                                <a-button size="small" danger @click="handleDelete(item.id)">
+                                <a-button size="small" danger :disabled="item.id === auth.user?.id" @click="handleDelete(item.id)">
                                     <DeleteOutlined />
                                 </a-button>
                             </a-space>
@@ -268,14 +282,15 @@ const getRoleColor = (role) => {
                     name="email"
                     :rules="[{ required: true, type: 'email', message: 'ระบุอีเมลที่ถูกต้อง' }]"
                 >
-                    <a-input v-model:value="formState.email" placeholder="email@example.com" />
+                    <a-input v-model:value="formState.email" :disabled="isEditing" placeholder="email@example.com" />
+                    <small v-if="isEditing">อีเมลเปลี่ยนผ่านหน้าข้อมูลส่วนตัวโดยเจ้าของบัญชีเท่านั้น</small>
                 </a-form-item>
 
                 <template v-if="!isEditing">
                     <a-form-item
                         label="รหัสผ่าน"
                         name="password"
-                        :rules="[{ required: true, min: 6, message: 'ขั้นต่ำ 6 ตัวอักษร' }]"
+                        :rules="[{ required: true, min: 12, message: 'ขั้นต่ำ 12 ตัวอักษร ไม่เกิน 72 ไบต์' }]"
                     >
                         <a-input-password v-model:value="formState.password" />
                     </a-form-item>
@@ -297,7 +312,7 @@ const getRoleColor = (role) => {
 
                 <a-form-item label="บทบาทสิทธิ์การใช้งาน" name="role">
                     <a-select v-model:value="formState.role">
-                        <a-select-option value="owner">Owner (ผู้บริหาร)</a-select-option>
+                        <a-select-option v-if="auth.user?.role === 'owner'" value="owner">Owner (ผู้บริหาร)</a-select-option>
                         <a-select-option value="staff">Staff (เจ้าหน้าที่)</a-select-option>
                         <a-select-option value="traveler">Traveler (ผู้ซื้อตั๋ว)</a-select-option>
                     </a-select>

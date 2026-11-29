@@ -22,10 +22,10 @@
                         class="custom-item"
                         :rules="[
                             { required: true, message: 'Please input your password' },
-                            { min: 6, message: 'Password must be at least 6 characters' },
+                            { min: 12, message: 'Password must be at least 12 characters (maximum 72 bytes)' },
                         ]"
                     >
-                        <a-input-password v-model:value="form.password" placeholder="Min. 6 characters" size="large">
+                        <a-input-password v-model:value="form.password" placeholder="Min. 12 characters" size="large">
                             <template #prefix><LockOutlined class="prefix-icon" /></template>
                         </a-input-password>
                     </a-form-item>

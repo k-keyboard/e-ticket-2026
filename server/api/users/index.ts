@@ -1,7 +1,10 @@
 // server/api/users/index.ts
 import bcrypt from 'bcryptjs'
+import { normalizeAccountEmail, validateAccountPassword, accountRoles } from '../../../shared/accountPolicy'
 
 export default defineEventHandler(async (event) => {
+    const actor = await requireAccountAdmin(event)
+    setResponseHeader(event, 'Cache-Control', 'no-store')
     const method = event.method
 
     if (method === 'GET') {
@@ -11,17 +14,27 @@ export default defineEventHandler(async (event) => {
     }
 
     if (method === 'POST') {
-        const { email, password, role } = await readBody(event)
-        try {
-            const hashedPassword = await bcrypt.hash(password, 10)
+        const body = await readBody(event)
+        let email, password
+        try { email = normalizeAccountEmail(body.email); password = validateAccountPassword(body.password) }
+        catch (error: any) { throw createError({ statusCode: 400, message: error.message }) }
+        const role = body.role
+        if (!accountRoles.includes(role)) throw createError({ statusCode: 400, message: 'บทบาทไม่ถูกต้อง' })
+        const hashedPassword = await bcrypt.hash(password, 12)
+        return manageAccount(event, actor.id, async (connection, _target, currentActor) => {
+          if (currentActor.role !== 'owner' && role === 'owner') throw createError({ statusCode: 403, message: 'เฉพาะ Owner เท่านั้นที่สร้าง Owner ได้' })
+          try {
             // ใช้คอลัมน์ password_hash และ status
-            const [result]: any = await db.query(
+            const [result]: any = await connection.query(
                 'INSERT INTO users (email, password_hash, role, status) VALUES (?, ?, ?, ?)',
                 [email, hashedPassword, role || 'traveler', 'active']
             )
             return { id: result.insertId, message: 'User created' }
         } catch (error: any) {
-            throw createError({ statusCode: 500, message: 'Email already exists' })
-        }
+            if (error.code === 'ER_DUP_ENTRY') throw createError({ statusCode: 409, message: 'Email already exists' })
+            throw error
+          }
+        })
     }
+    throw createError({ statusCode: 405 })
 })
