@@ -1,13 +1,44 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
-import { validateEventEdition, formatEventDates, parseEventSnapshot } from '../shared/eventEdition.ts'
+import { validateEventEdition, formatEventDates, parseEventSnapshot, describePurchasedEvent } from '../shared/eventEdition.ts'
 import { newEventEditionForm, suggestedEventName } from '../shared/eventEditionForm.ts'
 import { describeTicketBindings } from '../shared/ticketBindings.ts'
 import { requireActiveTicketEvent } from '../shared/activeTicket.ts'
 
 const edition = { name: 'Test Festival', event_code: 'yi_peng', event_year: 2027,
     starts_on: '2027-11-14', ends_on: '2027-11-15', status: 'published' }
+
+test('purchased event display uses only purchase snapshots and explicit missing-data text', () => {
+    const snapshot = { event_name_snapshot: 'Original Festival', event_year: 2027,
+        event_starts_on: '2027-11-13', event_ends_on: '2027-11-14' }
+    assert.deepEqual(describePurchasedEvent(snapshot), {
+        name: 'Original Festival', year: 2027, dates: '13 Nov 2027 – 14 Nov 2027',
+    })
+    assert.equal(describePurchasedEvent({ ...snapshot, event_year: '2027' }).year, 2027)
+    assert.equal(describePurchasedEvent({ ...snapshot, event_ends_on: '2027-11-13' }).dates, '13 Nov 2027')
+    for (const input of [null, {}, { event_name: 'Current event', event_year: null },
+        { ...snapshot, event_starts_on: null }, { ...snapshot, event_ends_on: '2027-11-12' },
+        { ...snapshot, event_starts_on: '2027-02-29' }, { ...snapshot, event_year: 2028 }]) {
+        assert.equal(describePurchasedEvent(input).dates, 'Event dates unavailable — please contact support')
+    }
+    assert.equal(describePurchasedEvent({ event_name: 'Current event' }).name, 'Event name unavailable')
+    assert.equal(describePurchasedEvent({ event_year: 0 }).year, null)
+})
+
+test('My Tickets shows readable dates before the title and QR contains no hardcoded year', () => {
+    const card = readFileSync(new URL('../app/components/TicketCardMyOrder.vue', import.meta.url), 'utf8')
+    const page = readFileSync(new URL('../app/pages/my-tickets.vue', import.meta.url), 'utf8')
+    assert.match(card, /describePurchasedEvent\(props.ticket\)/)
+    assert.ok(card.indexOf('class="event-details"') < card.indexOf('class="ticket-title"'))
+    assert.match(card, /\.event-details\s*\{[^}]*color: #334155/s)
+    assert.match(card, /isolation: isolate/)
+    assert.match(card, /z-index: -1/)
+    assert.match(page, /describePurchasedEvent\(selectedTicket.value\)/)
+    assert.match(page, /selectedEventDetails.dates/)
+    assert.doesNotMatch(page, /CELESTIAL LANNA FEST 2026/)
+    assert.doesNotMatch(card, /useFetch|selectedEvent|event-editions\/selected/)
+})
 
 test('active tickets require actual bound event fields instead of guessing from product names', () => {
     const ticket = { id: 1, name: 'Yi Peng Festival 2027 Ticket', event_edition_id: 4,

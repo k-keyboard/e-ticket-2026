@@ -1,6 +1,7 @@
 <script setup>
 import { storeToRefs } from 'pinia'
 import { Modal } from 'ant-design-vue'
+import { describePurchasedEvent } from '#shared/eventEdition'
 import {
     ArrowLeftOutlined,
     CalendarOutlined,
@@ -41,6 +42,7 @@ const goBack = () => router.push('/')
 
 const isQrModalOpen = ref(false)
 const selectedTicket = ref(null)
+const selectedEventDetails = computed(() => describePurchasedEvent(selectedTicket.value))
 
 const handleTicketClick = (ticket) => {
     console.log(ticket)
@@ -146,6 +148,7 @@ const handleTicketClick = (ticket) => {
                     <div class="divine-symbol">✦</div>
                     <span class="modal-sub">OFFICIAL ENTRY PASSAGE</span>
                     <h2 class="modal-title-main">{{ selectedTicket.ticket_name }}</h2>
+                    <p class="purchased-event-details">{{ selectedEventDetails.name }} · {{ selectedEventDetails.dates }}</p>
                     <div class="lanna-divider-gold"></div>
                 </div>
 
@@ -176,7 +179,7 @@ const handleTicketClick = (ticket) => {
                 </div>
 
                 <div class="modal-footer-decor">
-                    <span>CELESTIAL LANNA FEST 2026</span>
+                    <span>{{ selectedEventDetails.name }}<template v-if="selectedEventDetails.year"> · {{ selectedEventDetails.year }}</template></span>
                 </div>
             </div>
         </a-modal>
@@ -446,6 +449,11 @@ const handleTicketClick = (ticket) => {
 
     .modal-header-lanna {
         margin-bottom: 30px;
+        .purchased-event-details {
+            color: #e2e8f0;
+            line-height: 1.6;
+            overflow-wrap: anywhere;
+        }
         .divine-symbol {
             color: $color-gold;
             font-size: 1.2rem;

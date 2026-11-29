@@ -29,6 +29,27 @@ export const formatEventDates = (start?: string | null, end?: string | null) => 
     return start === end ? format(start) : `${format(start)} – ${format(end)}`
 }
 
+// Purchased tickets must never fall back to the event currently on sale.
+export const describePurchasedEvent = (snapshot: {
+    event_name_snapshot?: unknown, event_year?: unknown,
+    event_starts_on?: unknown, event_ends_on?: unknown,
+} | null | undefined) => {
+    const name = typeof snapshot?.event_name_snapshot === 'string' ? snapshot.event_name_snapshot.trim() : ''
+    const rawYear = snapshot?.event_year
+    const year = typeof rawYear === 'number' ? rawYear
+        : typeof rawYear === 'string' && /^\d{4}$/.test(rawYear) ? Number(rawYear) : null
+    const validYear = year !== null && Number.isInteger(year) && year >= 1900 && year <= 9999 ? year : null
+    const start = snapshot?.event_starts_on
+    const end = snapshot?.event_ends_on
+    const hasDates = isEventDate(start) && isEventDate(end) && end >= start &&
+        (validYear === null || Number(start.slice(0, 4)) === validYear)
+    return {
+        name: name || 'Event name unavailable',
+        year: validYear,
+        dates: hasDates ? formatEventDates(start, end) : 'Event dates unavailable — please contact support',
+    }
+}
+
 export const parseEventSnapshot = (metadata: Record<string, string | undefined>) => {
     if (!metadata.event_edition_id || !/^[1-9]\d*$/.test(metadata.event_edition_id) ||
         !Number.isSafeInteger(Number(metadata.event_edition_id))) throw new Error('Missing event edition snapshot')

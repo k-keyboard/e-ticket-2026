@@ -1,5 +1,6 @@
 <script setup>
 import { CheckCircleOutlined, ClockCircleOutlined } from '@ant-design/icons-vue'
+import { describePurchasedEvent } from '#shared/eventEdition'
 
 const props = defineProps({
     // รับข้อมูลตั๋วรายใบ
@@ -15,6 +16,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['onClick'])
+const eventDetails = computed(() => describePurchasedEvent(props.ticket))
 
 const formatDate = (dateStr) => {
     return new Date(dateStr).toLocaleDateString('en-EN', {
@@ -36,7 +38,8 @@ const handleUseTicket = () => {
     <div class="user-ticket-wrapper">
         <div class="ticket-container" :class="{ 'is-used': ticket.is_used === 1 }">
             <div class="ticket-info">
-                <div class="lanna-badge">YI PENG 2026</div>
+                <div class="lanna-badge">YI PENG<span v-if="eventDetails.year"> {{ eventDetails.year }}</span></div>
+                <p class="event-details">{{ eventDetails.name }} · {{ eventDetails.dates }}</p>
                 <h3 class="ticket-title">{{ ticket.ticket_name }}</h3>
                 <p class="ticket-desc">{{ ticket.ticket_description }}</p>
 
@@ -108,10 +111,12 @@ $night: #020617;
 
 .ticket-info {
     flex: 1;
+    min-width: 0;
     padding: 24px;
     display: flex;
     flex-direction: column;
     position: relative;
+    isolation: isolate;
     &::before {
         position: absolute;
         content: '';
@@ -119,12 +124,23 @@ $night: #020617;
         height: 100%;
         left: 0;
         top: 0;
+        z-index: -1;
+        pointer-events: none;
         background: linear-gradient($color-night-op, $color-gold-op), url('../assets//images/bg-ticket.png');
         background-position: center;
         background-size: cover;
         background-repeat: no-repeat;
         opacity: 30%;
     }
+    .event-details {
+        position: relative;
+        color: #334155;
+        font-size: 13px;
+        line-height: 1.6;
+        margin: 10px 0;
+        overflow-wrap: anywhere;
+    }
+
     .lanna-badge {
         display: inline-block;
         font-size: 11px;
