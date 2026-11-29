@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "test:venues": "node --experimental-strip-types --test tests/venues.test.mjs",
-    "test:stripe": "node --experimental-strip-types --test tests/stripe-customer.test.mjs tests/checkout-fulfillment.test.mjs tests/event-edition.test.mjs tests/event-edition-diagnostics.test.mjs",
+    "test:stripe": "node --experimental-strip-types --test tests/stripe-customer.test.mjs tests/checkout-fulfillment.test.mjs tests/event-edition.test.mjs tests/event-edition-diagnostics.test.mjs tests/purchased-ticket-event.test.mjs",
     "start": "node .output/server/index.mjs",
     "test:uploads": "node --experimental-strip-types --test tests/uploads.test.mjs",
     "test:uploads:production": "node --test tests/uploads.production.test.mjs",

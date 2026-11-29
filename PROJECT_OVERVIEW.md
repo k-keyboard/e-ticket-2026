@@ -1,3 +1,16 @@
+# Legacy purchased-ticket event display
+
+My Tickets now resolves complete purchase snapshots first. For incomplete legacy
+records it reads the explicitly purchased event edition, or (only when that ID is
+absent) the product's bound edition. Name/year/dates are selected as one validated
+set; conflicting partial snapshots are not replaced. No current-sales selection,
+name parsing or calendar-year fallback is used. Historical closed editions can
+still supply their dates. This is read-only and requires no new migration/backfill.
+Legacy fallback dates follow later edits to that edition; complete snapshots stay
+unchanged. Missing/conflicting bindings continue to display unavailable details.
+The existing email-query-based My Tickets authorization remains a launch concern;
+this change does not resolve that separate access-control issue.
+
 # Venue management — manual deployment gate
 
 Review/import `/Users/avalue/Desktop/e-ticket/database/migrations/20261129_event_venues.sql`
