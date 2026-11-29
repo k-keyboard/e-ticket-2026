@@ -7,6 +7,18 @@ const venue = { name: ' Test Venue ', address: ' Test Address\nLine 2 ', atmosph
     map_embed_url: 'https://www.google.com/maps/embed?pb=!1m18!test', is_published: true }
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 
+test('homepage separates location and atmosphere with the map in between', () => {
+    const home = read('../app/pages/index.vue')
+    const section = home.slice(home.indexOf('<section v-if="selectedVenue'), home.indexOf('<section id="articles"'))
+    const location = section.indexOf('selectedVenue.address')
+    const map = section.indexOf('class="map-wrapper"')
+    const atmosphereCard = section.indexOf('class="venue-info-card venue-atmosphere-card"')
+    const atmosphere = section.indexOf('selectedVenue.atmosphere')
+    assert.ok(location >= 0 && location < map && map < atmosphereCard && atmosphereCard < atmosphere)
+    assert.equal((section.match(/class="venue-info-card/g) || []).length, 2)
+    assert.match(home, /\.venue-configured-text \{ white-space: pre-wrap; overflow-wrap: anywhere; \}/)
+})
+
 test('venue validates plain-text fields and trims published configuration', () => {
     const result = validateVenue(venue)
     assert.equal(result.name, 'Test Venue')

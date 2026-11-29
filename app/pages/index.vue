@@ -329,12 +329,6 @@ const showLoginWarning = () => {
                                 <p class="venue-configured-text">{{ selectedVenue.address }}</p>
                             </div>
                         </div>
-                        <div class="venue-detail">
-                            <div>
-                                <h4>Atmosphere</h4>
-                                <p class="venue-configured-text">{{ selectedVenue.atmosphere }}</p>
-                            </div>
-                        </div>
                     </div>
 
                     <div class="map-wrapper">
@@ -348,6 +342,14 @@ const showLoginWarning = () => {
                             allowfullscreen=""
                             loading="lazy"
                         ></iframe>
+                    </div>
+                    <div class="venue-info-card venue-atmosphere-card">
+                        <div class="venue-detail">
+                            <div>
+                                <h4>Atmosphere</h4>
+                                <p class="venue-configured-text">{{ selectedVenue.atmosphere }}</p>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -440,14 +442,11 @@ const showLoginWarning = () => {
 .venue-container {
     display: flex;
     flex-direction: column;
-    gap: 40px;
+    gap: 24px;
 
     .venue-info-card {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 30px;
         background: rgba(255, 255, 255, 0.03);
-        padding: 40px;
+        padding: 32px 40px;
         border-radius: 24px;
         border: 1px solid rgba($color-gold, 0.1);
 
@@ -456,12 +455,15 @@ const showLoginWarning = () => {
             gap: 20px;
             align-items: flex-start;
 
+            > div { min-width: 0; }
+
             .v-icon {
                 font-size: 1.5rem;
                 color: $color-gold;
                 background: rgba($color-gold, 0.1);
                 padding: 12px;
                 border-radius: 12px;
+                flex-shrink: 0;
             }
 
             h4 {
@@ -482,6 +484,7 @@ const showLoginWarning = () => {
         overflow: hidden;
         border: 1px solid rgba($color-gold, 0.2);
         box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+        iframe { display: block; }
     }
 }
 
@@ -1085,8 +1088,9 @@ const showLoginWarning = () => {
     .gallery-premium-grid {
         grid-template-columns: repeat(2, 1fr);
     }
-    .venue-info-card {
-        grid-template-columns: 1fr !important;
+    .venue-container .venue-info-card {
+        padding: 24px 20px;
+        .venue-detail { gap: 16px; }
     }
     .history-grid {
         grid-template-columns: 1fr;
