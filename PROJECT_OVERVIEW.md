@@ -1,3 +1,60 @@
+# Account self-service and role boundaries — deployment gate
+
+Review and import `/Users/avalue/Desktop/e-ticket/database/migrations/20261129_account_security.sql`
+once, before deploying these endpoints. Back up first, inspect real table types,
+ensure users.email has a unique index, and ensure transactional tables use InnoDB.
+Migration is manual; no database changes, historical ownership claims or SMTP sends
+were performed by the coding agent. Existing JWTs must log in again because tokens
+now include session_version. JWT_SECRET is mandatory (no default signing secret).
+
+All signed-in roles have /account, and owner/staff also have /admin/account, linked
+from the corresponding account menus. Email changes require the current password,
+notification to the old mailbox, and a one-hour user-bound hashed token sent to the
+new mailbox. The token is in the URL fragment, removed from browser history on load,
+and only consumed by explicit authenticated POST confirmation. Sign in as the old
+account first; if redirected to login, reopen the emailed link afterward.
+The new email is checked for uniqueness again by the DB constraint at confirmation.
+Password changes require the old password and 12+ characters, at most 72 UTF-8 bytes
+(bcrypt limit). Both operations revoke all existing bearer sessions and delete old
+recovery links; users must sign in again. Password reset also revokes sessions and
+cannot reactivate a suspended account. JWT-authenticated requests validate current
+status and session_version against the DB, including existing FAQ/gallery guards.
+
+Staff cannot modify, delete, suspend or send an administrative password-reset email
+to owners; cannot create owners or assign that role. Travelers cannot use user
+administration. Role/status changes revoke the target's sessions and pending links.
+Active owners are locked in a deterministic transaction order to preserve at least
+one active owner under concurrent admin requests. Self-delete/self-suspend are
+blocked. Admin edits now change roles only: email changes use the owner's verified
+self-service flow. Public forgot-password remains available to mailbox owners; it
+does not allow staff to set another user's password directly.
+
+Checkout requires an active account; trusted session metadata captures its ID.
+Fulfillment stores orders.customer_user_id, independently of Stripe contact email.
+My Tickets requires the bearer token and filters by that account ID, never an email
+query. Historical customer_email remains a purchase snapshot and is not rewritten.
+IMPORTANT: legacy orders without customer_user_id are intentionally NOT visible
+until an administrator verifies purchase ownership and assigns specific order IDs
+using the reviewed manual SQL described in the migration. Do not bulk claim by
+email. Paid legacy sessions without account metadata also need manual linking.
+Accounts with linked purchases cannot be deleted (suspend instead).
+Admin order listing/resend now require owner/staff authorization as well.
+
+Security-sensitive login/recovery/account actions have persistent DB rate limits
+(20 attempts per 15 minutes per action/source address). X-Forwarded-For is not
+trusted; behind a proxy the shared address can limit multiple users together.
+Configure trusted proxy/WAF limits separately and clean expired limiter/token rows.
+Reset-mail sending currently occurs inside its transaction; SMTP timeouts can hold
+locks and a mail delivered before a later DB failure may contain an unusable link.
+Email-change failure invalidates the pending request; users can retry.
+
+Tests: npm run test:accounts, test:stripe, test:venues, test:faq, test:gallery.
+Tests include actual API handler execution with mocked SQL, real bcrypt and JWT
+checks, plus policy/source-contract checks. No real SQL, SMTP, or authenticated
+browser integration test has been performed. Other pre-existing APIs such as ticket
+scanner mutations still require a separate authorization/security audit before launch;
+this work is not a claim that every application endpoint has been secured.
+
 # Legacy purchased-ticket event display
 
 My Tickets now resolves complete purchase snapshots first. For incomplete legacy

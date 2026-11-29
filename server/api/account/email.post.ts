@@ -1,0 +1,39 @@
+import bcrypt from 'bcryptjs'
+import { randomBytes } from 'node:crypto'
+import { normalizeAccountEmail } from '../../../shared/accountPolicy'
+
+export default defineEventHandler(async (event) => {
+    const user = await requireAccount(event)
+    await limitAccountAction(event, `email:${user.id}`)
+    const body = await readBody(event)
+    let email
+    try { email = normalizeAccountEmail(body.email) } catch (error: any) { throw createError({ statusCode: 400, message: error.message }) }
+    if (email === user.email.toLowerCase()) throw createError({ statusCode: 400, message: 'อีเมลใหม่ต้องไม่เหมือนเดิม' })
+    if (typeof body.currentPassword !== 'string') throw createError({ statusCode: 400, message: 'กรุณาระบุรหัสผ่านปัจจุบัน' })
+    const token = randomBytes(32).toString('hex')
+    const tokenHash = accountHash(token)
+    const site = accountSiteUrl()
+    const connection = await db.getConnection()
+    try {
+        await connection.beginTransaction()
+        const [rows]: any = await connection.query('SELECT email, password_hash, status, session_version FROM users WHERE id = ? FOR UPDATE', [user.id])
+        if (!rows[0] || rows[0].status !== 'active' || rows[0].session_version !== user.session_version) throw createError({ statusCode: 401, message: 'กรุณาเข้าสู่ระบบใหม่' })
+        if (!rows[0].password_hash || !await bcrypt.compare(body.currentPassword, rows[0].password_hash)) throw createError({ statusCode: 400, message: 'รหัสผ่านปัจจุบันไม่ถูกต้อง' })
+        const [duplicates]: any = await connection.query('SELECT id FROM users WHERE email = ?', [email])
+        if (duplicates.length) throw createError({ statusCode: 409, message: 'อีเมลนี้ถูกใช้งานแล้ว' })
+        await connection.query(`INSERT INTO account_email_changes (user_id, token_hash, new_email, session_version, expires_at)
+            VALUES (?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL 1 HOUR)) ON DUPLICATE KEY UPDATE
+            token_hash = VALUES(token_hash), new_email = VALUES(new_email), session_version = VALUES(session_version), expires_at = VALUES(expires_at)`,
+        [user.id, tokenHash, email, user.session_version])
+        await connection.commit()
+    } catch (error) { await connection.rollback(); throw error } finally { connection.release() }
+    try {
+        // Notify the old inbox first; if SMTP fails, invalidate this request.
+        await sendAccountMail(user.email, 'แจ้งคำขอเปลี่ยนอีเมลบัญชี Lanna', `มีคำขอเปลี่ยนอีเมลเป็น ${email} หากไม่ใช่คุณ กรุณาเปลี่ยนรหัสผ่านหรือติดต่อผู้ดูแล ระบบยังไม่เปลี่ยนอีเมลจนกว่าจะยืนยัน`)
+        await sendAccountMail(email, 'ยืนยันอีเมลใหม่ของบัญชี Lanna', `ยืนยันภายใน 1 ชั่วโมง โดยเปิดลิงก์แล้วกดยืนยันหลังเข้าสู่ระบบบัญชีเดิม:\n${site}/account/confirm-email#token=${token}`)
+    } catch {
+        await db.query('DELETE FROM account_email_changes WHERE user_id = ? AND token_hash = ?', [user.id, tokenHash])
+        throw createError({ statusCode: 503, message: 'ส่งอีเมลไม่สำเร็จ บัญชียังใช้อีเมลเดิม กรุณาลองใหม่' })
+    }
+    return { success: true }
+})

@@ -3,6 +3,7 @@
   "type": "module",
   "private": true,
   "scripts": {
+    "test:accounts": "node --experimental-strip-types --test tests/account-security.test.mjs",
     "test:venues": "node --experimental-strip-types --test tests/venues.test.mjs",
     "test:stripe": "node --experimental-strip-types --test tests/stripe-customer.test.mjs tests/checkout-fulfillment.test.mjs tests/event-edition.test.mjs tests/event-edition-diagnostics.test.mjs tests/purchased-ticket-event.test.mjs",
     "start": "node .output/server/index.mjs",

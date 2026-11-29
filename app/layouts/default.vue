@@ -78,6 +78,7 @@ const handleGoogleTranslateSelect = (language) => {
                                     </div>
                                     <div class="divider"></div>
                                     <nav class="popover-nav">
+                                        <NuxtLink to="/account" class="nav-item"><UserOutlined /> <span>ข้อมูลส่วนตัว</span></NuxtLink>
                                         <NuxtLink to="/" class="nav-item">
                                             <HomeOutlined /> <span>Home</span>
                                         </NuxtLink>

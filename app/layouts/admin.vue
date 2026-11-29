@@ -178,6 +178,8 @@ const handleLogout = () => {
                                     ตั้งค่าบัญชี
                                 </a-menu-item>
                                 <a-menu-divider /> -->
+                                <a-menu-item key="account" @click="navigateTo('/admin/account')"><template #icon><UserOutlined /></template>ข้อมูลส่วนตัว</a-menu-item>
+                                <a-menu-divider />
                                 <a-menu-item key="logout" @click="handleLogout" class="logout-red">
                                     <template #icon><LogoutOutlined /></template>
                                     ออกจากระบบ
