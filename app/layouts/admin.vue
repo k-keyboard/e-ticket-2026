@@ -49,6 +49,7 @@ const menuItems = [
     { key: '6', icon: PictureOutlined, label: 'จัดการแกลอรี่', path: '/admin/gallery' },
     { key: '7', icon: FileTextOutlined, label: 'จัดการบทความ', path: '/admin/articles' },
     { key: "faq", icon: QuestionCircleOutlined, label: "คำถามที่พบบ่อย", path: "/admin/faqs" },
+    { key: 'website-pages', icon: FileTextOutlined, label: 'หน้าเว็บไซต์และนโยบาย', path: '/admin/website-pages' },
 ]
 
 watchEffect(() => {

@@ -119,7 +119,14 @@ const handleGoogleTranslateSelect = (language) => {
         <a-layout-footer :class="['custom-footer', { 'has-admin-shortcut': showAdminShortcut }]">
             <div class="footer-container">
                 <div class="footer-line"></div>
-                <NuxtLink to="/faq" class="faq-footer-link">FAQ / คำถามที่พบบ่อย</NuxtLink>
+                <nav class="footer-policy-links" aria-label="Help and policies">
+                    <NuxtLink to="/support">Support / ติดต่อเรา</NuxtLink>
+                    <NuxtLink to="/faq">FAQ / คำถามที่พบบ่อย</NuxtLink>
+                    <NuxtLink to="/privacy-policy">Privacy Policy</NuxtLink>
+                    <NuxtLink to="/terms-of-service">Terms of Service</NuxtLink>
+                    <NuxtLink to="/terms-of-service#refund-policy">Refund Policy</NuxtLink>
+                </nav>
+                <p class="footer-text">Operated by TAKRA CO., LTD.</p>
                 <p class="footer-text">CHIANG MAI HERITAGE &bull; YI PENG FESTIVAL</p>
                 <p class="copyright">© 2026 Created with Passion</p>
             </div>
@@ -167,7 +174,9 @@ $night: #020617;
     .admin-shortcut { right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); padding-inline: 16px; }
 }
 
-.faq-footer-link { display: inline-block; margin: 16px 0; color: #d4af37; }
+.footer-policy-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 24px; margin: 24px 0; }
+.footer-policy-links a { color: #e5c46b; }
+.footer-policy-links a:focus-visible { outline: 2px solid #e5c46b; outline-offset: 4px; }
 
 .main-layout {
     min-height: 100vh;

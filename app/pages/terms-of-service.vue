@@ -1,0 +1,1 @@
+<template><PublicWebsitePage slug="terms-of-service" title="Terms of Service & Refund Policy" /></template>
