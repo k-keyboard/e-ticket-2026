@@ -73,12 +73,12 @@ const handleGoogleTranslateSelect = (language) => {
                                         <a-avatar class="large-avatar">{{ userInitial }}</a-avatar>
                                         <div class="info">
                                             <div class="name">{{ displayName }}</div>
-                                            <div class="role-tag">{{ user?.role || 'Member' }}</div>
+                                            <div v-if="showAdminShortcut" class="role-tag">{{ user?.role }}</div>
                                         </div>
                                     </div>
                                     <div class="divider"></div>
                                     <nav class="popover-nav">
-                                        <NuxtLink to="/account" class="nav-item"><UserOutlined /> <span>ข้อมูลส่วนตัว</span></NuxtLink>
+                                        <NuxtLink :to="showAdminShortcut ? '/admin/account' : '/account'" class="nav-item"><UserOutlined /> <span>My Account</span></NuxtLink>
                                         <NuxtLink to="/" class="nav-item">
                                             <HomeOutlined /> <span>Home</span>
                                         </NuxtLink>
@@ -99,7 +99,7 @@ const handleGoogleTranslateSelect = (language) => {
                                 <a-avatar class="user-avatar">{{ userInitial }}</a-avatar>
                                 <div class="user-info-text">
                                     <span class="username">{{ displayName }}</span>
-                                    <span class="user-role">{{ user?.role || 'Member' }}</span>
+                                    <span v-if="showAdminShortcut" class="user-role">{{ user?.role }}</span>
                                 </div>
                                 <DownOutlined class="icon-arrow" />
                             </div>

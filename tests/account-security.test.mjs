@@ -95,7 +95,7 @@ test('My Tickets executes using authenticated user ID, not query email', async (
 test('sensitive account APIs derive identity from JWT and use transaction/version checks', () => {
     for (const path of ['password.put.ts', 'email.post.ts', 'email/confirm.post.ts']) {
         const api = read(`server/api/account/${path}`)
-        assert.match(api, /requireAccount\(event\)/)
+        assert.match(api, path === 'password.put.ts' ? /requireAccount\(event\)/ : /requireAccountAdmin\(event\)/)
         assert.match(api, /limitAccountAction/)
         assert.match(api, /FOR UPDATE/)
         assert.match(api, /session_version/)
@@ -165,7 +165,7 @@ test('password API verifies current bcrypt password and atomically revokes sessi
             db: { getConnection: async () => connection },
         })
         if (!correct) {
-            await assert.rejects(handler({}), error => error.statusCode === 400)
+            await assert.rejects(handler({}), { statusCode: 400, data: { code: 'INCORRECT_CURRENT_PASSWORD' } })
             assert.equal(state.rolledBack, true)
             assert.equal(state.queries.some(query => query.sql.startsWith('UPDATE')), false)
         } else {
@@ -179,11 +179,53 @@ test('password API verifies current bcrypt password and atomically revokes sessi
     }
 })
 
+test('only staff and owners pass the self-service email guard on both endpoints', async () => {
+    const source = stripTypeScriptTypes(read('server/utils/accountAuth.ts'))
+        .replace(/^import .*\n/gm, '').replace(/export /g, '')
+    const requireAccountAdmin = new Function('createError', `${source}; return requireAccountAdmin`)(createError)
+    for (const path of ['email.post.ts', 'email/confirm.post.ts']) {
+        const reached = []
+        const handler = route(`server/api/account/${path}`, {
+            defineEventHandler: handler => handler, requireAccountAdmin,
+            limitAccountAction: async event => { reached.push(event.context.account.role) },
+            readBody: async () => { throw createError({ statusCode: 400, message: 'Reached validation' }) },
+        })
+        await assert.rejects(handler({ context: { account: traveler } }), { statusCode: 403 })
+        for (const account of [staff, owner]) {
+            await assert.rejects(handler({ context: { account } }), { statusCode: 400, message: 'Reached validation' })
+        }
+        assert.deepEqual(reached, ['staff', 'owner'])
+    }
+})
+
+test('public account is password-only while admin retains account settings', () => {
+    const page = read('app/pages/account/index.vue')
+    assert.match(page, /<WebsitePageHero/)
+    assert.match(page, /\{\{ account.email \}\}/)
+    assert.match(page, /\/api\/account\/password/)
+    assert.doesNotMatch(page, /<AccountSettings|account\.role|\/api\/account\/email/)
+    assert.match(read('app/pages/admin/account.vue'), /<AccountSettings/)
+    const layout = read('app/layouts/default.vue')
+    assert.match(layout, /showAdminShortcut \? '\/admin\/account' : '\/account'/)
+    assert.match(layout, /v-if="showAdminShortcut" class="role-tag"/)
+    assert.match(layout, /v-if="showAdminShortcut" class="user-role"/)
+    assert.match(read('app/pages/account/confirm-email.vue'), /v-else-if="canConfirm"/)
+})
+
+test('public account pages display English messages instead of raw API error text', () => {
+    const account = read('app/pages/account/index.vue')
+    const confirmation = read('app/pages/account/confirm-email.vue')
+    assert.doesNotMatch(account + confirmation, /[\u0e00-\u0e7f]|error\.(?:message|data\?\.message)/u)
+    assert.match(account, /Your current password is incorrect\./)
+    assert.match(confirmation, /This confirmation link is invalid, has expired, or has already been used\./)
+    assert.match(read('app/layouts/default.vue'), /<span>My Account<\/span>/)
+})
+
 test('email confirmation consumes a user-bound token once, revokes sessions, and rolls back expired tokens', async () => {
     const state = { tokenAvailable: true, commits: 0, rollbacks: 0, updates: 0 }
     const handler = route('server/api/account/email/confirm.post.ts', {
         defineEventHandler: handler => handler, createError,
-        requireAccount: async () => ({ id: 42, session_version: 3 }), limitAccountAction: async () => {},
+        requireAccountAdmin: async () => ({ id: 42, role: 'staff', session_version: 3 }), limitAccountAction: async () => {},
         readBody: async () => ({ token: 'a'.repeat(64) }), accountHash: () => 'hashed-token',
         db: { getConnection: async () => ({
             beginTransaction: async () => {}, commit: async () => { state.commits++ },

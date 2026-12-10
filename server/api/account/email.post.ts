@@ -1,9 +1,10 @@
 import bcrypt from 'bcryptjs'
 import { randomBytes } from 'node:crypto'
 import { normalizeAccountEmail } from '../../../shared/accountPolicy'
+import { requireAccountAdmin } from '../../utils/accountAuth'
 
 export default defineEventHandler(async (event) => {
-    const user = await requireAccount(event)
+    const user = await requireAccountAdmin(event)
     await limitAccountAction(event, `email:${user.id}`)
     const body = await readBody(event)
     let email

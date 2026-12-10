@@ -1,5 +1,7 @@
+import { requireAccountAdmin } from '../../../utils/accountAuth'
+
 export default defineEventHandler(async (event) => {
-    const user = await requireAccount(event)
+    const user = await requireAccountAdmin(event)
     await limitAccountAction(event, `email-confirm:${user.id}`)
     const { token } = await readBody(event)
     if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) throw createError({ statusCode: 400, message: 'ลิงก์ไม่ถูกต้อง' })
