@@ -1,9 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
+import type { ResultSetHeader } from 'mysql2/promise'
+import { withAdminAuditTransaction, writeAdminAudit } from '../../utils/adminAudit'
 
 export default defineEventHandler(async (event) => {
-    await requireGalleryAdmin(event)
+    const actor = await requireAccountAdmin(event)
     // 1. อ่านข้อมูลที่ส่งมาจากฟอร์ม
     const formData = await readMultipartFormData(event)
     if (!formData) {
@@ -45,15 +47,20 @@ export default defineEventHandler(async (event) => {
             const newFileName = `${crypto.randomBytes(16).toString('hex')}${ext}`
             const filePath = path.join(uploadDir, newFileName)
 
+            let committing = false
             try {
                 // Write into the configured persistent upload directory.
                 fs.writeFileSync(filePath, file.data)
 
                 // บันทึกข้อมูลลงฐานข้อมูล
-                await db.query(
+                await withAdminAuditTransaction(db, async connection => {
+                const [result] = await connection.query<ResultSetHeader>(
                     'INSERT INTO gallery (image_name, original_name, event_year, caption) VALUES (?, ?, ?, ?)',
                     [newFileName, file.filename, year, captions[index]]
                 )
+                await writeAdminAudit(connection, actor, { action: 'gallery_uploaded', targetId: result.insertId, details: { changes: [{ label: 'ปีแกลอรี่', after: year }] } })
+                committing = true
+                })
 
                 uploadedFiles.push({
                     originalName: file.filename,
@@ -61,7 +68,7 @@ export default defineEventHandler(async (event) => {
                 })
             } catch (err: any) {
                 console.error(`Failed to upload ${file.filename}:`, err)
-                if (fs.existsSync(filePath)) fs.unlinkSync(filePath)
+                if (!committing && fs.existsSync(filePath)) fs.unlinkSync(filePath)
             }
         }
     }

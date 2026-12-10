@@ -15,10 +15,7 @@ const showAdminShortcut = computed(() => canShowAdminShortcut(isLoggedIn.value, 
 const userInitial = computed(() => user.value?.email?.charAt(0).toUpperCase() || 'U')
 const displayName = computed(() => (user.value?.email ? user.value.email.split('@')[0] : 'Guest'))
 
-const handleLogout = () => {
-    authStore.clearAuth()
-    navigateTo('/login')
-}
+const handleLogout = useAccountLogout()
 
 const handleGoogleTranslateSelect = (language) => {
     console.log(language)

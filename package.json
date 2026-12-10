@@ -3,6 +3,7 @@
   "type": "module",
   "private": true,
   "scripts": {
+    "test:audit": "node --experimental-strip-types --test tests/admin-audit.test.mjs",
     "test:ticket-details": "node --experimental-strip-types --test tests/ticket-details.test.mjs",
     "test:ticket-catalog": "node --experimental-strip-types --test tests/ticket-catalog.test.mjs",
     "test:website-pages": "node --experimental-strip-types --test tests/website-pages.test.mjs tests/website-document.test.mjs",

@@ -226,6 +226,10 @@ test('email confirmation consumes a user-bound token once, revokes sessions, and
     const handler = route('server/api/account/email/confirm.post.ts', {
         defineEventHandler: handler => handler, createError,
         requireAccountAdmin: async () => ({ id: 42, role: 'staff', session_version: 3 }), limitAccountAction: async () => {},
+        writeAdminAudit: async (_, actor, entry) => {
+            assert.equal(actor.id, 42)
+            assert.deepEqual(entry, { action: 'account_email_updated', targetId: 42 })
+        },
         readBody: async () => ({ token: 'a'.repeat(64) }), accountHash: () => 'hashed-token',
         db: { getConnection: async () => ({
             beginTransaction: async () => {}, commit: async () => { state.commits++ },

@@ -1,5 +1,6 @@
 // server/api/users/index.ts
 import bcrypt from 'bcryptjs'
+import { writeAdminAudit } from '../../utils/adminAudit'
 import { normalizeAccountEmail, validateAccountPassword, accountRoles } from '../../../shared/accountPolicy'
 
 export default defineEventHandler(async (event) => {
@@ -29,6 +30,7 @@ export default defineEventHandler(async (event) => {
                 'INSERT INTO users (email, password_hash, role, status) VALUES (?, ?, ?, ?)',
                 [email, hashedPassword, role || 'traveler', 'active']
             )
+            await writeAdminAudit(connection, currentActor, { action: 'user_created', targetId: result.insertId, details: { changes: [{ label: 'บทบาท', after: role }] } })
             return { id: result.insertId, message: 'User created' }
         } catch (error: any) {
             if (error.code === 'ER_DUP_ENTRY') throw createError({ statusCode: 409, message: 'Email already exists' })

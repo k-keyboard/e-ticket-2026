@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { normalizeAccountEmail } from '../../../shared/accountPolicy'
+import { writeAdminAudit } from '../../utils/adminAudit'
 
 export default defineEventHandler(async (event) => {
   // 1. ตั้งค่า Header เพื่อรองรับการเรียกจากต่าง Domain (CORS)
@@ -86,6 +87,10 @@ export default defineEventHandler(async (event) => {
       { expiresIn: '24h' } // Token มีอายุ 24 ชั่วโมง
     )
 
+    if (user.role === 'owner' || user.role === 'staff') {
+      await writeAdminAudit(db, user, { action: 'login' })
+    }
+
     // 7. ส่งข้อมูลสำเร็จกลับไปให้ Frontend
     return {
       success: true,
@@ -99,7 +104,7 @@ export default defineEventHandler(async (event) => {
     }
 
   } catch (error: any) {
-    console.error('Login API Error:', error)
+    if (!error.statusCode || error.statusCode >= 500) console.error('Login API Error', { code: error.code ?? 'UNKNOWN' })
 
     // ส่ง Error กลับไปให้ Client ตามความเหมาะสม
     throw createError({

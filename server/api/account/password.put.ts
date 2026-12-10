@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs'
+import { writeAdminAudit } from '../../utils/adminAudit'
 import { validateAccountPassword } from '../../../shared/accountPolicy'
 
 export default defineEventHandler(async (event) => {
@@ -18,6 +19,7 @@ export default defineEventHandler(async (event) => {
         await connection.query('UPDATE users SET password_hash = ?, session_version = session_version + 1 WHERE id = ?', [await bcrypt.hash(password, 12), user.id])
         await connection.query('DELETE FROM verification_tokens WHERE email = ?', [rows[0].email])
         await connection.query('DELETE FROM account_email_changes WHERE user_id = ?', [user.id])
+        if (['owner', 'staff'].includes(user.role)) await writeAdminAudit(connection, user, { action: 'account_password_updated', targetId: user.id })
         await connection.commit()
     } catch (error) { await connection.rollback(); throw error } finally { connection.release() }
     return { success: true, requiresLogin: true }

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { isDeepStrictEqual } from 'node:util'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
@@ -78,6 +79,12 @@ const mutation = ({ role = 'owner', revision = 0, supportPublished = true, inser
         },
         readBody: async event => event.body,
         websiteInput: (body, publishing, slug) => validateWebsiteContent(body.content, publishing, slug),
+        isDeepStrictEqual,
+        writeAdminAudit: async (writer, actor, entry) => {
+            assert.equal(writer, connection)
+            assert.equal(actor.id, 1)
+            calls.push(entry.action)
+        },
         db: { getConnection: async () => connection },
     })
     return { handler, calls }
@@ -102,7 +109,7 @@ test('owner publishing stores immutable version and current publication in one t
     assert.equal(insert.params[3], '1')
     assert.ok(calls.some(call => call.sql?.includes('FOR UPDATE')))
     assert.ok(calls.some(call => call.sql?.includes('published_content =')))
-    assert.deepEqual(calls.filter(call => typeof call === 'string'), ['begin', 'commit', 'release'])
+    assert.deepEqual(calls.filter(call => typeof call === 'string'), ['begin', 'website_published', 'commit', 'release'])
 })
 
 test('stale writes, missing support and failed history insertion roll back', async () => {

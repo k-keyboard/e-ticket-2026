@@ -95,12 +95,22 @@ test('admin read and write require authentication and authorization before datab
 })
 
 test('admin save replaces the ordered set atomically and rolls back failed or missing-ticket writes', async () => {
-    for (const outcome of ['staff', 'owner', 'clear', 'failed', 'missing']) {
+    const meal = { title: 'Meal', description: '' }
+    for (const outcome of ['staff', 'owner', 'clear', 'reorder', 'unchanged', 'failed', 'audit-failed', 'missing']) {
         const calls = []
+        const actor = { id: 4, email: 'editor@example.test', role: outcome === 'staff' ? 'staff' : 'owner' }
+        const inclusions = outcome === 'clear' ? [] : [inclusion, meal]
+        const prior = outcome === 'reorder' ? [meal, inclusion] : outcome === 'unchanged' ? inclusions : [inclusion]
         const connection = {
             beginTransaction: async () => calls.push('begin'), commit: async () => calls.push('commit'),
             rollback: async () => calls.push('rollback'), release: () => calls.push('release'),
             query: async (sql, params) => {
+                if (sql.includes('FROM ticket_inclusions') && sql.startsWith('SELECT')) {
+                    calls.push('read')
+                    assert.match(sql, /ORDER BY sort_order ASC FOR UPDATE/)
+                    assert.deepEqual(params, [9])
+                    return [prior]
+                }
                 if (sql.startsWith('SELECT')) {
                     calls.push('lock')
                     assert.match(sql, /deleted_at IS NULL AND stripe_missing_at IS NULL FOR UPDATE/)
@@ -115,16 +125,27 @@ test('admin save replaces the ordered set atomically and rolls back failed or mi
             },
         }
         const handler = load(`${adminPath}.put.ts`, {
-            requireAccountAdmin: async () => ({ role: outcome === 'staff' ? 'staff' : 'owner' }),
+            requireAccountAdmin: async () => actor,
             db: { getConnection: async () => connection },
+            writeAdminAudit: async (writer, identity, entry) => {
+                calls.push('audit')
+                assert.equal(writer, connection)
+                assert.equal(identity, actor)
+                assert.deepEqual(entry, { action: 'ticket_inclusions_updated', targetId: 9, details: {
+                    beforeCount: prior.length, afterCount: inclusions.length,
+                    changedPositions: outcome === 'clear' ? [1] : outcome === 'reorder' ? [1, 2] : [2],
+                } })
+                if (outcome === 'audit-failed') throw new Error('Audit failed')
+            },
         })
-        const inclusions = outcome === 'clear' ? [] : [inclusion, { title: 'Meal', description: '' }]
         const request = handler({ id: '9', body: { inclusions } })
         if (outcome === 'failed') await assert.rejects(request, /Insert failed/)
+        else if (outcome === 'audit-failed') await assert.rejects(request, /Audit failed/)
         else if (outcome === 'missing') await assert.rejects(request, { statusCode: 404 })
         else assert.deepEqual(await request, { inclusions })
-        const work = outcome === 'missing' ? [] : ['delete', ...(outcome === 'clear' ? [] : ['insert'])]
-        assert.deepEqual(calls, ['begin', 'lock', ...work, ['failed', 'missing'].includes(outcome) ? 'rollback' : 'commit', 'release'])
+        const work = outcome === 'missing' ? [] : outcome === 'unchanged' ? ['read'] :
+            ['read', 'delete', ...(outcome === 'clear' ? [] : ['insert']), ...(outcome === 'failed' ? [] : ['audit'])]
+        assert.deepEqual(calls, ['begin', 'lock', ...work, ['failed', 'audit-failed', 'missing'].includes(outcome) ? 'rollback' : 'commit', 'release'])
     }
 })
 

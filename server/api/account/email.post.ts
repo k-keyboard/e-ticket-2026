@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs'
+import { writeAdminAudit } from '../../utils/adminAudit'
 import { randomBytes } from 'node:crypto'
 import { normalizeAccountEmail } from '../../../shared/accountPolicy'
 import { requireAccountAdmin } from '../../utils/accountAuth'
@@ -26,6 +27,7 @@ export default defineEventHandler(async (event) => {
             VALUES (?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL 1 HOUR)) ON DUPLICATE KEY UPDATE
             token_hash = VALUES(token_hash), new_email = VALUES(new_email), session_version = VALUES(session_version), expires_at = VALUES(expires_at)`,
         [user.id, tokenHash, email, user.session_version])
+        await writeAdminAudit(connection, user, { action: 'account_email_requested', targetId: user.id })
         await connection.commit()
     } catch (error) { await connection.rollback(); throw error } finally { connection.release() }
     try {

@@ -69,17 +69,12 @@ test('production routes use runtime storage, reject unsafe uploads, and survive 
       assert.equal((await fetch(base + url, { method })).status, 401, `${method} ${url}`)
       assert.equal((await fetch(base + url, { method, headers: { Authorization: 'Bearer invalid' } })).status, 401, `${method} ${url}: invalid token`)
     }
-    // Article uploads retain their existing pre-DB validation checks.
-    for (const [url, method] of [['/api/articles', 'POST'], ['/api/articles/1', 'PUT']]) {
-      for (const [filename, data, status] of [
-        ['bad.svg', '<svg/>', 415],
-        ['bad.png', 'not an image', 415],
-        ['large.png', Buffer.alloc(5 * 1024 * 1024 + 1), 413]
-      ]) {
-        const form = new FormData()
-        form.append('images', new Blob([data]), filename)
-        assert.equal((await fetch(base + url, { method, body: form })).status, status, `${method} ${url}: ${filename}`)
-      }
+    // Article uploads require a session before multipart processing.
+    for (const [url, method] of [['/api/articles', 'POST'], ['/api/articles/1', 'PUT'], ['/api/articles/1', 'DELETE'], ['/api/auth/logout', 'POST']]) {
+      const form = new FormData()
+      form.append('images', new Blob(['not an image']), 'bad.png')
+      assert.equal((await fetch(base + url, { method, body: form })).status, 401, `${method} ${url}`)
+      assert.equal((await fetch(base + url, { method, headers: { Authorization: 'Bearer invalid' }, body: form })).status, 401, `${method} ${url}: invalid token`)
     }
     await stop()
     await start()

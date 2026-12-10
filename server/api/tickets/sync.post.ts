@@ -1,7 +1,8 @@
 import { useServerStripe } from '#stripe/server'
+import { writeAdminAudit } from '../../utils/adminAudit'
 
 export default defineEventHandler(async (event) => {
-    await requireAccountAdmin(event)
+    const actor = await requireAccountAdmin(event)
     const stripe = await useServerStripe(event)
 
     try {
@@ -43,6 +44,7 @@ export default defineEventHandler(async (event) => {
                 WHERE stripe_product_id IS NOT NULL AND stripe_product_id <> ''
                 ${stripeIds.length ? 'AND stripe_product_id NOT IN (?)' : ''}
             `, stripeIds.length ? [stripeIds] : [])
+            await writeAdminAudit(connection, actor, { action: 'ticket_synced', details: { changes: [{ label: 'จำนวนแพ็กเกจใน Stripe', after: stripeIds.length }] } })
             await connection.commit()
         } catch (error) {
             await connection.rollback()

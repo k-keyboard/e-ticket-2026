@@ -63,7 +63,7 @@ test('venue edition IDs accept only bounded positive integers', () => {
 test('venue routes protect admin writes and public queries use only explicit selected published edition', () => {
     for (const name of ['[id].get', '[id].put']) {
         const api = read(`../server/api/admin/venues/${name}.ts`)
-        assert.match(api, /await requireFaqAdmin\(event\)/)
+        assert.match(api, name.endsWith('.get') ? /await requireFaqAdmin\(event\)/ : /await requireAccountAdmin\(event\)/)
         assert.match(api, /validateVenueEditionId/)
     }
     assert.match(read('../server/api/admin/venues/[id].put.ts'), /validateVenue\(body\)/)

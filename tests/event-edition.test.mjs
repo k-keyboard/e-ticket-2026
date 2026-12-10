@@ -153,7 +153,7 @@ test('sales queries use explicit selection and admin routes require authorizatio
         assert.doesNotMatch(code, /getFullYear|MAX\(.*event_year|YEAR\(CURDATE/)
     }
     for (const name of ['index.get', 'index.post', '[id].put', 'selection.put', 'bind-ticket.put']) {
-        assert.match(read(`../server/api/admin/event-editions/${name}.ts`), /await requireFaqAdmin\(event\)/)
+        assert.match(read(`../server/api/admin/event-editions/${name}.ts`), name.endsWith('.get') ? /await requireFaqAdmin\(event\)/ : /await requireAccountAdmin\(event\)/)
     }
 })
 
@@ -214,7 +214,7 @@ test('selection changes require modal confirmation and switches use persisted ch
     assert.match(page, /การผูกตั๋วปัจจุบัน/)
     assert.match(page, /currentBinding.value\?\.event_edition_id/)
     const api = readFileSync(new URL('../server/api/admin/event-editions/[id]/status.patch.ts', import.meta.url), 'utf8')
-    assert.match(api, /await requireFaqAdmin\(event\)/)
+    assert.match(api, /await requireAccountAdmin\(event\)/)
     assert.match(api, /FOR UPDATE/)
     assert.match(api, /!published && Number\(settings\[0\].event_edition_id\) === id/)
     assert.match(api, /published && \(!edition.starts_on/)

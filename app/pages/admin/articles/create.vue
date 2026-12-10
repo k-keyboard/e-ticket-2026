@@ -8,6 +8,7 @@ import {
 import { message } from 'ant-design-vue'
 
 definePageMeta({ layout: 'admin' })
+const auth = useAuthStore()
 
 const formState = reactive({
     title: '',
@@ -37,7 +38,7 @@ const handleSave = async () => {
     })
 
     try {
-        await $fetch('/api/articles', { method: 'POST', body })
+        await $fetch('/api/articles', { method: 'POST', body, headers: { Authorization: `Bearer ${auth.token}` } })
         message.success('บันทึกบทความใหม่เรียบร้อยแล้ว')
         navigateTo('/admin/articles')
     } catch (e) {

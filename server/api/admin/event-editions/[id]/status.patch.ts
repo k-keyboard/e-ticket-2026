@@ -1,5 +1,7 @@
+import { writeAdminAudit } from '../../../../utils/adminAudit'
+
 export default defineEventHandler(async (event) => {
-    await requireFaqAdmin(event)
+    const actor = await requireAccountAdmin(event)
     const id = Number(getRouterParam(event, 'id'))
     const { published } = await readBody(event)
     if (!Number.isSafeInteger(id) || id < 1 || typeof published !== 'boolean') {
@@ -21,7 +23,10 @@ export default defineEventHandler(async (event) => {
         }
         // Preserve closed when already off; switching on explicitly republishes it.
         const status = published ? 'published' : edition.status === 'closed' ? 'closed' : 'draft'
-        await connection.query('UPDATE event_editions SET status = ? WHERE id = ?', [status, id])
+        if (edition.status !== status) {
+            await connection.query('UPDATE event_editions SET status = ? WHERE id = ?', [status, id])
+            await writeAdminAudit(connection, actor, { action: 'edition_status_updated', targetId: id, details: { changes: [{ label: 'สถานะ', before: edition.status, after: status }] } })
+        }
         await connection.commit()
         return { success: true, status }
     } catch (error) { await connection.rollback(); throw error } finally { connection.release() }

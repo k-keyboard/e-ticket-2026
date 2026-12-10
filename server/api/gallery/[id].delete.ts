@@ -1,14 +1,16 @@
 import fs from 'node:fs'
+import { withAdminAuditTransaction, writeAdminAudit } from '../../utils/adminAudit'
 
 export default defineEventHandler(async (event) => {
     // 1. รับ ID จาก URL Parameter
-    await requireGalleryAdmin(event)
+    const actor = await requireAccountAdmin(event)
     const id = validateGalleryId(getRouterParam(event, 'id'))
 
     try {
         // 2. ดึงข้อมูลชื่อไฟล์จาก Database มาเก็บไว้ก่อนลบ
-        const [rows]: any = await db.query(
-            'SELECT image_name FROM gallery WHERE id = ?',
+        const filePath = await withAdminAuditTransaction(db, async connection => {
+        const [rows]: any = await connection.query(
+            'SELECT image_name FROM gallery WHERE id = ? FOR UPDATE',
             [id]
         )
 
@@ -23,12 +25,14 @@ export default defineEventHandler(async (event) => {
         const filePath = getUploadPath(event, 'gallery', fileName)
 
         // 3. ลบข้อมูลใน Database
-        await db.query('DELETE FROM gallery WHERE id = ?', [id])
+        await connection.query('DELETE FROM gallery WHERE id = ?', [id])
+        await writeAdminAudit(connection, actor, { action: 'gallery_deleted', targetId: id })
+        return filePath
+        })
 
         // 4. ตรวจสอบและลบไฟล์จริงออกจาก Disk
-        if (fs.existsSync(filePath)) {
-            fs.unlinkSync(filePath) // ลบไฟล์
-        }
+        try { fs.unlinkSync(filePath) }
+        catch (error: any) { if (error.code !== 'ENOENT') console.error('Gallery file cleanup failed for image ID', id, error.code) }
 
         return {
             success: true,

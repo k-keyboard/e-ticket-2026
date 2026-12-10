@@ -50,9 +50,12 @@ const menuItems = [
     { key: "faq", icon: QuestionCircleOutlined, label: "คำถามที่พบบ่อย", path: "/admin/faqs" },
     { key: 'website-pages', icon: FileTextOutlined, label: 'หน้าเว็บไซต์และนโยบาย', path: '/admin/website-pages' },
 ]
+const visibleMenuItems = computed(() => user.value?.role === 'owner'
+    ? [...menuItems, { key: 'audit-logs', icon: FileTextOutlined, label: 'ประวัติกิจกรรม', path: '/admin/audit-logs' }]
+    : menuItems)
 
 watchEffect(() => {
-    const activeItem = menuItems.find(
+    const activeItem = visibleMenuItems.value.find(
         (item) => route.path === item.path || (item.path !== '/admin' && route.path.startsWith(item.path))
     )
     if (activeItem) selectedKeys.value = [activeItem.key]
@@ -64,10 +67,7 @@ const toggleMenu = () => {
     else drawerVisible.value = !drawerVisible.value
 }
 
-const handleLogout = () => {
-    authStore.clearAuth() // ล้างข้อมูลการล็อกอินใน Store และ Cookie
-    navigateTo('/login')
-}
+const handleLogout = useAccountLogout()
 </script>
 
 <template>
@@ -87,7 +87,7 @@ const handleLogout = () => {
                 </div>
             </div>
             <a-menu v-model:selectedKeys="selectedKeys" theme="dark" mode="inline" class="side-menu">
-                <a-menu-item v-for="item in menuItems" :key="item.key" @click="navigateTo(item.path)">
+                <a-menu-item v-for="item in visibleMenuItems" :key="item.key" @click="navigateTo(item.path)">
                     <template #icon><component :is="item.icon" /></template>
                     <span>{{ item.label }}</span>
                 </a-menu-item>
@@ -105,7 +105,7 @@ const handleLogout = () => {
         >
             <div class="drawer-logo">✦ Yi Peng CM Admin</div>
             <a-menu v-model:selectedKeys="selectedKeys" theme="dark" mode="inline">
-                <a-menu-item v-for="item in menuItems" :key="item.key" @click="navigateTo(item.path)">
+                <a-menu-item v-for="item in visibleMenuItems" :key="item.key" @click="navigateTo(item.path)">
                     <template #icon><component :is="item.icon" /></template>
                     <span>{{ item.label }}</span>
                 </a-menu-item>

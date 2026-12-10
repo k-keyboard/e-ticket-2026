@@ -1,5 +1,7 @@
+import { writeAdminAudit } from '../../utils/adminAudit'
+
 export default defineEventHandler(async (event) => {
-  await requireAccountAdmin(event)
+  const actor = await requireAccountAdmin(event)
   const { orderId } = await readBody(event)
 
   if (!orderId) {
@@ -35,7 +37,8 @@ export default defineEventHandler(async (event) => {
           })
       }
 
-      return { 
+      await writeAdminAudit(db, actor, { action: 'order_email_resent', targetId: String(orderId), details: { changes: [{ label: 'จำนวนอีเมล', after: (rows as any[]).length }] } })
+      return {
           success: true, 
           message: 'Email has been resent' 
       }

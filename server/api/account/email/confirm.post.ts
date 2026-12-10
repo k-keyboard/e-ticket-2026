@@ -1,4 +1,5 @@
 import { requireAccountAdmin } from '../../../utils/accountAuth'
+import { writeAdminAudit } from '../../../utils/adminAudit'
 
 export default defineEventHandler(async (event) => {
     const user = await requireAccountAdmin(event)
@@ -18,6 +19,7 @@ export default defineEventHandler(async (event) => {
         // cannot be used to take over the renamed account.
         await connection.query('DELETE FROM verification_tokens WHERE email IN (?, ?)', [users[0].email, change.new_email])
         await connection.query('DELETE FROM account_email_changes WHERE user_id = ?', [user.id])
+        await writeAdminAudit(connection, user, { action: 'account_email_updated', targetId: user.id })
         await connection.commit()
         return { success: true, requiresLogin: true }
     } catch (error: any) {

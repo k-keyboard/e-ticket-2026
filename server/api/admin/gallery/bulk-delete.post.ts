@@ -1,8 +1,9 @@
 import { unlink } from 'node:fs/promises'
 import type { RowDataPacket } from 'mysql2'
+import { writeAdminAudit } from '../../../utils/adminAudit'
 
 export default defineEventHandler(async (event) => {
-    await requireGalleryAdmin(event)
+    const actor = await requireAccountAdmin(event)
     const body = await readBody(event)
     const ids = validateGalleryIds(body?.ids)
     const connection = await db.getConnection()
@@ -17,6 +18,7 @@ export default defineEventHandler(async (event) => {
         // Validate all paths before deleting database records.
         rows.forEach(row => getUploadPath(event, 'gallery', row.image_name))
         await connection.query(`DELETE FROM gallery WHERE id IN (${ids.map(() => '?').join(',')})`, ids)
+        for (const row of rows) await writeAdminAudit(connection, actor, { action: 'gallery_deleted', targetId: row.id })
         await connection.commit()
     } catch (error) {
         await connection.rollback()

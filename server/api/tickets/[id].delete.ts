@@ -1,7 +1,8 @@
 import type { RowDataPacket } from 'mysql2/promise'
+import { writeAdminAudit } from '../../utils/adminAudit'
 
 export default defineEventHandler(async (event) => {
-    await requireAccountAdmin(event)
+    const actor = await requireAccountAdmin(event)
     const id = Number(getRouterParam(event, 'id'))
     if (!Number.isSafeInteger(id) || id < 1) throw createError({ statusCode: 400, message: 'Invalid ticket ID' })
 
@@ -10,7 +11,7 @@ export default defineEventHandler(async (event) => {
         await connection.beginTransaction()
         // Fulfillment also locks the package row before issuing a ticket.
         const [tickets] = await connection.query<RowDataPacket[]>(
-            'SELECT stripe_missing_at FROM tickets WHERE id = ? FOR UPDATE', [id],
+            'SELECT stripe_missing_at, deleted_at FROM tickets WHERE id = ? FOR UPDATE', [id],
         )
         if (!tickets.length) throw createError({ statusCode: 404, message: 'Ticket not found' })
         const [issued] = await connection.query<RowDataPacket[]>(
@@ -20,9 +21,12 @@ export default defineEventHandler(async (event) => {
         if (!tickets[0].stripe_missing_at) {
             throw createError({ statusCode: 409, message: 'ลบได้เฉพาะแพ็กเกจที่ไม่พร้อมขายใน Stripe' })
         }
+        if (!tickets[0].deleted_at) {
         await connection.query(
             "UPDATE tickets SET deleted_at = COALESCE(deleted_at, NOW()), is_active = 'suspended' WHERE id = ?", [id],
         )
+        await writeAdminAudit(connection, actor, { action: 'ticket_hidden', targetId: id })
+        }
         await connection.commit()
         return { success: true }
     } catch (error) {

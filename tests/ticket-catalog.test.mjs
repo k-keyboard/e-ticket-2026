@@ -3,13 +3,15 @@ import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import { test } from 'node:test'
 import { resolvePurchasedTicketEvent } from '../shared/purchasedTicketEvent.ts'
+import { withAdminAuditTransaction } from '../server/utils/adminAudit.ts'
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 const createError = ({ statusCode, message, statusMessage }) => Object.assign(new Error(message ?? statusMessage), { statusCode })
 function load(path, mocks) {
     const source = stripTypeScriptTypes(read(`server/api/${path}.ts`)).replace(/^import .*$/gm, '').replace('export default ', 'return ')
     const deps = {
-        defineEventHandler: handler => handler, requireAccountAdmin: async () => {}, requireAccount: async () => ({ id: 12 }),
+        defineEventHandler: handler => handler, requireAccountAdmin: async () => ({ id: 1, role: 'staff', email: 'staff@example.test' }), requireAccount: async () => ({ id: 12 }),
+        withAdminAuditTransaction, writeAdminAudit: async () => {},
         createError, setResponseHeader: () => {}, readBody: async event => event.body,
         getRouterParam: event => event.id, resolvePurchasedTicketEvent, ...mocks,
     }
@@ -137,14 +139,14 @@ test('paid issued tickets remain readable and scannable without a live catalog r
             assert.deepEqual(params, [12])
             return [[{ id: 9 }]]
         }
-        if (/UPDATE order_tickets/.test(sql)) { assert.deepEqual(params, [1]); issued.is_used = 1; return [{}] }
+        if (/UPDATE order_tickets/.test(sql)) { assert.deepEqual(params, [1]); issued.is_used = 1; return [{ affectedRows: 1 }] }
         assert.match(sql, /LEFT JOIN tickets t/)
         assert.match(sql, /WHERE ot.order_id = \?/
             .test(sql) ? /COALESCE\(t.name, ot.ticket_name_snapshot, 'Ticket'\)/ : /COALESCE\(ot.ticket_name_snapshot, t.name, 'Ticket'\)/)
         assert.doesNotMatch(sql, /deleted_at|stripe_missing_at|is_active/)
         return [[{ ...issued }]]
     }
-    const db = { query }
+    const db = { query, getConnection: transaction(query).db.getConnection }
     const orders = await load('tickets/my-tickets.get', { db })({})
     assert.equal(orders[0].tickets[0].ticket_name, 'Original snapshot')
     assert.equal((await load('orders/index.get', { db })({})).data.length, 1)
