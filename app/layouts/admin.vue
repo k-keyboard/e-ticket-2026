@@ -13,9 +13,8 @@ import {
     MenuFoldOutlined,
     ProfileOutlined,
     ScanOutlined,
-    BellOutlined,
     CaretDownOutlined,
-    GlobalOutlined, // เพิ่มสำหรับการแสดงผลไอคอนหน้าเว็บหลัก
+    GlobalOutlined,
     EnvironmentOutlined,
 } from '@ant-design/icons-vue'
 import { Grid } from 'ant-design-vue'
@@ -128,24 +127,10 @@ const handleLogout = () => {
                 </div>
 
                 <div class="header-right">
-                    <div class="action-items" v-if="screens.sm">
-                        <!-- <a-tooltip title="การแจ้งเตือน">
-                            <div class="icon-btn">
-                                <a-badge
-                                    dot
-                                    :number-style="{ backgroundColor: '#c5a059', boxShadow: '0 0 0 1px #fff' }"
-                                >
-                                    <BellOutlined />
-                                </a-badge>
-                            </div>
-                        </a-tooltip> -->
-
-                        <!-- <a-tooltip title="ไปที่หน้าเว็บหลัก">
-                            <div class="icon-btn" @click="navigateTo('/')">
-                                <GlobalOutlined />
-                            </div>
-                        </a-tooltip> -->
-                    </div>
+                    <NuxtLink to="/" class="website-link" aria-label="กลับหน้าบ้าน">
+                        <GlobalOutlined aria-hidden="true" />
+                        <span>กลับหน้าบ้าน</span>
+                    </NuxtLink>
 
                     <div class="v-divider" v-if="screens.sm"></div>
 
@@ -284,28 +269,32 @@ const handleLogout = () => {
             align-items: center;
             gap: 8px;
 
-            .action-items {
-                display: flex;
+            .website-link {
+                display: inline-flex;
                 align-items: center;
-                gap: 4px;
+                justify-content: center;
+                gap: 8px;
+                min-width: 44px;
+                min-height: 44px;
+                padding: 0 12px;
+                border: 1px solid #d9d9d9;
+                border-radius: 10px;
+                color: $color-night;
+                font-weight: 600;
+                line-height: 1.2;
+                white-space: nowrap;
+                text-decoration: none;
 
-                .icon-btn {
-                    width: 40px;
-                    height: 40px;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    font-size: 18px;
-                    color: #595959;
-                    border-radius: 10px;
-                    cursor: pointer;
-                    transition: all 0.2s;
-
-                    &:hover {
-                        background: #f5f5f5;
-                        color: $color-gold;
-                    }
+                &:hover, &:focus-visible {
+                    background: #fffbe6;
+                    border-color: $color-gold;
                 }
+
+                &:focus-visible {
+                    outline: 2px solid currentColor;
+                    outline-offset: 2px;
+                }
+
             }
 
             .v-divider {

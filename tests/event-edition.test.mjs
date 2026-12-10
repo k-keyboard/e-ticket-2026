@@ -169,6 +169,13 @@ test('edition admin follows existing responsive admin layout and menu follows ti
     assert.equal((layout.match(/key: 'event-editions'/g) || []).length, 1)
 })
 
+test('admin header provides a public home link separate from sign out', () => {
+    const layout = readFileSync(new URL('../app/layouts/admin.vue', import.meta.url), 'utf8')
+    assert.match(layout, /<div class="header-right">\s*<NuxtLink to="\/" class="website-link" aria-label="กลับหน้าบ้าน">/)
+    assert.match(layout, /<span>กลับหน้าบ้าน<\/span>\s*<\/NuxtLink>/)
+    assert.match(layout, /key="logout" @click="handleLogout"/)
+})
+
 test('edition buttons keep readable disabled text without applying enabled hover colors', () => {
     const page = readFileSync(new URL('../app/pages/admin/event-editions.vue', import.meta.url), 'utf8')
     assert.match(page, /\.gold-btn:not\(:disabled\) \{[^}]*color: #fff/)
