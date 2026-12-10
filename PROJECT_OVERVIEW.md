@@ -59,6 +59,12 @@ email. Paid legacy sessions without account metadata also need manual linking.
 Accounts with linked purchases cannot be deleted (suspend instead).
 Admin order listing/resend now require owner/staff authorization as well.
 
+The obsolete `orders.user_id` column can be removed using the separate manual
+`database/migrations/20261210_drop_legacy_orders_user_id.sql` migration. Back up
+the database and verify the legacy column contains no data and has no remaining
+consumers before applying it to any environment. Keep `orders.customer_user_id`
+and its index; this migration does not assign historical orders to accounts.
+
 Security-sensitive login/recovery/account actions have persistent DB rate limits
 (20 attempts per 15 minutes per action/source address). X-Forwarded-For is not
 trusted; behind a proxy the shared address can limit multiple users together.
