@@ -12,8 +12,8 @@ const currentYear = new Date().getFullYear()
 
 // --- 2. SEO Setup ---
 useSeoMeta({
-    title: `Yi Peng Lanna Ticket ${currentYear} - The Golden Passage`,
-    ogTitle: `Yi Peng Lanna Ticket - ${currentYear} Chiang Mai`,
+    title: 'Yi Peng Chiang Mai Fest',
+    ogTitle: 'Yi Peng Chiang Mai Fest',
     description: `Experience the magic of Yi Peng Festival ${currentYear}. Secure your golden passage now.`,
     ogImage: '/logo.png',
 })

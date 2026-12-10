@@ -83,7 +83,7 @@ const handleLogout = () => {
             <div class="side-logo">
                 <div class="logo-box">
                     <span class="logo-icon">✦</span>
-                    <span v-if="!collapsed" class="logo-text">LANNA TICKET</span>
+                    <span v-if="!collapsed" class="logo-text">Yi Peng CM Admin</span>
                 </div>
             </div>
             <a-menu v-model:selectedKeys="selectedKeys" theme="dark" mode="inline" class="side-menu">
@@ -103,7 +103,7 @@ const handleLogout = () => {
             class="mobile-drawer"
             :body-style="{ padding: 0, backgroundColor: '#001529' }"
         >
-            <div class="drawer-logo">✦ LANNA TICKET</div>
+            <div class="drawer-logo">✦ Yi Peng CM Admin</div>
             <a-menu v-model:selectedKeys="selectedKeys" theme="dark" mode="inline">
                 <a-menu-item v-for="item in menuItems" :key="item.key" @click="navigateTo(item.path)">
                     <template #icon><component :is="item.icon" /></template>

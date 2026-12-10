@@ -4,7 +4,7 @@ const props = defineProps<{ slug: WebsitePageSlug, title: string }>()
 const { data, pending, error, refresh } = await useFetch<{ content: WebsiteContent, version: number }>(`/api/website-pages/${props.slug}`)
 const unavailable = computed(() => error.value?.statusCode === 404)
 useHead(() => ({
-    title: `${data.value?.content.title || props.title} | Yi Peng Lanna Ticket`,
+    title: `${data.value?.content.title || props.title} | Yi Peng Chiang Mai Fest`,
     meta: [
         { name: 'description', content: data.value?.content.subtitle || props.title },
         ...(error.value ? [{ name: 'robots', content: 'noindex, nofollow' }] : []),

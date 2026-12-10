@@ -4,7 +4,7 @@ const searchInput = ref(null)
 const goBack = () => useRouter().push("/")
 const handleSearch = () => searchInput.value?.focus()
 
-useHead({ title: "FAQ | Yi Peng Lanna Ticket" })
+useHead({ title: "FAQ | Yi Peng Chiang Mai Fest" })
 const { data: faqs, pending, error, refresh } = await useFetch("/api/faqs")
 const search = ref("")
 const filtered = computed(() => {

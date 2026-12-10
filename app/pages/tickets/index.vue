@@ -63,7 +63,7 @@ const passDialog = ref<{ open: (ticket: PurchasedTicketDetails['ticket']) => voi
 const inclusions = computed(() => purchased ? ownedTicket.value?.inclusions : ticket.value?.inclusions)
 const unavailable = computed(() => (purchased && issuedId === undefined) || [400, 404].includes(error.value?.statusCode ?? 0))
 const loading = computed(() => !unavailable.value && (status.value === 'pending' || (purchased && status.value === 'idle')))
-useHead({ title: 'Your Golden Passage | Yi Peng Lanna Ticket',
+useHead({ title: 'Book Tickets | Yi Peng Chiang Mai Fest',
     meta: purchased ? [{ name: 'robots', content: 'noindex' }] : [],
 })
 </script>

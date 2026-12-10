@@ -6,7 +6,7 @@ export default defineNuxtConfig({
     app: {
         head: {
             charset: 'utf-8',
-            title: 'Yi Peng Lanna Ticket - The Golden Passage',
+            title: 'Yi Peng Chiang Mai Fest',
             meta: [
                 { charset: 'utf-8' },
                 { name: 'viewport', content: 'width=device-width, initial-scale=1' },
@@ -50,7 +50,7 @@ export default defineNuxtConfig({
                 },
                 manifest: {
                     id: '/',
-                    name: 'Yi Peng Lanna Ticket',
+                    name: 'Yi Peng Chiang Mai Fest',
                     short_name: 'YiPeng',
                     description: 'The Golden Passage to Yi Peng Festival',
                     start_url: '/',

@@ -1,7 +1,7 @@
 <script setup>
 import { ArrowLeftOutlined, ExpandOutlined, PictureOutlined, EyeOutlined } from '@ant-design/icons-vue'
 
-useHead({ title: 'Gallery | Yi Peng Lanna Ticket' })
+useHead({ title: 'Gallery | Yi Peng Chiang Mai Fest' })
 const route = useRoute()
 const router = useRouter()
 const page = ref(1)
