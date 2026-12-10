@@ -1,3 +1,12 @@
+# Ticket package details
+
+- **Catalog retention:** review and apply `/Users/avalue/Desktop/e-ticket/database/migrations/20261210_ticket_catalog_archive.sql` before deploying this code. Check InnoDB, the unique Stripe product key used by sync, and an index beginning with `order_tickets.ticket_id`. Sync suspends unavailable Stripe packages without deleting any rows. Staff/Owner may hide an unavailable package only if no issued ticket refers to it. Historical packages with issued tickets remain visible in admin, including after a late fulfillment. A returning Stripe package is restored to the list without automatically reopening sales. No changes to historical account ownership are made.
+
+- Home's **VIEW DETAIL** links to `/tickets` with the displayed ticket and event edition. Without query parameters `/tickets` shows the current offer; an explicitly unavailable offer is never replaced silently. Sold-out offers remain readable while active. The page reuses the home artwork and links back to the existing checkout with the ticket and edition as an expected target.
+- Staff/owner can edit the ordered **What's Included** list under **จัดการตั๋ว → แก้ไขรายละเอียดตั๋ว**. Saving replaces the selected package's list atomically; if multiple editors save, the last successful save wins. Stripe sync does not replace these entries. No inclusions are populated by default.
+- **Manual deployment:** review and apply `database/migrations/20261210_ticket_inclusions.sql` before releasing the detail page. Verify the foreign-key column matches the actual `tickets.id` type and sign. No historical order backfill is included.
+- Run `npm run build` for verification.
+
 # Website support and policy pages
 
 - Public routes: `/support`, `/privacy-policy`, `/terms-of-service` (refund anchor: `#refund-policy`). Footer links are always present; unpublished documents return a 404 availability page and never expose drafts. Database errors return a temporary-unavailable state.

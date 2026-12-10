@@ -61,7 +61,8 @@ test('preview and admission fail visibly on incomplete event contracts and cente
     assert.match(page, /v-if="ticketError"/)
     assert.match(page, /admission-event-details/)
     assert.match(preview, /v-if="!hasEventDetails"/)
-    assert.match(preview, /`YI PENG \$\{data.event_year\}`/)
+    assert.match(preview, /year: props.data.event_year/)
+    assert.match(preview, /<FestivalTicketCard/)
     assert.match(api, /return requireActiveTicketEvent\(rows\?\.\[0\] \|\| null\)/)
 })
 

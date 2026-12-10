@@ -32,6 +32,12 @@ const { data: activeTicket, pending: ticketPending, error: ticketError, refresh 
     key: 'active-ticket-with-event-v1',
     transform: requireActiveTicketEvent,
 })
+const route = useRoute()
+const hasBookingTarget = computed(() => route.query.bookTicket !== undefined || route.query.bookEdition !== undefined)
+const bookingMismatch = computed(() => hasBookingTarget.value && (
+    !activeTicket.value || route.query.bookTicket !== String(activeTicket.value.id) ||
+    route.query.bookEdition !== String(activeTicket.value.event_edition_id)
+))
 const { data: selectedEvent } = await useFetch('/api/event-editions/selected')
 const { data: selectedVenue, error: venueError } = await useFetch('/api/venues/selected')
 
@@ -48,7 +54,7 @@ const authStore = useAuthStore()
 const { user } = storeToRefs(authStore)
 
 // ฟังก์ชันเรียก API ที่เราย้ายไปไว้ใน /api/stripe/checkout
-const handleCheckout = async (priceId) => {
+const handleCheckout = async (priceId, eventEditionId) => {
     if (isProcessing.value) return
     isProcessing.value = true
 
@@ -59,7 +65,7 @@ const handleCheckout = async (priceId) => {
             body: {
                 priceId: priceId,
                 email: user.value?.email,
-                eventEditionId: activeTicket.value?.event_edition_id,
+                eventEditionId,
             },
         })
 
@@ -75,12 +81,15 @@ const handleCheckout = async (priceId) => {
 }
 
 const validateAndCheckout = async () => {
+    if (bookingMismatch.value) return
     const displayedEdition = activeTicket.value?.event_edition_id
+    const displayedTicketId = activeTicket.value?.id
+    const displayedPriceId = activeTicket.value?.priceId
     // ดึงข้อมูลล่าสุดจาก Server ก่อน (กันคนค้างหน้าเว็บไว้นาน)
     await refresh()
-    const ticket = await activeTicket.value
-    if (!ticket || ticket.event_edition_id !== displayedEdition) {
-        message.warning('The event on sale has changed. Please review the new event dates before purchasing.')
+    const ticket = activeTicket.value
+    if (ticketError.value || bookingMismatch.value || !ticket || ticket.event_edition_id !== displayedEdition || ticket.id !== displayedTicketId || ticket.priceId !== displayedPriceId) {
+        message.warning('The ticket on sale has changed. Please review the current ticket before purchasing.')
         return
     }
     // 1. ตรวจสอบสต๊อกตั๋ว
@@ -107,7 +116,7 @@ const validateAndCheckout = async () => {
     }
 
     const priceId = ticket.priceId
-    handleCheckout(priceId)
+    handleCheckout(priceId, ticket.event_edition_id)
 }
 
 const showLoginWarning = () => {
@@ -269,10 +278,16 @@ const showLoginWarning = () => {
                 </a-alert>
             </section>
 
+            <section v-else-if="!activeTicket && hasBookingTarget && !ticketPending" id="ticket" class="section-v2">
+                <a-alert type="info" show-icon message="The requested ticket is no longer available for booking." />
+            </section>
             <section v-else-if="activeTicket" id="ticket" class="section-v2">
-                <div class="section-header text-center">
-                    <span class="sub-label">ADMISSION</span>
-                    <h2 class="title-v2">Your Golden Passage</h2>
+                <div class="section-header flex-header ticket-section-header">
+                    <div>
+                        <span class="sub-label">ADMISSION</span>
+                        <h2 class="title-v2">Your Golden Passage</h2>
+                    </div>
+                    <NuxtLink :to="{ path: '/tickets', query: { id: String(activeTicket.id), edition: String(activeTicket.event_edition_id) } }" class="view-all-link">VIEW DETAIL <EyeOutlined /></NuxtLink>
                 </div>
 
                 <div class="ticket-artistic-wrap">
@@ -281,35 +296,13 @@ const showLoginWarning = () => {
                         <a-skeleton active />
                     </div>
 
-                    <div v-if="activeTicket" class="price-display-wrapper">
-                        <div class="price-details">
-                            <span class="price-label">INVESTMENT IN TRADITION</span>
-
-                            <div class="price-value-group">
-                                <span class="currency">{{ activeTicket.currency?.toUpperCase() }}</span>
-
-                                <span class="amount">{{ Number(activeTicket.price).toLocaleString() }}</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div v-if="activeTicket.stock_quantity <= 5" class="stock-warning">
-                        Only {{ activeTicket.stock_quantity }} lanterns remaining
-                    </div>
-                    <div class="checkout-action-area">
-                        <button
-                            :key="activeTicket?.stock_quantity"
-                            class="lanna-checkout-btn"
-                            @click="validateAndCheckout(activeTicket)"
-                            :disabled="isProcessing || activeTicket?.stock_quantity <= 0"
-                        >
-                            <span class="btn-content" v-if="!isProcessing">
-                                <span class="btn-text">SECURE CHECKOUT</span>
-                                <ArrowRightOutlined class="btn-icon" />
-                            </span>
-                            <span class="btn-content" v-else> <LoadingOutlined /> PROCESSING... </span>
-                        </button>
-                        <div class="secure-badge"><LockOutlined /> Secured by Stripe</div>
-                    </div>
+                    <TicketOffer :price="activeTicket.price" :currency="activeTicket.currency" :stock="activeTicket.stock_quantity"
+                        action-label="SECURE CHECKOUT" :loading="isProcessing" :disabled="isProcessing || ticketPending || bookingMismatch"
+                        secure @action="validateAndCheckout(activeTicket)">
+                        <a-alert v-if="bookingMismatch" type="warning" show-icon message="The requested ticket is no longer available. Review the current ticket before booking.">
+                            <template #action><NuxtLink to="/#ticket">View current offer</NuxtLink></template>
+                        </a-alert>
+                    </TicketOffer>
                 </div>
             </section>
 
@@ -1290,258 +1283,18 @@ const showLoginWarning = () => {
     color: #b8952d;
 }
 
+.ticket-section-header { gap: 16px; flex-wrap: wrap; }
+.ticket-section-header .view-all-link:focus-visible { outline: 2px solid $color-gold; outline-offset: 4px; }
+
 .ticket-artistic-wrap {
+    width: 100%;
     max-width: 800px;
     margin: 0 auto;
+    padding: 0 10px;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 20px;
-    & .price-display-wrapper {
-        margin: 24px auto 32px;
-        text-align: center;
-        position: relative;
-        max-width: 600px;
-
-        &::before,
-        &::after {
-            content: '';
-            position: absolute;
-            top: 55%;
-            width: 80px;
-            height: 1px;
-            background: linear-gradient(to right, transparent, $color-gold);
-        }
-        &::before {
-            left: 0;
-        }
-        &::after {
-            right: 0;
-            transform: rotate(180deg);
-        }
-
-        .price-details {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 8px;
-            .price-label {
-                font-size: 14px;
-                letter-spacing: 5px;
-                color: $color-gold;
-                font-weight: 700;
-                opacity: 0.9;
-            }
-
-            .price-value-group {
-                display: flex;
-                align-items: baseline;
-                gap: 12px;
-
-                .currency {
-                    font-size: 2rem;
-                    font-weight: 600;
-                    color: $color-gold;
-                    font-family: 'serif';
-                }
-
-                .amount {
-                    font-size: 6rem;
-                    font-weight: 900;
-                    color: #fff;
-                    line-height: 0.9;
-                    text-shadow: 0 0 10px rgba($color-gold, 0.5), 0 0 30px rgba($color-gold, 0.3),
-                        0 10px 20px rgba(0, 0, 0, 0.4);
-
-                    background: linear-gradient(to bottom, #fff 20%, $color-gold 100%);
-                    background-clip: text;
-                    -webkit-text-fill-color: transparent;
-
-                    @media (max-width: 640px) {
-                        font-size: 4rem;
-                    }
-                }
-            }
-        }
-    }
-
-    .stock-warning {
-        margin-top: 12px;
-        font-size: 14px;
-        letter-spacing: 1px;
-        color: #ef4444;
-        font-weight: 700;
-        background: rgba(#ef4444, 0.15);
-        padding: 4px 16px;
-        border-radius: 20px;
-        border: 1px solid rgba(#ef4444, 0.3);
-        box-shadow: 0 0 15px rgba(#ef4444, 0.2);
-    }
-
-    .lanna-checkout-btn {
-        width: 100%;
-        max-width: 400px;
-        padding: 18px 32px;
-        background: $color-night;
-        border: 2px solid $color-gold;
-        border-radius: 12px;
-        cursor: pointer;
-        transition: all 0.3s ease;
-        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
-
-        .btn-content {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            gap: 12px;
-            color: $color-gold;
-        }
-
-        .btn-text {
-            font-size: 1.1rem;
-            font-weight: 900;
-            letter-spacing: 2px;
-            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
-        }
-
-        .btn-icon {
-            font-size: 1.2rem;
-            filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
-        }
-
-        &:hover:not(:disabled) {
-            background: $color-gold;
-            transform: translateY(-3px);
-            box-shadow: 0 12px 30px rgba($color-gold, 0.3);
-
-            .btn-text,
-            .btn-icon {
-                color: $color-night;
-                text-shadow: none;
-            }
-        }
-
-        &:disabled {
-            opacity: 0.6;
-            filter: grayscale(1);
-            cursor: not-allowed;
-        }
-    }
-
-    .secure-badge {
-        margin-top: 16px;
-        font-size: 12px;
-        color: rgba(#fff, 0.5);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        letter-spacing: 1px;
-    }
-}
-
-.checkout-action-area {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-}
-
-.lanna-checkout-btn {
-    position: relative;
-    width: 100%;
-    max-width: 400px;
-    height: 60px;
-    background: linear-gradient(135deg, #d4af37 0%, #f2d472 50%, #d4af37 100%);
-    border: none;
-    border-radius: 12px;
-    cursor: pointer;
-    overflow: hidden;
-    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    box-shadow: 0 10px 30px rgba(212, 175, 55, 0.3);
-
-    .btn-content {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        gap: 12px;
-        color: $color-night-blue;
-        font-weight: 800;
-        font-size: 1.1rem;
-        letter-spacing: 2px;
-    }
-
-    .btn-icon {
-        transition: transform 0.3s ease;
-    }
-
-    &:hover:not(:disabled) {
-        transform: translateY(-5px);
-        box-shadow: 0 15px 40px rgba(212, 175, 55, 0.5);
-        background: linear-gradient(135deg, #f2d472 0%, #ffffff 50%, #f2d472 100%);
-
-        .btn-icon {
-            transform: translateX(8px);
-        }
-    }
-
-    &:active {
-        transform: translateY(0);
-    }
-
-    &:disabled {
-        opacity: 0.7;
-        cursor: not-allowed;
-        filter: grayscale(0.5);
-    }
-
-    &::after {
-        content: '';
-        position: absolute;
-        top: -50%;
-        left: -50%;
-        width: 200%;
-        height: 200%;
-        background: linear-gradient(45deg, transparent, rgba(255, 255, 255, 0.3), transparent);
-        transform: rotate(45deg);
-        animation: shimmer 3s infinite;
-    }
-    @media (max-width: 576px) {
-        width: 100%;
-        height: 55px;
-        .btn-text {
-            font-size: 0.95rem;
-        }
-    }
-}
-
-@keyframes shimmer {
-    0% {
-        transform: translateX(-100%) rotate(45deg);
-    }
-    100% {
-        transform: translateX(100%) rotate(45deg);
-    }
-}
-
-.secure-badge {
-    color: rgba(255, 255, 255, 0.4);
-    font-size: 0.8rem;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    letter-spacing: 1px;
-}
-
-@media (max-width: 576px) {
-    .lanna-checkout-btn {
-        max-width: 100%;
-    }
-}
-
-.ticket-artistic-wrap {
-    width: 100%;
-    padding: 0 10px;
 }
 </style>
 

@@ -43,6 +43,7 @@ const syncing = ref(false)
 const isStockModalOpen = ref(false)
 const stockLoading = ref(false)
 const selectedTicket = ref(null)
+const inclusionTicket = ref(null)
 const stockAdjustment = ref(0)
 
 // 4. Computed: คำนวณสต็อก
@@ -141,7 +142,7 @@ const columns = [
     { title: 'ราคา', key: 'price', width: 120 },
     { title: 'สต็อก', key: 'stock', width: 100, align: 'center' },
     { title: 'สถานะ', key: 'status', width: 100, align: 'center' },
-    { title: 'จัดการ', key: 'action', width: 80, align: 'center', responsive: ['md'] }, // ซ่อนในมือถือเพราะใส่ในการ์ดแทนได้
+    { title: 'จัดการ', key: 'action', width: 170, align: 'center', responsive: ['md'] }, // ซ่อนในมือถือเพราะใส่ในการ์ดแทนได้
 ]
 </script>
 
@@ -217,7 +218,8 @@ const columns = [
 
                     <template v-else-if="column.key === 'action'">
                         <a-button v-if="canDelete(record)" size="small" danger @click="handleDelete(record.id)">ลบจากรายการ</a-button>
-                        <span v-else-if="isArchived(record)">เก็บประวัติการออกตั๋ว</span>
+                        <a-button v-else-if="!isArchived(record)" size="small" @click="inclusionTicket = record"><EditOutlined /> แก้ไขรายละเอียดตั๋ว</a-button>
+                        <span v-else>เก็บประวัติการออกตั๋ว</span>
                     </template>
                 </template>
             </a-table>
@@ -264,10 +266,15 @@ const columns = [
                                 <DeleteOutlined /> ลบจากรายการ
                             </a-button>
                         </div>
+                        <div v-else-if="!isArchived(item)" class="card-footer">
+                            <a-button block size="small" @click="inclusionTicket = item"><EditOutlined /> แก้ไขรายละเอียดตั๋ว</a-button>
+                        </div>
                     </a-card>
                 </template>
             </a-list>
         </div>
+
+        <TicketInclusionsEditor v-if="inclusionTicket" :key="inclusionTicket.id" :ticket-id="inclusionTicket.id" :ticket-name="inclusionTicket.name" @close="inclusionTicket = null" />
 
         <a-modal v-model:open="isStockModalOpen" :closable="false" :footer="null" :width="400" centered>
             <div v-if="selectedTicket" class="stock-modal-content" style="padding: 20px; text-align: center">
