@@ -15,11 +15,20 @@ const fixture = () => {
         if (sql.startsWith('INSERT INTO checkout_fulfillments')) return [{}]
         if (sql.startsWith('SELECT order_id')) return [[{ order_id: state.claim }]]
         if (sql.startsWith('SELECT id FROM orders')) return [state.order ? [{ id: state.order.id }] : []]
-        if (sql.startsWith('SELECT id, name')) return [[{ id: 7, name: 'Renamed Ticket', stripe_product_id: 'prod_fixture', stock_quantity: state.stock }]]
+        if (sql.startsWith('SELECT id, name')) {
+            assert.match(sql, /WHERE id = \? FOR UPDATE/)
+            return [values[0] === 7 ? [{ id: 7, name: 'Renamed Ticket', stripe_product_id: 'prod_fixture', stock_quantity: state.stock,
+                ...state.catalogChanges }] : []]
+        }
         if (sql.startsWith('UPDATE tickets')) {
             if (state.stock < 1) return [{ affectedRows: 0 }]
             state.stock--
             return [{ affectedRows: 1 }]
+        }
+        if (sql.startsWith('SELECT inclusions')) {
+            assert.match(sql, /WHERE snapshot_key = \? AND ticket_id = \?/)
+            return [values[0] === 'a'.repeat(64) && values[1] === 7 && state.savedInclusions !== undefined
+                ? [{ inclusions: state.savedInclusions }] : []]
         }
         if (sql.startsWith('INSERT INTO orders')) { state.order = { id: 11, values }; return [{ insertId: 11 }] }
         if (sql.startsWith('SELECT id FROM users')) return [[{ id: values[0] }]]
@@ -65,10 +74,33 @@ test('success/webhook retries issue one snapshotted ticket and decrement once', 
     assert.equal(state.tickets.length, 1)
     assert.match(state.tickets[0][2], /^YP2027-11-[A-F0-9]{32}$/)
     assert.equal(state.tickets[0][6], 'Original Name')
-    assert.deepEqual(state.tickets[0].slice(7), [1, 'Test Festival', '2027-11-14', '2027-11-15'])
+    assert.deepEqual(state.tickets[0].slice(7), [1, 'Test Festival', '2027-11-14', '2027-11-15', null])
     assert.equal(first.events[0].event_starts_on, '2027-11-14')
     assert.equal(state.order.values[3], '+66000000000')
     assert.equal(state.sends, 1)
+})
+
+test('fulfillment copies only the checkout-time inclusions, including a recorded empty list', async () => {
+    for (const inclusions of [[{ title: 'Original dinner', description: 'One meal' }], []]) {
+        const { deps, session, state } = fixture()
+        session.metadata.inclusions_snapshot_key = 'a'.repeat(64)
+        state.savedInclusions = JSON.stringify(inclusions)
+        state.catalogChanges = { inclusions: [{ title: 'New dinner', description: '' }] }
+        await fulfillCheckoutSession(deps, session.id)
+        await fulfillCheckoutSession(deps, session.id)
+        assert.equal(state.tickets.length, 1)
+        assert.deepEqual(JSON.parse(state.tickets[0].at(-1)), inclusions)
+    }
+})
+
+test('invalid or missing referenced inclusions cannot silently issue an incomplete ticket', async () => {
+    for (const key of ['invalid', 'a'.repeat(64)]) {
+        const { deps, session, state } = fixture()
+        session.metadata.inclusions_snapshot_key = key
+        await assert.rejects(fulfillCheckoutSession(deps, session.id), /Package inclusions snapshot unavailable/)
+        assert.equal(state.stock, 2)
+        assert.equal(state.order, null)
+    }
 })
 
 test('concurrent callers share one database claim', async () => {
@@ -97,8 +129,17 @@ test('unpaid sessions never issue tickets', async () => {
     assert.equal(state.order, null)
 })
 
+test('a paid session started before the catalog changed still fulfills once', async () => {
+    const { deps, state, session } = fixture()
+    state.catalogChanges = { is_active: 'suspended', stripe_missing_at: new Date(), deleted_at: new Date(), stripe_price_id: 'price_new' }
+    await fulfillCheckoutSession(deps, session.id)
+    await fulfillCheckoutSession(deps, session.id)
+    assert.equal(state.tickets.length, 1)
+    assert.equal(state.stock, 1)
+})
+
 test('insufficient stock, unsupported currency and missing snapshots fail without partial orders', async () => {
-    for (const scenario of ['stock', 'currency', 'snapshot', 'legacy', 'product', 'quantity']) {
+    for (const scenario of ['stock', 'currency', 'snapshot', 'legacy', 'product', 'quantity', 'wrong-ticket', 'wrong-price']) {
         const { deps, session, state, line } = fixture()
         if (scenario === 'stock') state.stock = 0
         if (scenario === 'currency') session.currency = 'jpy'
@@ -106,6 +147,8 @@ test('insufficient stock, unsupported currency and missing snapshots fail withou
         if (scenario === 'legacy') state.order = { id: 1 }
         if (scenario === 'product') line.price.product = 'prod_wrong'
         if (scenario === 'quantity') line.quantity = 2
+        if (scenario === 'wrong-ticket') session.metadata.ticket_id = '8'
+        if (scenario === 'wrong-price') session.metadata.stripe_price_id = 'price_wrong'
         await assert.rejects(fulfillCheckoutSession(deps, session.id), error => error.statusCode === 409)
         assert.equal(state.tickets.length, 0)
         assert.equal(state.sends, 0)

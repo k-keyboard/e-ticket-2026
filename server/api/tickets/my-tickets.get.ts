@@ -5,7 +5,7 @@ export default defineEventHandler(async (event) => {
   const user = await requireAccount(event)
 
   try {
-      // 1. ดึงข้อมูล Orders ที่ชำระเงินแล้วของ Email นี้
+      // 1. ดึงคำสั่งซื้อที่ชำระเงินแล้วและผูกกับบัญชีนี้
       // ใช้ ORDER BY เพื่อให้ออเดอร์ล่าสุดอยู่ด้านบน
       const [orders]: any = await db.query(`
           SELECT id, total_amount, status, created_at 
@@ -18,20 +18,22 @@ export default defineEventHandler(async (event) => {
       for (const order of orders) {
           const [tickets]: any = await db.query(`
               SELECT 
-                  ot.ticket_code, 
+                  ot.id AS issued_ticket_id,
                   ot.is_used, 
                    ot.event_edition_id, ot.event_code, ot.event_year, ot.ticket_type,
                    ot.event_name_snapshot,
                    DATE_FORMAT(ot.event_starts_on, '%Y-%m-%d') AS event_starts_on,
                    DATE_FORMAT(ot.event_ends_on, '%Y-%m-%d') AS event_ends_on,
-                   COALESCE(ot.ticket_name_snapshot, t.name) as ticket_name,
-                  t.description as ticket_description,
+                   COALESCE(t.name, ot.ticket_name_snapshot, 'Ticket') as ticket_name,
+                  t.description as ticket_description, t.image as image,
                   e.id AS linked_edition_id, e.name AS linked_event_name,
                   e.event_year AS linked_event_year, e.event_code AS linked_event_code,
                   DATE_FORMAT(e.starts_on, '%Y-%m-%d') AS linked_starts_on,
                   DATE_FORMAT(e.ends_on, '%Y-%m-%d') AS linked_ends_on
               FROM order_tickets ot
-              LEFT JOIN tickets t ON ot.ticket_id = t.id
+              LEFT JOIN tickets t ON ot.ticket_id = t.id AND (
+                  ot.event_edition_id IS NULL OR t.event_edition_id IS NULL OR t.event_edition_id = ot.event_edition_id
+              )
               LEFT JOIN event_editions e ON e.id = COALESCE(ot.event_edition_id, t.event_edition_id)
               WHERE ot.order_id = ?
           `, [order.id])

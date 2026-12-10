@@ -27,17 +27,19 @@ test('purchased event display uses only purchase snapshots and explicit missing-
 })
 
 test('My Tickets shows readable dates before the title and QR contains no hardcoded year', () => {
-    const card = readFileSync(new URL('../app/components/TicketCardMyOrder.vue', import.meta.url), 'utf8')
-    const page = readFileSync(new URL('../app/pages/my-tickets.vue', import.meta.url), 'utf8')
-    assert.match(card, /describePurchasedEvent\(props.ticket\)/)
+    const purchased = readFileSync(new URL('../app/components/TicketCardMyOrder.vue', import.meta.url), 'utf8')
+    const card = readFileSync(new URL('../app/components/FestivalTicketCard.vue', import.meta.url), 'utf8')
+    const dialog = readFileSync(new URL('../app/components/TicketPassDialog.vue', import.meta.url), 'utf8')
+    assert.match(purchased, /describePurchasedEvent\(props.ticket\)/)
+    assert.match(purchased, /<FestivalTicketCard/)
     assert.ok(card.indexOf('class="event-details"') < card.indexOf('class="ticket-title"'))
     assert.match(card, /\.event-details\s*\{[^}]*color: #334155/s)
     assert.match(card, /isolation: isolate/)
     assert.match(card, /z-index: -1/)
-    assert.match(page, /describePurchasedEvent\(selectedTicket.value\)/)
-    assert.match(page, /selectedEventDetails.dates/)
-    assert.doesNotMatch(page, /CELESTIAL LANNA FEST 2026/)
-    assert.doesNotMatch(card, /useFetch|selectedEvent|event-editions\/selected/)
+    assert.match(dialog, /describePurchasedEvent\(selected.value\)/)
+    assert.match(dialog, /eventDetails.dates/)
+    assert.doesNotMatch(dialog, /CELESTIAL LANNA FEST 2026/)
+    assert.doesNotMatch(purchased + card, /useFetch|selectedEvent|event-editions\/selected/)
 })
 
 test('active tickets require actual bound event fields instead of guessing from product names', () => {

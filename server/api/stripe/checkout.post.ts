@@ -1,6 +1,9 @@
+import { createHash } from 'node:crypto'
+import type { RowDataPacket } from 'mysql2/promise'
 import { useServerStripe } from '#stripe/server'
 import { parseTicketMetadata } from '../../utils/ticketMetadata'
 import { parseEventSnapshot } from '../../../shared/eventEdition'
+import { validateTicketInclusions } from '../../../shared/ticketInclusions'
 
 export default defineEventHandler(async (event) => {
     const user = await requireAccount(event)
@@ -42,6 +45,13 @@ export default defineEventHandler(async (event) => {
     const metadata = parseTicketMetadata({ ...snapshot, ticket_type: ticket.ticket_type })
 
     try {
+        const [rows] = await db.query<RowDataPacket[]>(`SELECT title, description FROM ticket_inclusions
+            WHERE ticket_id = ? ORDER BY sort_order`, [ticket.id])
+        const inclusions = JSON.stringify(validateTicketInclusions(rows))
+        const inclusionsSnapshotKey = createHash('sha256').update(`${ticket.id}:${inclusions}`).digest('hex')
+        // Persist before Stripe can reference it. Identical package versions share a row.
+        await db.query(`INSERT INTO checkout_ticket_inclusion_snapshots (snapshot_key, ticket_id, inclusions)
+            VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE snapshot_key = snapshot_key`, [inclusionsSnapshotKey, ticket.id, inclusions])
         const session = await stripe.checkout.sessions.create({
             customer_email: user.email,
             metadata: {
@@ -52,6 +62,7 @@ export default defineEventHandler(async (event) => {
                 ticket_id: String(ticket.id),
                 stripe_price_id: price.id,
                 ticket_name: product.name.slice(0, 255),
+                inclusions_snapshot_key: inclusionsSnapshotKey,
             },
             name_collection: {
                 individual: {

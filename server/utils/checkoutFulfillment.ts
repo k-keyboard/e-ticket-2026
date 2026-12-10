@@ -1,10 +1,11 @@
 import { randomBytes } from 'node:crypto'
 import { createError } from 'h3'
 import type Stripe from 'stripe'
-import type { Pool } from 'mysql2/promise'
+import type { Pool, RowDataPacket } from 'mysql2/promise'
 import { getCheckoutCustomerName } from './stripeCustomer.ts'
 import { parseTicketMetadata } from './ticketMetadata.ts'
 import { parseEventSnapshot } from '../../shared/eventEdition.ts'
+import { readTicketInclusionsSnapshot } from '../../shared/ticketInclusions.ts'
 
 type Confirmation = {
     email: string
@@ -55,16 +56,18 @@ export const fulfillCheckoutSession = async ({ stripe, db, sendConfirmationEmail
                 // Old writes may be partially fulfilled; never blindly recreate/decrement them.
                 throw createError({ statusCode: 409, message: 'Legacy order requires reconciliation before fulfillment' })
             }
-            const [tickets]: any = await connection.query('SELECT id, name, stripe_product_id, stock_quantity FROM tickets WHERE stripe_price_id = ? FOR UPDATE', [item.price!.id])
+            // Trust the ticket ID and price recorded at session creation, not the current
+            // catalog price or sale state: both can change while a customer is paying.
+            const ticketId = Number(session.metadata?.ticket_id)
+            if (!Number.isSafeInteger(ticketId) || ticketId < 1 ||
+                session.metadata?.ticket_id !== String(ticketId) || session.metadata?.stripe_price_id !== item.price!.id) {
+                throw createError({ statusCode: 409, message: 'Session lacks a trusted ticket snapshot; manual review required' })
+            }
+            const [tickets]: any = await connection.query('SELECT id, name, stripe_product_id, stock_quantity FROM tickets WHERE id = ? FOR UPDATE', [ticketId])
             const ticket = tickets[0]
             const productId = typeof item.price!.product === 'string' ? item.price!.product : item.price!.product?.id
             if (tickets.length !== 1 || !productId || ticket.stripe_product_id !== productId) {
-                throw createError({ statusCode: 409, message: 'Paid price has no unique matching ticket; manual review required' })
-            }
-            // New sessions snapshot trusted product metadata at creation. Old unfulfilled
-            // sessions require explicit reconciliation, rather than guessing their event year.
-            if (session.metadata?.ticket_id !== String(ticket.id) || session.metadata?.stripe_price_id !== item.price!.id) {
-                throw createError({ statusCode: 409, message: 'Session lacks a trusted ticket snapshot; manual review required' })
+                throw createError({ statusCode: 409, message: 'Paid session has no matching ticket package; manual review required' })
             }
             const metadata = parseTicketMetadata(session.metadata)
             let edition
@@ -72,6 +75,18 @@ export const fulfillCheckoutSession = async ({ stripe, db, sendConfirmationEmail
                 throw createError({ statusCode: 409, message: 'Missing valid event dates snapshot; manual review required' })
             }
             const eventYear = metadata.event_year
+            let inclusionsSnapshot: string | null = null
+            const snapshotKey = session.metadata?.inclusions_snapshot_key
+            if (snapshotKey !== undefined) {
+                try {
+                    if (!/^[a-f0-9]{64}$/.test(snapshotKey)) throw new Error('Invalid snapshot key')
+                    const [snapshots] = await connection.query<RowDataPacket[]>(`SELECT inclusions
+                        FROM checkout_ticket_inclusion_snapshots WHERE snapshot_key = ? AND ticket_id = ?`, [snapshotKey, ticketId])
+                    inclusionsSnapshot = JSON.stringify(readTicketInclusionsSnapshot(snapshots[0]?.inclusions))
+                } catch {
+                    throw createError({ statusCode: 409, message: 'Package inclusions snapshot unavailable; manual review required' })
+                }
+            }
             const [stock]: any = await connection.query('UPDATE tickets SET stock_quantity = stock_quantity - 1 WHERE id = ? AND stock_quantity >= 1', [ticket.id])
             if (stock.affectedRows !== 1) throw createError({ statusCode: 409, message: 'Paid ticket has insufficient stock; manual review/refund required' })
             const accountId = session.metadata?.customer_user_id
@@ -94,11 +109,11 @@ export const fulfillCheckoutSession = async ({ stripe, db, sendConfirmationEmail
             const code = `YP${eventYear}-${orderId}-${randomBytes(16).toString('hex').toUpperCase()}`
             await connection.query(`INSERT INTO order_tickets
                 (order_id, ticket_id, ticket_code, is_used, event_code, event_year, ticket_type, ticket_name_snapshot,
-                 event_edition_id, event_name_snapshot, event_starts_on, event_ends_on)
-                VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+                 event_edition_id, event_name_snapshot, event_starts_on, event_ends_on, inclusions_snapshot)
+                VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
                 orderId, ticket.id, code, metadata.event_code, eventYear, metadata.ticket_type,
                 session.metadata!.ticket_name || ticket.name,
-                edition.id, edition.name, edition.starts_on, edition.ends_on,
+                edition.id, edition.name, edition.starts_on, edition.ends_on, inclusionsSnapshot,
             ])
             await connection.query('UPDATE checkout_fulfillments SET order_id = ? WHERE session_id = ?', [orderId, session.id])
         }

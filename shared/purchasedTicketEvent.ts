@@ -17,17 +17,15 @@ const complete = (value: EventFields) => Boolean(
     Number(value.event_starts_on!.slice(0, 4)) === value.event_year
 )
 
-// Read-only resolution: never replace a complete purchase snapshot or combine
-// fields from two events. An explicit purchased edition takes priority over the
-// product binding, even if that purchased edition no longer exists.
+// Display the current details of the linked edition, not its old snapshot.
+// An explicit purchased edition takes priority over the package binding.
 export const resolvePurchasedTicketEvent = (snapshot: EventFields, linked: EventFields | null) => {
-    if (complete(snapshot)) return { ...snapshot, event_details_source: 'snapshot' }
-    const fields = ['event_edition_id', 'event_name_snapshot', 'event_year', 'event_code',
-        'event_starts_on', 'event_ends_on'] as const
-    const compatible = linked && fields.every(key =>
-        snapshot[key] === null || snapshot[key] === undefined || snapshot[key] === '' || snapshot[key] === linked[key])
-    if (linked && complete(linked) && compatible) {
+    const matches = linked && (snapshot.event_edition_id != null
+        ? snapshot.event_edition_id === linked.event_edition_id
+        : snapshot.event_year == null || snapshot.event_year === linked.event_year)
+    if (linked && complete(linked) && matches) {
         return { ...linked, event_details_source: snapshot.event_edition_id ? 'purchased_edition' : 'ticket_binding' }
     }
+    if (complete(snapshot)) return { ...snapshot, event_details_source: 'snapshot' }
     return { ...snapshot, event_details_source: 'unavailable' }
 }

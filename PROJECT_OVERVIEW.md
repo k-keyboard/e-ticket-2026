@@ -4,8 +4,8 @@
 
 - Home's **VIEW DETAIL** links to `/tickets` with the displayed ticket and event edition. Without query parameters `/tickets` shows the current offer; an explicitly unavailable offer is never replaced silently. Sold-out offers remain readable while active. The page reuses the home artwork and links back to the existing checkout with the ticket and edition as an expected target.
 - Staff/owner can edit the ordered **What's Included** list under **จัดการตั๋ว → แก้ไขรายละเอียดตั๋ว**. Saving replaces the selected package's list atomically; if multiple editors save, the last successful save wins. Stripe sync does not replace these entries. No inclusions are populated by default.
-- **Manual deployment:** review and apply `database/migrations/20261210_ticket_inclusions.sql` before releasing the detail page. Verify the foreign-key column matches the actual `tickets.id` type and sign. No historical order backfill is included.
-- Run `npm run build` for verification.
+- **Manual deployment:** review and apply `database/migrations/20261210_ticket_inclusions.sql` before releasing the detail page. Verify the foreign-key column matches the actual `tickets.id` type and sign. No historical order backfill is included. See **Purchased inclusions and entry pass** below for checkout and My Tickets deployment requirements.
+- Run `npm run test:ticket-details` and `npm run build` for verification.
 
 # Website support and policy pages
 
@@ -76,16 +76,26 @@ this work is not a claim that every application endpoint has been secured.
 
 # Legacy purchased-ticket event display
 
-My Tickets now resolves complete purchase snapshots first. For incomplete legacy
-records it reads the explicitly purchased event edition, or (only when that ID is
-absent) the product's bound edition. Name/year/dates are selected as one validated
-set; conflicting partial snapshots are not replaced. No current-sales selection,
-name parsing or calendar-year fallback is used. Historical closed editions can
-still supply their dates. This is read-only and requires no new migration/backfill.
-Legacy fallback dates follow later edits to that edition; complete snapshots stay
-unchanged. Missing/conflicting bindings continue to display unavailable details.
-The existing email-query-based My Tickets authorization remains a launch concern;
-this change does not resolve that separate access-control issue.
+## Purchased inclusions and entry pass
+
+Before deploying the updated checkout, fulfillment and purchased details together,
+apply `database/migrations/20261210_purchased_ticket_inclusions.sql` after the
+catalog inclusions migration (and ensure the existing archive/schema migrations
+required by checkout are present). Checkout stores an immutable package version
+locally before creating the Stripe session; Stripe receives only its reference.
+Keep checkout snapshot rows: in-flight sessions may still reference them. Issued
+tickets have their own copy for historical records, not for rendering package
+details. Both public and purchased views read the live linked package inclusions.
+The shared pass dialog reveals QR only after confirmation and an authenticated,
+owner-scoped, unused-ticket check; only scanning consumes a ticket.
+
+My Tickets and purchased details display the same current package and edition
+fields as the offer for that package, using the issued ticket's `ticket_id` and
+its recorded edition (or its package's binding for legacy tickets without one).
+An archived package does not need to be on sale for owners to see its details.
+The original name and event snapshot remain fallbacks if live records are unavailable.
+No current-sales selection, name parsing, year lookup or data backfill is used.
+Order details and access remain scoped to the authenticated account.
 
 # Venue management — manual deployment gate
 

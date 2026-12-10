@@ -8,8 +8,10 @@ const edition = { event_edition_id: 4, event_name_snapshot: 'Festival 2027', eve
 const empty = { event_edition_id: null, event_name_snapshot: null, event_code: null,
     event_year: null, event_starts_on: null, event_ends_on: null }
 
-test('complete snapshots remain immutable even after event edits or removal', () => {
-    for (const linked of [null, { ...edition, event_starts_on: '2027-11-12' }]) {
+test('current fields of the same edition replace older display data; missing or different editions do not', () => {
+    const updated = { ...edition, event_name_snapshot: 'Updated festival', event_starts_on: '2027-11-12' }
+    assert.deepEqual(resolvePurchasedTicketEvent(edition, updated), { ...updated, event_details_source: 'purchased_edition' })
+    for (const linked of [null, { ...updated, event_edition_id: 9 }]) {
         assert.deepEqual(resolvePurchasedTicketEvent(edition, linked), { ...edition, event_details_source: 'snapshot' })
     }
 })
@@ -21,13 +23,14 @@ test('legacy tickets resolve the whole linked event without mutating inputs', ()
         { ...edition, event_details_source: 'purchased_edition' })
 })
 
-test('conflicting partial snapshots never mix with linked event fields', () => {
-    for (const change of [{ event_year: 2026 }, { event_code: 'other' }, { event_name_snapshot: 'Old Name' },
-        { event_starts_on: '2027-11-12' }, { event_ends_on: '2027-11-15' }, { event_edition_id: 9 }]) {
+test('legacy display does not mix editions and allows edits to the linked edition', () => {
+    for (const change of [{ event_year: 2026 }, { event_edition_id: 9 }]) {
         const snapshot = { ...empty, ...change }
         assert.deepEqual(resolvePurchasedTicketEvent(snapshot, edition), { ...snapshot, event_details_source: 'unavailable' })
     }
     assert.equal(resolvePurchasedTicketEvent({ ...empty, event_year: 2027 }, edition).event_details_source, 'ticket_binding')
+    assert.deepEqual(resolvePurchasedTicketEvent({ ...empty, event_name_snapshot: 'Old Name' }, edition),
+        { ...edition, event_details_source: 'ticket_binding' })
 })
 
 test('unbound, missing or invalid linked editions do not invent dates', () => {
