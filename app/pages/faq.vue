@@ -33,9 +33,9 @@ const filtered = computed(() => {
                             <input
                                 v-model="search"
                                 ref="searchInput"
-                                aria-label="ค้นหาคำถามและคำตอบ"
+                                aria-label="Search frequently asked questions"
                                 type="text"
-                                placeholder="Search questions / ค้นหาคำถาม..."
+                                placeholder="Search questions…"
                                 class="custom-input"
                             />
                         </div>
@@ -49,9 +49,9 @@ const filtered = computed(() => {
 
         <div class="faq-container">
   <div v-if="pending" class="state"><a-spin /></div>
-  <div v-else-if="error" class="state" role="alert"><p>ไม่สามารถโหลดข้อมูลได้ / Unable to load FAQs</p><a-button @click="refresh()">ลองใหม่ / Retry</a-button></div>
-  <p v-else-if="!filtered.length" class="state">{{ search.trim() ? "No matching questions / ไม่พบคำถามที่ค้นหา" : "FAQs coming soon / ยังไม่มีคำถามที่เผยแพร่" }}</p>
-  <section v-else aria-label="คำถามและคำตอบ">
+  <div v-else-if="error" class="state" role="alert"><p>Unable to load FAQs</p><a-button @click="refresh()">Try again</a-button></div>
+  <p v-else-if="!filtered.length" class="state">{{ search.trim() ? "No matching questions" : "FAQs coming soon" }}</p>
+  <section v-else aria-label="Questions and answers">
    <details v-for="item in filtered" :key="item.id"><summary>{{ item.question }}</summary><p class="answer">{{ item.answer }}</p></details>
   </section>
         </div>

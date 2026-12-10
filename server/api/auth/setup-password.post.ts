@@ -5,7 +5,9 @@ export default defineEventHandler(async (event) => {
     await limitAccountAction(event, 'setup-password')
     const body = await readBody(event)
     let password
-    try { password = validateAccountPassword(body.password) } catch (error: any) { throw createError({ statusCode: 400, message: error.message }) }
+    try { password = validateAccountPassword(body.password) } catch {
+        throw createError({ statusCode: 400, message: 'Password must be at least 12 characters and no more than 72 bytes.' })
+    }
     if (typeof body.token !== 'string' || !/^[a-zA-Z0-9]{64}$/.test(body.token)) throw createError({ statusCode: 400, message: 'Invalid token' })
     const connection = await db.getConnection()
     try {

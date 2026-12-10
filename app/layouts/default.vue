@@ -9,6 +9,7 @@ const authStore = useAuthStore()
 const { data: selectedEvent } = await useFetch('/api/event-editions/selected')
 const { isLoggedIn, user } = storeToRefs(authStore)
 const showCookieConsent = useState('cookie-consent-visible', () => false)
+useHead({ htmlAttrs: { lang: 'en' } })
 const showAdminShortcut = computed(() => canShowAdminShortcut(isLoggedIn.value, user.value?.role))
 
 const userInitial = computed(() => user.value?.email?.charAt(0).toUpperCase() || 'U')
@@ -120,8 +121,8 @@ const handleGoogleTranslateSelect = (language) => {
             <div class="footer-container">
                 <div class="footer-line"></div>
                 <nav class="footer-policy-links" aria-label="Help and policies">
-                    <NuxtLink to="/support">Support / ติดต่อเรา</NuxtLink>
-                    <NuxtLink to="/faq">FAQ / คำถามที่พบบ่อย</NuxtLink>
+                    <NuxtLink to="/support">Support</NuxtLink>
+                    <NuxtLink to="/faq">FAQ</NuxtLink>
                     <NuxtLink to="/privacy-policy">Privacy Policy</NuxtLink>
                     <NuxtLink to="/terms-of-service">Terms of Service</NuxtLink>
                     <NuxtLink to="/terms-of-service#refund-policy">Refund Policy</NuxtLink>
@@ -132,9 +133,9 @@ const handleGoogleTranslateSelect = (language) => {
             </div>
         </a-layout-footer>
         <ClientOnly>
-            <NuxtLink v-if="showAdminShortcut && !showCookieConsent" to="/admin" class="admin-shortcut" aria-label="ไปยังระบบจัดการหลังบ้าน" title="ไปยังระบบจัดการหลังบ้าน">
+            <NuxtLink v-if="showAdminShortcut && !showCookieConsent" to="/admin" class="admin-shortcut" aria-label="Open admin dashboard" title="Open admin dashboard">
                 <DashboardOutlined aria-hidden="true" />
-                <span>หลังบ้าน</span>
+                <span>Admin</span>
             </NuxtLink>
         </ClientOnly>
     </a-layout>

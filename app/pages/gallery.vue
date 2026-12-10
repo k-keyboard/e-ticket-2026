@@ -42,16 +42,16 @@ const goBack = () => {
                 </div>
                 <div class="lanna-divider-small"></div>
                 <div class="year-picker">
-                    <label for="gallery-year">Event year / ปีที่จัดงาน (ค.ศ.)</label>
-                    <a-select id="gallery-year" class="public-gallery-year" popup-class-name="public-gallery-year-dropdown" :value="result?.selectedYear ? String(result.selectedYear) : undefined" :options="yearOptions" :disabled="!yearOptions.length" :loading="pending" placeholder="Select year" aria-label="เลือกปีที่จัดงาน" @change="selectYear" />
+                    <label for="gallery-year">Event year</label>
+                    <a-select id="gallery-year" class="public-gallery-year" popup-class-name="public-gallery-year-dropdown" :value="result?.selectedYear ? String(result.selectedYear) : undefined" :options="yearOptions" :disabled="!yearOptions.length" :loading="pending" placeholder="Select year" aria-label="Select event year" @change="selectYear" />
                 </div>
             </div>
         </section>
 
         <main class="gallery-container">
             <div v-if="pending" class="gallery-state"><a-spin size="large" /></div>
-            <div v-else-if="error" class="gallery-state" role="alert"><p>Unable to load gallery / โหลดข้อมูลไม่สำเร็จ</p><a-button @click="refresh()">Retry / ลองใหม่</a-button></div>
-            <div v-else-if="!fullGallery.length" class="gallery-state">No photos for this year / ยังไม่มีรูปภาพของปีนี้</div>
+            <div v-else-if="error" class="gallery-state" role="alert"><p>Unable to load the gallery</p><a-button @click="refresh()">Try again</a-button></div>
+            <div v-else-if="!fullGallery.length" class="gallery-state">No photos for this year</div>
             <div v-else class="gallery-masonry">
                     <div v-for="(img, index) in fullGallery" :key="img.id" class="masonry-item">
                         <div class="image-card">

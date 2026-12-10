@@ -127,7 +127,9 @@ const handleSetup = async () => {
         message.success('Password set successfully! Redirecting to login...')
         setTimeout(() => navigateTo('/login'), 2000)
     } catch (err) {
-        message.error(err.data?.message || 'Failed to update password.')
+        const status = err.statusCode
+        message.error(status === 429 ? 'Too many attempts. Please wait 15 minutes and try again.'
+            : (status === 400 && err.data?.message) || 'Unable to set your password. Please try again.')
     } finally {
         loading.value = false
     }
