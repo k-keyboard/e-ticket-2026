@@ -1,12 +1,34 @@
+import type { RowDataPacket } from 'mysql2/promise'
+
 export default defineEventHandler(async (event) => {
-  const id = getRouterParam(event, 'id')
-  try {
-      await db.query(
-          "UPDATE tickets SET deleted_at = NOW(), is_active = 'suspended' WHERE id = ?",
-          [id]
-      )
-      return { success: true }
-  } catch (error: any) {
-      throw createError({ statusCode: 500, message: error.message })
-  }
+    await requireAccountAdmin(event)
+    const id = Number(getRouterParam(event, 'id'))
+    if (!Number.isSafeInteger(id) || id < 1) throw createError({ statusCode: 400, message: 'Invalid ticket ID' })
+
+    const connection = await db.getConnection()
+    try {
+        await connection.beginTransaction()
+        // Fulfillment also locks the package row before issuing a ticket.
+        const [tickets] = await connection.query<RowDataPacket[]>(
+            'SELECT stripe_missing_at FROM tickets WHERE id = ? FOR UPDATE', [id],
+        )
+        if (!tickets.length) throw createError({ statusCode: 404, message: 'Ticket not found' })
+        const [issued] = await connection.query<RowDataPacket[]>(
+            'SELECT id FROM order_tickets WHERE ticket_id = ? LIMIT 1 FOR UPDATE', [id],
+        )
+        if (issued.length) throw createError({ statusCode: 409, message: 'แพ็กเกจนี้เคยออกตั๋วแล้ว ไม่สามารถลบได้' })
+        if (!tickets[0].stripe_missing_at) {
+            throw createError({ statusCode: 409, message: 'ลบได้เฉพาะแพ็กเกจที่ไม่พร้อมขายใน Stripe' })
+        }
+        await connection.query(
+            "UPDATE tickets SET deleted_at = COALESCE(deleted_at, NOW()), is_active = 'suspended' WHERE id = ?", [id],
+        )
+        await connection.commit()
+        return { success: true }
+    } catch (error) {
+        await connection.rollback()
+        throw error
+    } finally {
+        connection.release()
+    }
 })

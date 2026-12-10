@@ -9,7 +9,7 @@ export default defineEventHandler(async (event) => {
     try {
         await connection.beginTransaction()
         const [editions]: any = await connection.query('SELECT id FROM event_editions WHERE id = ? FOR UPDATE', [event_edition_id])
-        const [tickets]: any = await connection.query('SELECT event_edition_id FROM tickets WHERE id = ? AND deleted_at IS NULL FOR UPDATE', [ticket_id])
+        const [tickets]: any = await connection.query('SELECT event_edition_id FROM tickets WHERE id = ? AND deleted_at IS NULL AND stripe_missing_at IS NULL FOR UPDATE', [ticket_id])
         if (!editions.length || !tickets.length) throw createError({ statusCode: 404, message: 'ไม่พบงานหรือตั๋ว' })
         if (tickets[0].event_edition_id && tickets[0].event_edition_id !== event_edition_id) {
             throw createError({ statusCode: 409, message: 'ตั๋วนี้ผูกกับงานอื่นแล้ว กรุณาสร้างสินค้า Stripe ใหม่สำหรับงานปีใหม่' })

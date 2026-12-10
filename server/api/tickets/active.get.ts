@@ -18,7 +18,7 @@ export default defineEventHandler(async (event) => {
       FROM tickets t
       JOIN event_editions e ON e.id = t.event_edition_id
       JOIN event_sales_settings s ON s.id = 1 AND s.event_edition_id = e.id
-      WHERE t.is_active = 'active' AND t.deleted_at IS NULL
+      WHERE t.is_active = 'active' AND t.deleted_at IS NULL AND t.stripe_missing_at IS NULL
       AND e.status = 'published' AND e.starts_on IS NOT NULL AND e.ends_on IS NOT NULL
       ORDER BY t.stock_quantity DESC, t.id DESC
       LIMIT 1

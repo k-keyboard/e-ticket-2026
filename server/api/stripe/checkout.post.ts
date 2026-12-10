@@ -18,7 +18,8 @@ export default defineEventHandler(async (event) => {
         DATE_FORMAT(e.starts_on, '%Y-%m-%d') AS event_starts_on, DATE_FORMAT(e.ends_on, '%Y-%m-%d') AS event_ends_on
         FROM tickets t JOIN event_editions e ON e.id = t.event_edition_id
         JOIN event_sales_settings s ON s.id = 1 AND s.event_edition_id = e.id
-        WHERE t.stripe_price_id = ? AND t.is_active = 'active' AND t.deleted_at IS NULL AND e.status = 'published'`, [body.priceId])
+        WHERE t.stripe_price_id = ? AND t.is_active = 'active' AND t.deleted_at IS NULL
+            AND t.stripe_missing_at IS NULL AND e.status = 'published'`, [body.priceId])
     if (rows.length !== 1 || rows[0].stock_quantity < 1) {
         throw createError({ statusCode: 409, message: 'Ticket is unavailable' })
     }

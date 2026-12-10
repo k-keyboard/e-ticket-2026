@@ -17,6 +17,8 @@ import { message } from 'ant-design-vue'
 
 definePageMeta({ layout: false })
 useHead({ title: 'สแกนตรวจตั๋ว | Lanna Admin' })
+const auth = useAuthStore()
+const adminHeaders = computed(() => ({ Authorization: auth.token ? `Bearer ${auth.token}` : '' }))
 
 // --- State Management ---
 const scanMode = ref(null)
@@ -93,6 +95,7 @@ const processScan = async (code) => {
     try {
         const data = await $fetch('/api/tickets/scan', {
             method: 'POST',
+            headers: adminHeaders.value,
             body: { ticket_code: code.trim(), action: 'info' },
         })
         scannedTicket.value = data.ticket
@@ -108,6 +111,7 @@ const handleConfirmUse = async () => {
     try {
         await $fetch('/api/tickets/scan', {
             method: 'POST',
+            headers: adminHeaders.value,
             body: { ticket_code: scannedTicket.value.ticket_code, action: 'confirm' },
         })
         message.success('เช็คอินสำเร็จ!')

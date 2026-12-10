@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => {
         stage = 'settings'
         const [settings]: any = await db.query('SELECT event_edition_id FROM event_sales_settings WHERE id = 1')
         stage = 'tickets'
-        const [tickets] = await db.query('SELECT id, name, event_edition_id, ticket_type FROM tickets WHERE deleted_at IS NULL ORDER BY id DESC')
+        const [tickets] = await db.query('SELECT id, name, event_edition_id, ticket_type FROM tickets WHERE deleted_at IS NULL AND stripe_missing_at IS NULL ORDER BY id DESC')
         result = { editions, tickets, settings }
     } catch (error) {
         console.error('Event edition read failed', { stage, code: (error as { code?: string })?.code || 'UNKNOWN' })
