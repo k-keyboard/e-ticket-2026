@@ -1,3 +1,25 @@
+export const MAX_VENUE_PHOTOS = 12
+export const MAX_VENUE_PHOTO_LABEL = 255
+
+export const validateVenuePhotos = (value: unknown) => {
+    if (!Array.isArray(value) || value.length > MAX_VENUE_PHOTOS) {
+        throw new Error(`แนบรูปได้สูงสุด ${MAX_VENUE_PHOTOS} รูป`)
+    }
+    const seen = new Set<number>()
+    return value.map(item => {
+        const id: unknown = item?.id
+        const label: unknown = item?.label
+        if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 1 || seen.has(id)) {
+            throw new Error('รายการรูปไม่ถูกต้องหรือมีรูปซ้ำ')
+        }
+        if (typeof label !== 'string' || label.length > MAX_VENUE_PHOTO_LABEL) {
+            throw new Error(`ชื่อกำกับรูปต้องเป็นข้อความไม่เกิน ${MAX_VENUE_PHOTO_LABEL} ตัวอักษร`)
+        }
+        seen.add(id)
+        return { id, label: label.trim() }
+    })
+}
+
 export const validateVenueEditionId = (value: unknown) => {
     const id = typeof value === 'string' && /^[1-9]\d*$/.test(value) ? Number(value) : value
     if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 1 || id > 4294967295) {

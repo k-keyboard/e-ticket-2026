@@ -8,6 +8,9 @@ export const validateGalleryYear = (value: unknown) => {
     return Number(text)
 }
 
+export const validateGalleryUploadYear = (value: unknown) => value === 'unassigned' ? null : validateGalleryYear(value)
+export const validateGalleryEditYear = (value: unknown) => value === null ? null : validateGalleryYear(value)
+
 export const validateGalleryCaption = (value: unknown) => {
     if (value === undefined || value === null) return null
     if (typeof value !== 'string' || value.length > 1000) {

@@ -1,6 +1,7 @@
 import { unlink } from 'node:fs/promises'
 import type { RowDataPacket } from 'mysql2'
 import { writeAdminAudit } from '../../../utils/adminAudit'
+import { assertGalleryPhotosNotAttached } from '../../../utils/venuePhotos'
 
 export default defineEventHandler(async (event) => {
     const actor = await requireAccountAdmin(event)
@@ -15,6 +16,7 @@ export default defineEventHandler(async (event) => {
         )
         rows = images
         if (rows.length !== ids.length) throw createError({ statusCode: 409, message: 'รายการรูปเปลี่ยนไป กรุณารีเฟรชก่อนลบ' })
+        await assertGalleryPhotosNotAttached(connection, ids)
         // Validate all paths before deleting database records.
         rows.forEach(row => getUploadPath(event, 'gallery', row.image_name))
         await connection.query(`DELETE FROM gallery WHERE id IN (${ids.map(() => '?').join(',')})`, ids)

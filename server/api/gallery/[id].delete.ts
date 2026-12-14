@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import { withAdminAuditTransaction, writeAdminAudit } from '../../utils/adminAudit'
+import { assertGalleryPhotosNotAttached } from '../../utils/venuePhotos'
 
 export default defineEventHandler(async (event) => {
     // 1. รับ ID จาก URL Parameter
@@ -21,6 +22,7 @@ export default defineEventHandler(async (event) => {
             })
         }
 
+        await assertGalleryPhotosNotAttached(connection, [id])
         const fileName = rows[0].image_name
         const filePath = getUploadPath(event, 'gallery', fileName)
 
@@ -40,8 +42,9 @@ export default defineEventHandler(async (event) => {
         }
 
     } catch (error: any) {
+        if (error.statusCode) throw error
         throw createError({
-            statusCode: error.statusCode || 500,
+            statusCode: 500,
             statusMessage: error.message || 'Failed to delete image'
         })
     }

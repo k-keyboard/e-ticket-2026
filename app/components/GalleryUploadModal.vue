@@ -3,20 +3,24 @@ import { CloudUploadOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/i
 import { message, Modal } from 'ant-design-vue'
 import { galleryUploadFileError, releaseGalleryPreviews } from '~/utils/galleryUpload'
 
-const props = defineProps({ open: Boolean, years: { type: Array, default: () => [] }, initialYear: Number })
+const props = defineProps({ open: Boolean, years: { type: Array, default: () => [] }, initialYear: Number, initialUnassigned: Boolean })
 const emit = defineEmits(['update:open', 'uploaded', 'changed', 'removed', 'upload-failed'])
 const auth = useAuthStore()
 const fileInput = ref(null)
 const items = ref([])
 const year = ref()
+const unassigned = ref(false)
 const uploading = ref(false)
 const uploadError = ref('')
 const dragActive = ref(false)
 const preview = ref(null)
 let sequence = 0
-const validYear = computed(() => props.years.some(item => item.year === year.value))
+const validYear = computed(() => unassigned.value || props.years.some(item => item.year === year.value))
 watch(() => props.open, open => {
-    if (open) year.value = props.years.some(item => item.year === props.initialYear) ? props.initialYear : undefined
+    if (open) {
+        year.value = props.years.some(item => item.year === props.initialYear) ? props.initialYear : undefined
+        unassigned.value = props.initialUnassigned
+    }
 })
 watch(() => props.years, years => {
     if (year.value && !years.some(item => item.year === year.value)) year.value = undefined
@@ -77,7 +81,7 @@ const upload = async () => {
     if (uploading.value) return
     if (!items.value.length || !validYear.value) return message.warning('กรุณาเลือกรูปและปีที่จัดงาน')
     if (items.value.some(item => item.broken)) return message.warning('กรุณานำไฟล์ที่เปิดภาพไม่ได้ออกก่อนอัปโหลด')
-    const selectedYear = year.value
+    const selectedYear = unassigned.value ? 'unassigned' : year.value
     const body = new FormData()
     body.append('event_year', String(selectedYear))
     body.append('captions', JSON.stringify(items.value.map(item => item.caption)))
@@ -104,7 +108,12 @@ const requestUpload = () => {
     <a-modal :open="open" title="อัปโหลดรูปภาพใหม่" :width="1000" class="gallery-upload-modal" :style="{ top: '20px' }" :body-style="{ padding: 0 }" :closable="!uploading" :mask-closable="false" :keyboard="!uploading" @cancel="requestClose">
         <div class="upload-body">
             <div class="upload-settings">
-                <a-form layout="vertical"><a-form-item label="ปีที่จัดงาน (ค.ศ.) — ใช้กับรูปทั้งหมดในชุดนี้" required><GalleryYearSelect v-model:value="year" :years="years" :disabled="uploading" @changed="emit('changed')" @removed="emit('removed', $event)" /></a-form-item></a-form>
+                <a-form layout="vertical">
+                    <a-form-item label="ปีที่จัดงาน (ค.ศ.) — ใช้กับรูปทั้งหมดในชุดนี้" :required="!unassigned">
+                        <GalleryYearSelect v-model:value="year" :years="years" :disabled="uploading || unassigned" @changed="emit('changed')" @removed="emit('removed', $event)" />
+                        <a-checkbox v-model:checked="unassigned" :disabled="uploading" class="unassigned-option">ไม่ระบุปี (เช่น รูปเส้นทางหรือผังโซน)</a-checkbox>
+                    </a-form-item>
+                </a-form>
                 <input ref="fileInput" class="file-input" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" aria-label="เลือกไฟล์รูปภาพ" :disabled="uploading" @change="pickFiles" />
                 <div :class="['upload-dropzone', { dragging: dragActive, disabled: uploading }]" @dragover.prevent="dragActive = !uploading" @dragleave.prevent="dragActive = false" @drop.prevent="dropFiles">
                     <CloudUploadOutlined class="upload-icon" />
@@ -135,6 +144,7 @@ const requestUpload = () => {
 <style scoped lang="scss">
 .upload-body { height: min(680px, calc(100dvh - 190px)); min-height: 220px; display: flex; flex-direction: column; }
 .upload-settings { flex: none; padding: 8px 20px 12px; :deep(.ant-form-item) { margin-bottom: 12px; } }
+.unassigned-option { display: flex; margin: 8px 0 0; }
 .file-input { display: none; }
 .upload-dropzone { border: 1px dashed #cbd5e1; background: #fafafa; border-radius: 8px; padding: 12px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; small { color: #777; } &.dragging { border-color: #1677ff; background: #e6f4ff; } &.disabled { opacity: .6; } }
 .upload-icon { color: #d4af37; font-size: 28px; }

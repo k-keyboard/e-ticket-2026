@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
-import { validateVenue, validateVenueMapUrl, validateVenueEditionId } from '../shared/venue.ts'
+import { stripTypeScriptTypes } from 'node:module'
+import { createError } from 'h3'
+import { MAX_VENUE_PHOTOS, validateVenue, validateVenueMapUrl, validateVenueEditionId, validateVenuePhotos } from '../shared/venue.ts'
 
 const venue = { name: ' Test Venue ', address: ' Test Address\nLine 2 ', atmosphere: ' Nature ',
     map_embed_url: 'https://www.google.com/maps/embed?pb=!1m18!test', is_published: true }
@@ -9,14 +11,14 @@ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 
 test('homepage separates location and atmosphere with the map in between', () => {
     const home = read('../app/pages/index.vue')
-    const section = home.slice(home.indexOf('<section v-if="selectedVenue'), home.indexOf('<section id="articles"'))
+    const section = home.slice(home.lastIndexOf('<section', home.indexOf('id="venue"')), home.indexOf('<section id="articles"'))
     const location = section.indexOf('selectedVenue.address')
     const map = section.indexOf('class="map-wrapper"')
     const atmosphereCard = section.indexOf('class="venue-info-card venue-atmosphere-card"')
     const atmosphere = section.indexOf('selectedVenue.atmosphere')
     assert.ok(location >= 0 && location < map && map < atmosphereCard && atmosphereCard < atmosphere)
     assert.equal((section.match(/class="venue-info-card/g) || []).length, 2)
-    assert.match(home, /\.venue-configured-text \{ white-space: pre-wrap; overflow-wrap: anywhere; \}/)
+    assert.match(home, /\.venue-configured-text\s*\{\s*white-space: pre-wrap;\s*overflow-wrap: anywhere;\s*\}/)
 })
 
 test('venue validates plain-text fields and trims published configuration', () => {
@@ -82,9 +84,60 @@ test('venue UI has safe preview, loading guard and consistent menu order', () =>
     assert.match(page, /:src="previewMap"/)
     assert.doesNotMatch(page, /v-html/)
     const home = read('../app/pages/index.vue')
-    assert.match(home, /useFetch\('\/api\/venues\/selected'\)/)
+    assert.match(home, /useFetch\(\s*['"]\/api\/venues\/selected['"],?\s*\)/)
     assert.match(home, /:src="selectedVenue.map_embed_url"/)
     assert.doesNotMatch(home, /Ban Pao Subdistrict|!1d15086/)
     const layout = read('../app/layouts/admin.vue')
     assert.match(layout, /path: '\/admin\/tickets'[^\n]*\n\s*\{ key: 'event-editions'[^\n]*\n\s*\{ key: 'venues'/)
+})
+
+test('venue photo links preserve order, allow removal, and reject duplicates or invalid input', () => {
+    assert.deepEqual(validateVenuePhotos([]), [])
+    assert.deepEqual(validateVenuePhotos([{ id: 7, label: ' North gate ', url: 'ignored' }, { id: 3, label: '' }]),
+        [{ id: 7, label: 'North gate' }, { id: 3, label: '' }])
+    for (const value of [null, {}, [null], [{ id: '3', label: '' }], [{ id: 0, label: '' }], [{ id: 3 }],
+        [{ id: 3, label: 'x'.repeat(256) }], [{ id: 3, label: '' }, { id: 3, label: '' }], Array(MAX_VENUE_PHOTOS + 1)]) {
+        assert.throws(() => validateVenuePhotos(value))
+    }
+})
+
+const venuePhotoUtils = db => {
+    const source = read('../server/utils/venuePhotos.ts').replace(/^import .*\n/gm, '').replaceAll('export const ', 'const ')
+    return new Function('createError', 'db', `${stripTypeScriptTypes(source)}; return { listVenuePhotos, replaceVenuePhotos, assertGalleryPhotosNotAttached }`)(createError, db)
+}
+
+test('venue photo persistence rejects ineligible IDs before changing attachments and stores requested order', async () => {
+    const { replaceVenuePhotos } = venuePhotoUtils(null)
+    const links = [{ id: 8, label: 'Gate A' }, { id: 2, label: '' }]
+    const queries = []
+    const connection = { query: async (sql, params) => {
+        queries.push({ sql, params })
+        return [sql.startsWith('SELECT id') ? [{ id: 8 }] : []]
+    } }
+    await assert.rejects(replaceVenuePhotos(connection, 6, links), { statusCode: 409 })
+    assert.equal(queries.length, 1)
+    assert.match(queries[0].sql, /event_year IS NULL.*FOR UPDATE/)
+
+    queries.length = 0
+    connection.query = async (sql, params) => {
+        queries.push({ sql, params })
+        return [sql.startsWith('SELECT id') ? [{ id: 2 }, { id: 8 }] : []]
+    }
+    assert.equal(await replaceVenuePhotos(connection, 6, links), true)
+    assert.deepEqual(queries.at(-1).params, [6, 8, 0, 'Gate A', 6, 2, 1, ''])
+})
+
+test('venue photo responses omit internal filenames for visitors and gallery mutations reject linked photos', async () => {
+    const queries = []
+    const { listVenuePhotos, assertGalleryPhotosNotAttached } = venuePhotoUtils({ query: async (sql, params) => {
+        queries.push({ sql, params })
+        return [[{ id: 4, image_name: 'generated.webp', caption: null, original_name: 'private.webp', label: 'Zone A' }]]
+    } })
+    assert.deepEqual(await listVenuePhotos(7), [{ id: 4, url: '/api/gallery/view/generated.webp', caption: '', label: 'Zone A' }])
+    assert.match(queries[0].sql, /p.event_edition_id = \? AND g.event_year IS NULL ORDER BY p.sort_order/)
+    assert.deepEqual(queries[0].params, [7])
+    await assert.rejects(assertGalleryPhotosNotAttached({ query: async () => [[{ gallery_id: 4 }]] }, [4]), { statusCode: 409 })
+    for (const endpoint of ['gallery/[id].delete', 'gallery/[id].put', 'admin/gallery/bulk-delete.post', 'admin/gallery/year.put']) {
+        assert.match(read(`../server/api/${endpoint}.ts`), /await assertGalleryPhotosNotAttached\(connection,/)
+    }
 })

@@ -54,7 +54,7 @@ const saving = ref(false)
 const editForm = reactive({ id: null, event_year: undefined, caption: '' })
 const activeImage = ref(null)
 const activeIndex = computed(() => gallery.value.findIndex(img => img.id === activeImage.value?.id))
-const dirty = computed(() => activeImage.value && (editForm.event_year !== (activeImage.value.event_year ?? undefined) || editForm.caption !== (activeImage.value.caption || '')))
+const dirty = computed(() => activeImage.value && (editForm.event_year !== (activeImage.value.event_year ?? 'unassigned') || editForm.caption !== (activeImage.value.caption || '')))
 const discardOr = action => {
     if (saving.value) return
     if (!dirty.value) return action()
@@ -74,30 +74,35 @@ onMounted(() => window.addEventListener('beforeunload', beforeUnload))
 onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
 const bulkYear = ref()
 const bulkSaving = ref(false)
-const isValidYear = year => Number.isInteger(year) && year >= 1900 && year <= 9999
+const isValidYearChoice = year => year === 'unassigned' || (Number.isInteger(year) && year >= 1900 && year <= 9999)
 const changeYear = async () => {
-    if (!selectedIds.value.length || !isValidYear(bulkYear.value)) return message.warning('เลือกรูปและระบุปี ค.ศ. ให้ถูกต้อง')
+    const year = bulkYear.value
+    if (!selectedIds.value.length || !isValidYearChoice(year)) return message.warning('เลือกรูปและเลือกปี หรือเลือกยังไม่ระบุปี')
     bulkSaving.value = true
     try {
-        await $fetch('/api/admin/gallery/year', { method: 'PUT', headers: headers.value, body: { ids: selectedIds.value, event_year: bulkYear.value } })
-        message.success('กำหนดปีให้รูปที่เลือกแล้ว')
+        await $fetch('/api/admin/gallery/year', { method: 'PUT', headers: headers.value, body: { ids: selectedIds.value, event_year: year === 'unassigned' ? null : year } })
+        message.success(year === 'unassigned' ? 'ล้างปีออกจากรูปที่เลือกแล้ว' : 'กำหนดปีให้รูปที่เลือกแล้ว')
         selectedIds.value = []
+        bulkYear.value = undefined
         await refreshAll()
     } catch (err) { message.error(err.data?.message || 'เปลี่ยนปีไม่สำเร็จ') }
     finally { bulkSaving.value = false }
 }
 const openEdit = img => {
     activeImage.value = { ...img }
-    Object.assign(editForm, { id: img.id, event_year: img.event_year ?? undefined, caption: img.caption || '' })
+    Object.assign(editForm, { id: img.id, event_year: img.event_year ?? 'unassigned', caption: img.caption || '' })
     editOpen.value = true
 }
 const saveEdit = async () => {
-    if (!isValidYear(editForm.event_year)) return message.warning('กรุณาระบุปีที่จัดงานเป็น ค.ศ.')
+    if (!isValidYearChoice(editForm.event_year)) return message.warning('กรุณาเลือกปี หรือเลือกยังไม่ระบุปี')
+    const year = editForm.event_year === 'unassigned' ? null : editForm.event_year
     saving.value = true
     try {
-        await $fetch(`/api/gallery/${editForm.id}`, { method: 'PUT', headers: headers.value, body: { event_year: editForm.event_year, caption: editForm.caption } })
+        const body = { event_year: year }
+        if (editForm.caption !== (activeImage.value.caption || '')) body.caption = editForm.caption
+        await $fetch(`/api/gallery/${editForm.id}`, { method: 'PUT', headers: headers.value, body })
         message.success('บันทึกข้อมูลรูปแล้ว')
-        Object.assign(activeImage.value, editForm)
+        Object.assign(activeImage.value, editForm, { event_year: year })
         await refreshAll()
     } catch (err) { message.error(err.data?.message || 'บันทึกไม่สำเร็จ') }
     finally { saving.value = false }
@@ -161,11 +166,11 @@ const columns = [
 
         <a-alert v-if="error || yearError" type="error" show-icon class="gallery-error" message="โหลดข้อมูลไม่สำเร็จ กรุณาตรวจสิทธิ์และ import SQL Gallery ทั้งสอง migration ตามลำดับก่อนใช้งาน" />
 
-        <GalleryUploadModal v-model:open="uploadOpen" :years="years" :initial-year="uploadInitialYear" @changed="refreshAll" @removed="yearRemoved" @uploaded="uploaded" @upload-failed="refreshAll" />
+        <GalleryUploadModal v-model:open="uploadOpen" :years="years" :initial-year="uploadInitialYear" :initial-unassigned="selectedYear === 'unassigned'" @changed="refreshAll" @removed="yearRemoved" @uploaded="uploaded" @upload-failed="refreshAll" />
 
         <a-card :bordered="false" class="shadow-sm gallery-list-card" title="รูปภาพทั้งหมดในแกลเลอรี">
             <div class="gallery-toolbar filter-toolbar">
-                <a-input-search v-model:value="searchInput" :maxlength="200" allow-clear placeholder="ค้นหาชื่อไฟล์ / คำบรรยาย / #รหัสรูป" aria-label="ค้นหารูปภาพ" class="search-input" @search="filter('search', searchInput)" />
+                <AdminGallerySearch v-model:value="searchInput" placeholder="ค้นหาชื่อไฟล์ / คำบรรยาย / #รหัสรูป" aria-label="ค้นหารูปภาพ" @search="filter('search', searchInput)" />
                 <a-select :value="selectedYear" @change="filter('year', $event)" :options="yearOptions" class="year-filter" aria-label="กรองปีที่จัดงาน" />
                 <a-select class="caption-filter" :value="captionFilter" aria-label="กรองคำบรรยาย" :options="[{ value: 'all', label: 'คำบรรยายทั้งหมด' }, { value: 'with', label: 'มีคำบรรยาย' }, { value: 'without', label: 'ยังไม่มีคำบรรยาย' }]" @change="filter('caption', $event)" />
                 <a-select class="sort-filter" :value="sort" aria-label="เรียงรูป" :options="[{ value: 'newest', label: 'อัปโหลดใหม่ก่อน' }, { value: 'oldest', label: 'อัปโหลดเก่าก่อน' }]" @change="filter('sort', $event)" />
@@ -181,8 +186,8 @@ const columns = [
             <div class="bulk-toolbar">
                 <a-checkbox :checked="gallery.length > 0 && selectedIds.length === gallery.length" :indeterminate="selectedIds.length > 0 && selectedIds.length < gallery.length" :disabled="!gallery.length || bulkSaving || pending" @change="event => selectedIds = event.target.checked ? gallery.map(img => img.id) : []">เลือกทั้งหมด {{ gallery.length }} รูปในหน้านี้</a-checkbox>
                 <span>เลือก {{ selectedIds.length }} รูป</span>
-                <GalleryYearSelect v-if="selectedIds.length" v-model:value="bulkYear" :years="years" :disabled="bulkSaving" @changed="refreshAll" @removed="yearRemoved" />
-                <a-button v-if="selectedIds.length" :disabled="!bulkYear || pending" :loading="bulkSaving" @click="changeYear">กำหนดปีให้รูปที่เลือก</a-button>
+                <GalleryYearSelect v-if="selectedIds.length" v-model:value="bulkYear" :years="years" :disabled="bulkSaving" include-unassigned @changed="refreshAll" @removed="yearRemoved" />
+                <a-button v-if="selectedIds.length" :disabled="!isValidYearChoice(bulkYear) || pending" :loading="bulkSaving" @click="changeYear">{{ bulkYear === 'unassigned' ? 'ล้างปีจากรูปที่เลือก' : 'กำหนดปีให้รูปที่เลือก' }}</a-button>
                 <a-button v-if="selectedIds.length" type="link" :disabled="bulkSaving" @click="selectedIds = []">ยกเลิกเลือก</a-button>
                 <a-button v-if="selectedIds.length" danger :disabled="bulkSaving || pending" @click="deleteSelected">ลบรูปที่เลือก</a-button>
             </div>
@@ -192,15 +197,14 @@ const columns = [
 
             <div v-else-if="gallery?.length > 0">
                 <div :class="['image-grid', `size-${imageSize}`, { 'mobile-grid': view === 'list' }]">
-                    <article v-for="img in gallery" :key="img.id" :class="['image-card', { selected: selectedIds.includes(img.id) }]">
-                        <div class="card-top"><a-checkbox :checked="selectedIds.includes(img.id)" :disabled="bulkSaving" @change="event => selectedIds = event.target.checked ? [...new Set([...selectedIds, img.id])] : selectedIds.filter(id => id !== img.id)">เลือกรูป</a-checkbox><span>#{{ img.id }}</span></div>
-                        <button class="image-button" :aria-label="`ดูรูป #${img.id}`" @click="openEdit(img)"><img :src="img.url" :alt="img.caption || img.original_name || `รูป #${img.id}`" loading="lazy" /></button>
-                        <div class="card-details"><a-tag :color="img.event_year ? 'blue' : 'orange'">{{ img.event_year || 'ยังไม่ระบุปี' }}</a-tag><p class="filename" :title="img.original_name">{{ img.original_name || 'ไม่มีชื่อไฟล์เดิม' }}</p><p class="image-caption" :title="img.caption">{{ img.caption || 'ยังไม่มีคำบรรยาย' }}</p><a-space><a-button size="small" @click="openEdit(img)">ดู / แก้ไข</a-button><a-button size="small" danger :disabled="bulkSaving" @click="handleDelete(img.id)">ลบ</a-button></a-space></div>
-                    </article>
+                    <AdminGalleryPhotoCard v-for="img in gallery" :key="img.id" :photo="img"
+                        :selected="selectedIds.includes(img.id)" :disabled="bulkSaving" manage
+                        @select="checked => selectedIds = checked ? [...new Set([...selectedIds, img.id])] : selectedIds.filter(id => id !== img.id)"
+                        @edit="openEdit(img)" @delete="handleDelete(img.id)" />
                 </div>
                 <a-table v-if="view === 'list'" class="desktop-table" :columns="columns" :data-source="gallery" row-key="id" :pagination="false" :scroll="{ x: 850 }" :row-selection="{ selectedRowKeys: selectedIds, onChange: keys => selectedIds = keys, getCheckboxProps: () => ({ disabled: bulkSaving }) }">
                     <template #bodyCell="{ column, record }">
-                        <template v-if="column.key === 'image'"><button class="table-image image-button" :aria-label="`ดูรูป #${record.id}`" @click="openEdit(record)"><img :src="record.url" :alt="record.caption || `รูป #${record.id}`" loading="lazy" /></button></template>
+                        <template v-if="column.key === 'image'"><button class="table-image" :aria-label="`ดูรูป #${record.id}`" @click="openEdit(record)"><img :src="record.url" :alt="record.caption || `รูป #${record.id}`" loading="lazy" /></button></template>
                         <template v-else-if="column.key === 'name'"><strong>#{{ record.id }}</strong><p class="table-name">{{ record.original_name || 'ไม่มีชื่อไฟล์เดิม' }}</p></template>
                         <template v-else-if="column.key === 'year'">{{ record.event_year || 'ยังไม่ระบุปี' }}</template>
                         <template v-else-if="column.key === 'caption'"><p class="table-caption">{{ record.caption || 'ยังไม่มีคำบรรยาย' }}</p></template>
@@ -217,7 +221,7 @@ const columns = [
                 <img :src="activeImage.url" :alt="activeImage.caption || `รูป #${activeImage.id}`" class="preview-image" />
                 <p class="table-name"><strong>#{{ activeImage.id }}</strong> · {{ activeImage.original_name }}</p>
                 <a-form layout="vertical">
-                    <a-form-item label="ปีที่จัดงาน (ค.ศ.)" required><GalleryYearSelect v-model:value="editForm.event_year" :years="years" :disabled="saving" @changed="refreshAll" @removed="yearRemoved" /></a-form-item>
+                    <a-form-item label="ปีที่จัดงาน (ค.ศ.)" extra="เลือก ‘ยังไม่ระบุปี’ เพื่อล้างปีออกจากรูป"><GalleryYearSelect v-model:value="editForm.event_year" :years="years" :disabled="saving" include-unassigned @changed="refreshAll" @removed="yearRemoved" /></a-form-item>
                     <a-form-item label="คำบรรยาย (ไม่บังคับ)"><a-textarea v-model:value="editForm.caption" :disabled="saving" :rows="3" :maxlength="1000" show-count /></a-form-item>
                 </a-form>
                 <div class="preview-actions"><a-space><a-button :disabled="saving || activeIndex <= 0" @click="nextImage(-1)">← ก่อนหน้า</a-button><a-button :disabled="saving || activeIndex < 0 || activeIndex >= gallery.length - 1" @click="nextImage(1)">ถัดไป →</a-button></a-space><a-space><a-button :disabled="saving" @click="closeEdit">ปิด</a-button><a-button type="primary" :loading="saving" @click="saveEdit">บันทึก</a-button></a-space></div>
@@ -245,11 +249,6 @@ const columns = [
 .gallery-error { margin-bottom: 24px; }
 .filter-toolbar { display: grid; grid-template-columns: minmax(240px, 1fr) 210px 165px 155px; gap: 12px; }
 .filter-toolbar > * { min-width: 0; width: 100%; }
-// Reset the global input height only inside this toolbar. Ant's search
-// wrapper supplies its own padding; the nested input must not add 40px.
-.search-input :deep(.ant-input), .search-input :deep(.ant-input-affix-wrapper > .ant-input) { height: 22px; min-height: 0; padding-block: 0; line-height: 22px; }
-.search-input :deep(.ant-input-affix-wrapper) { height: 36px; box-sizing: border-box; padding-block: 6px; }
-.search-input :deep(.ant-input-search-button) { height: 36px; }
 .gallery-toolbar :deep(.ant-select-single) { height: 36px; }
 .gallery-toolbar :deep(.ant-select-single .ant-select-selector) { height: 36px; }
 .gallery-toolbar :deep(.ant-select-single .ant-select-selection-item), .gallery-toolbar :deep(.ant-select-single .ant-select-selection-placeholder) { line-height: 34px; }
@@ -263,13 +262,7 @@ const columns = [
 .image-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
 .size-small { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); }
 .size-large { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
-.image-card { min-width: 0; border: 1px solid #eee; border-radius: 8px; overflow: hidden; &.selected { border-color: #1677ff; box-shadow: 0 0 0 1px #1677ff; } }
-.card-top { padding: 8px; display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: #666; }
-.image-button { display: block; border: 0; padding: 0; width: 100%; background: #f5f5f5; cursor: pointer; aspect-ratio: 1; img { width: 100%; height: 100%; object-fit: cover; } &:focus-visible { outline: 3px solid #1677ff; outline-offset: -3px; } }
-.card-details { padding: 10px; }
-.filename { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #777; margin: 8px 0; font-size: 12px; }
-.image-caption { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; min-height: 40px; white-space: pre-wrap; font-size: 13px; }
-.table-image { width: 70px; border-radius: 6px; overflow: hidden; }
+.table-image { display: block; border: 0; padding: 0; width: 70px; background: #f5f5f5; cursor: pointer; aspect-ratio: 1; border-radius: 6px; overflow: hidden; img { width: 100%; height: 100%; object-fit: cover; } &:focus-visible { outline: 3px solid #1677ff; outline-offset: -3px; } }
 .table-name, .table-caption { overflow-wrap: anywhere; white-space: pre-wrap; margin-bottom: 0; }
 .table-name { max-width: 300px; }
 .table-caption { max-width: 350px; max-height: 120px; overflow: auto; }
@@ -282,7 +275,7 @@ const columns = [
 @media (min-width: 769px) { .mobile-grid { display: none; } }
 @media (max-width: 1200px) {
     .filter-toolbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .filter-toolbar .search-input { grid-column: 1 / -1; }
+    .filter-toolbar .admin-gallery-search { grid-column: 1 / -1; }
 }
 @media (max-width: 768px) {
     .admin-container { padding: 12px; }

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { validateGalleryYear, validateGalleryCaption, validateGalleryIds, parseGalleryPagination, parseGalleryFilters } from '../server/utils/galleryValidation.ts'
+import { readFileSync } from 'node:fs'
+import { stripTypeScriptTypes } from 'node:module'
+import { createError } from 'h3'
+import { validateGalleryId, validateGalleryYear, validateGalleryUploadYear, validateGalleryEditYear, validateGalleryCaption, validateGalleryIds, parseGalleryPagination, parseGalleryFilters } from '../server/utils/galleryValidation.ts'
 
 test('event year is explicit and independent of upload date', () => {
     assert.equal(validateGalleryYear('2026'), 2026)
@@ -10,11 +13,80 @@ test('event year is explicit and independent of upload date', () => {
     }
 })
 
+test('gallery uploads accept an explicit unassigned choice without changing numeric year validation', () => {
+    assert.equal(validateGalleryUploadYear('unassigned'), null)
+    assert.equal(validateGalleryUploadYear('2027'), 2027)
+    for (const value of [undefined, null, '', 'null', 'latest', ['unassigned']]) {
+        assert.throws(() => validateGalleryUploadYear(value), error => error.statusCode === 400)
+    }
+    assert.throws(() => validateGalleryYear('unassigned'), error => error.statusCode === 400)
+})
+
 test('captions are optional trimmed plain text and bounded', () => {
     for (const value of [undefined, null, '', '   ']) assert.equal(validateGalleryCaption(value), null)
     assert.equal(validateGalleryCaption('  First\nSecond  '), 'First\nSecond')
     assert.equal(validateGalleryCaption('<script>text</script>'), '<script>text</script>')
     for (const value of [42, {}, 'x'.repeat(1001)]) assert.throws(() => validateGalleryCaption(value), error => error.statusCode === 400)
+})
+
+test('editing a gallery year requires an explicit null to remove it', () => {
+    assert.equal(validateGalleryEditYear(null), null)
+    assert.equal(validateGalleryEditYear('2027'), 2027)
+    for (const value of [undefined, '', 'null', 'unassigned', 'all', 0]) {
+        assert.throws(() => validateGalleryEditYear(value), { statusCode: 400 })
+    }
+})
+
+const runYearEdit = (path, body, rows, attached = false) => {
+    const source = stripTypeScriptTypes(readFileSync(new URL(`../server/api/${path}.ts`, import.meta.url), 'utf8'))
+        .replace(/^import .*\n/gm, '').replace('export default ', 'return ')
+    const writes = [], audits = [], checkedYears = []
+    const deps = {
+        defineEventHandler: fn => fn,
+        requireAccountAdmin: async () => ({ id: 1 }),
+        readBody: async () => body,
+        getRouterParam: () => '4',
+        validateGalleryId, validateGalleryIds, validateGalleryEditYear, validateGalleryCaption, createError,
+        requireGalleryYear: async year => { checkedYears.push(year) },
+        assertGalleryPhotosNotAttached: async () => {
+            if (attached) throw createError({ statusCode: 409 })
+        },
+        db: {},
+        withAdminAuditTransaction: (_, work) => work({ query: async (sql, params) => {
+            if (sql.startsWith('SELECT')) return [rows]
+            writes.push({ sql, params })
+            return []
+        } }),
+        writeAdminAudit: async (_, actor, entry) => { audits.push(entry) },
+    }
+    const handler = new Function(...Object.keys(deps), source)(...Object.values(deps))
+    return { result: handler({}), writes, audits, checkedYears }
+}
+
+test('single-image year removal preserves its caption and audits the null year', async () => {
+    const { result, writes, audits, checkedYears } = runYearEdit('gallery/[id].put', { event_year: null },
+        [{ id: 4, event_year: 2027, caption: '  North gate  ' }])
+    assert.deepEqual(await result, { success: true })
+    assert.deepEqual(writes.map(write => write.params), [[null, '  North gate  ', 4]])
+    assert.deepEqual(checkedYears, [])
+    assert.equal(audits[0].details.changes[0].after, null)
+})
+
+test('bulk year removal updates only assigned photos and keeps the attachment guard for assignment', async () => {
+    const rows = [{ id: 4, event_year: 2027 }, { id: 5, event_year: null }]
+    const removal = runYearEdit('admin/gallery/year.put', { ids: [4, 5], event_year: null }, rows, true)
+    await removal.result
+    assert.deepEqual(removal.writes.map(write => write.params), [[null, 4]])
+    assert.doesNotMatch(removal.writes[0].sql, /caption/)
+    assert.deepEqual(removal.audits.map(entry => entry.targetId), [4])
+
+    for (const [path, body] of [['gallery/[id].put', { event_year: 2027 }],
+        ['admin/gallery/year.put', { ids: [4], event_year: 2027 }]]) {
+        const assignment = runYearEdit(path, body, [{ id: 4, event_year: null }], true)
+        await assert.rejects(assignment.result, { statusCode: 409 })
+        assert.deepEqual(assignment.checkedYears, [2027])
+        assert.deepEqual(assignment.writes, [])
+    }
 })
 
 test('bulk year changes accept only a bounded list of valid IDs', () => {

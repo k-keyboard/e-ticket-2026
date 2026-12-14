@@ -1,5 +1,6 @@
 import { validateVenue } from '../../../shared/venue'
 import { venueDatabaseError } from '../../utils/venueError'
+import { listVenuePhotos } from '../../utils/venuePhotos'
 
 export default defineEventHandler(async (event) => {
     setResponseHeader(event, 'Cache-Control', 'no-store')
@@ -13,10 +14,11 @@ export default defineEventHandler(async (event) => {
     } catch (error) { throw venueDatabaseError(error) }
     if (!rows.length) return null
     // Revalidate persisted URLs before exposing an iframe, including manual DB edits.
-    try {
-        const venue = validateVenue({ ...rows[0], is_published: true })
-        return { ...venue, event_edition_id: rows[0].event_edition_id, event_year: rows[0].event_year }
-    } catch {
+    let venue
+    try { venue = validateVenue({ ...rows[0], is_published: true }) } catch {
         throw createError({ statusCode: 503, message: 'Venue configuration is invalid; please contact the organizer' })
     }
+    const { event_edition_id, event_year } = rows[0]
+    try { return { ...venue, event_edition_id, event_year, photos: await listVenuePhotos(event_edition_id) } }
+    catch (error) { throw venueDatabaseError(error) }
 })

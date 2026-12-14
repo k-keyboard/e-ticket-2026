@@ -1,7 +1,7 @@
 <script setup>
 import { EnvironmentOutlined, SyncOutlined, SaveOutlined, EyeOutlined } from '@ant-design/icons-vue'
 import { message } from 'ant-design-vue'
-import { validateVenue, validateVenueMapUrl } from '#shared/venue'
+import { MAX_VENUE_PHOTOS, MAX_VENUE_PHOTO_LABEL, validateVenue, validateVenueMapUrl, validateVenuePhotos } from '#shared/venue'
 
 definePageMeta({ layout: 'admin' })
 useHead({ title: 'สถานที่จัดงาน | Lanna Admin' })
@@ -14,8 +14,15 @@ const saving = ref(false)
 const loadedId = ref(null)
 const loadError = ref('')
 const previewOpen = ref(false)
-const blank = () => ({ name: '', address: '', atmosphere: '', map_embed_url: '', is_published: false })
+const pickerOpen = ref(false)
+const blank = () => ({ name: '', address: '', atmosphere: '', map_embed_url: '', is_published: false, photos: [] })
 const form = reactive(blank())
+const movePhoto = (index, direction) => {
+    const target = index + direction
+    if (target < 0 || target >= form.photos.length) return
+    const [photo] = form.photos.splice(index, 1)
+    form.photos.splice(target, 0, photo)
+}
 const selectedEdition = computed(() => eventData.value?.editions.find(edition => edition.id === editionId.value))
 const previewMap = computed(() => {
     try { return validateVenueMapUrl(form.map_embed_url) } catch { return '' }
@@ -27,6 +34,7 @@ const load = async () => {
     loadedId.value = null
     loadError.value = ''
     previewOpen.value = false
+    pickerOpen.value = false
     Object.assign(form, blank())
     if (!id) { loading.value = false; return }
     loading.value = true
@@ -42,12 +50,16 @@ const load = async () => {
 watch(editionId, load)
 const save = async () => {
     if (loadedId.value !== editionId.value || !loadedId.value) return
-    let venue
-    try { venue = validateVenue({ ...form }) } catch (error) { return message.warning(error.message) }
+    let venue, photos
+    try {
+        venue = validateVenue({ ...form })
+        photos = validateVenuePhotos(form.photos)
+    } catch (error) { return message.warning(error.message) }
     saving.value = true
     try {
-        await $fetch(`/api/admin/venues/${loadedId.value}`, { method: 'PUT', headers: headers.value, body: venue })
+        await $fetch(`/api/admin/venues/${loadedId.value}`, { method: 'PUT', headers: headers.value, body: { ...venue, photos } })
         Object.assign(form, venue)
+        form.photos.forEach((photo, index) => { photo.label = photos[index].label })
         message.success('บันทึกสถานที่ของปีงานนี้แล้ว')
     } catch (error) { message.error(error.data?.message || 'บันทึกไม่สำเร็จ') } finally { saving.value = false }
 }
@@ -83,6 +95,24 @@ const save = async () => {
                     <a-form-item label="ชื่อสถานที่"><a-input v-model:value="form.name" placeholder="เช่น Ban Pao, Mae Taeng" :maxlength="255" show-count /></a-form-item>
                     <a-form-item label="ที่อยู่"><a-textarea v-model:value="form.address" placeholder="ระบุที่อยู่สถานที่จัดงาน" :rows="3" :maxlength="2000" show-count /></a-form-item>
                     <a-form-item label="คำอธิบายบรรยากาศ"><a-textarea v-model:value="form.atmosphere" placeholder="ระบุบรรยากาศและจุดเด่นของสถานที่" :rows="3" :maxlength="2000" show-count /></a-form-item>
+                    <a-form-item label="รูปเส้นทางและผังโซน" extra="เลือกได้เฉพาะรูปที่ยังไม่ระบุปี รูปจะผูกกับสถานที่ของปีงานนี้เมื่อกดบันทึก">
+                        <a-button :disabled="form.photos.length >= MAX_VENUE_PHOTOS" @click="pickerOpen = true">เลือกรูปจากแกลเลอรี</a-button>
+                        <span class="photo-count">{{ form.photos.length }} / {{ MAX_VENUE_PHOTOS }} รูป</span>
+                        <ol v-if="form.photos.length" class="venue-photos">
+                            <li v-for="(photo, index) in form.photos" :key="photo.id" class="venue-photo">
+                                <img :src="photo.url" alt="" loading="lazy" />
+                                <div class="venue-photo-fields">
+                                    <a-input v-model:value="photo.label" :maxlength="MAX_VENUE_PHOTO_LABEL" :aria-label="`ชื่อกำกับรูปที่ ${index + 1}`" placeholder="ชื่อกำกับ เช่น ทางเข้าประตูหลัก" />
+                                    <small v-if="photo.caption">{{ photo.caption }}</small>
+                                    <div class="venue-photo-actions">
+                                        <a-button size="small" :disabled="index === 0" :aria-label="`เลื่อนรูปที่ ${index + 1} ขึ้น`" @click="movePhoto(index, -1)">ขึ้น</a-button>
+                                        <a-button size="small" :disabled="index === form.photos.length - 1" :aria-label="`เลื่อนรูปที่ ${index + 1} ลง`" @click="movePhoto(index, 1)">ลง</a-button>
+                                        <a-button size="small" danger :aria-label="`ถอดรูปที่ ${index + 1}`" @click="form.photos.splice(index, 1)">ถอดรูป</a-button>
+                                    </div>
+                                </div>
+                            </li>
+                        </ol>
+                    </a-form-item>
                     <a-form-item label="Google Maps Embed URL" extra="Google Maps → แชร์ → ฝังแผนที่ → คัดลอกเฉพาะ URL ภายใน src ของ iframe ไม่ใช่โค้ด iframe ทั้งหมด">
                         <a-textarea v-model:value="form.map_embed_url" placeholder="https://www.google.com/maps/embed?pb=..." :rows="3" :maxlength="8000" />
                     </a-form-item>
@@ -92,12 +122,22 @@ const save = async () => {
             </a-spin>
         </a-card>
         <a-empty v-else description="เลือกปีงานเพื่อเริ่มจัดการสถานที่" />
+        <VenuePhotoPicker v-model:open="pickerOpen" :photos="form.photos" :headers="headers" @select="form.photos.push(...$event)" />
         <a-modal v-model:open="previewOpen" title="ตัวอย่างสถานที่ (ข้อมูลที่ยังไม่บันทึก)" :footer="null" :width="900">
             <h2>{{ form.name || 'ยังไม่ระบุชื่อสถานที่' }}</h2>
             <a-row :gutter="[24, 16]">
                 <a-col :xs="24" :md="12"><strong>Location</strong><p class="venue-text">{{ form.address || 'ยังไม่ระบุที่อยู่' }}</p></a-col>
                 <a-col :xs="24" :md="12"><strong>Atmosphere</strong><p class="venue-text">{{ form.atmosphere || 'ยังไม่ระบุบรรยากาศ' }}</p></a-col>
             </a-row>
+            <div v-if="form.photos.length" class="venue-preview-photos">
+                <strong>Directions &amp; Zone Maps</strong>
+                <div class="venue-preview-grid">
+                    <figure v-for="photo in form.photos" :key="photo.id">
+                        <img :src="photo.url" :alt="photo.label || photo.caption || 'Venue map'" loading="lazy" />
+                        <figcaption v-if="photo.label || photo.caption">{{ photo.label || photo.caption }}</figcaption>
+                    </figure>
+                </div>
+            </div>
             <iframe v-if="previewOpen && previewMap" :src="previewMap" title="ตัวอย่างแผนที่สถานที่จัดงาน" class="map-preview" loading="lazy" referrerpolicy="no-referrer" allowfullscreen></iframe>
             <a-alert v-else type="warning" show-icon message="ยังไม่มีลิงก์ Google Maps Embed ที่ถูกต้อง" />
         </a-modal>
@@ -114,6 +154,16 @@ const save = async () => {
 .gold-btn:not(:disabled):hover { background: #d4af37; color: #001529; }
 .map-preview { width: 100%; height: 400px; border: 0; border-radius: 12px; }
 .venue-text { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 8px; }
+.photo-count { margin-inline-start: 10px; color: #595959; }
+.venue-photos { display: grid; gap: 8px; margin-block: 12px 4px; padding-inline-start: 24px; }
+.venue-photo { border: 1px solid #eee; border-radius: 8px; padding: 8px; }
+.venue-photo img { float: inline-start; width: 84px; height: 64px; object-fit: contain; margin-inline-end: 10px; background: #f3f4f6; }
+.venue-photo-fields { display: flow-root; overflow-wrap: anywhere; }
+.venue-photo-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.venue-preview-photos { margin-block: 12px; }
+.venue-preview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.venue-preview-grid figure { margin: 0; overflow-wrap: anywhere; }
+.venue-preview-grid img { width: 100%; height: 108px; object-fit: contain; background: #f3f4f6; }
 @media (max-width: 768px) {
     .admin-container { padding: 16px; }
     .header-wrapper { flex-direction: column; }

@@ -41,6 +41,13 @@ const bookingMismatch = computed(() => hasBookingTarget.value && (
 const { data: selectedEvent } = await useFetch('/api/event-editions/selected')
 const { data: selectedVenue, error: venueError } = await useFetch('/api/venues/selected')
 
+const venuePhotos = computed(() =>
+    (selectedVenue.value?.photos ?? []).map((photo) => ({
+        ...photo,
+        caption: [photo.label, photo.caption].filter(Boolean).join("\n"),
+    })),
+)
+
 // 3. Fetch Events Schedule
 const { data: schedule, pending, error } = await useFetch('/api/events')
 
@@ -223,22 +230,14 @@ const showLoginWarning = () => {
                         <a-spin size="large" tip="Loading Gallery..." />
                     </div>
 
-                    <div v-else class="gallery-premium-grid">
-                        <a-image-preview-group>
-                            <div v-for="img in galleryPhotos" :key="img.id" class="gallery-item">
-                                <a-image :src="img.url" :alt="img.caption || 'Yi Peng Moment'" class="gallery-img-custom">
-                                    <template #previewMask>
-                                        <div class="custom-mask">
-                                            <EyeOutlined />
-                                            <span style="margin-left: 8px">View Full Size</span>
-                                        </div>
-                                    </template>
-                                </a-image>
-                            </div>
-                        </a-image-preview-group>
-                    </div>
+                    <PublicGalleryPhotos
+                        v-else-if="galleryPhotos.length"
+                        :photos="galleryPhotos"
+                        square />
 
-                    <div v-if="!galleryPending && galleryPhotos?.length === 0" class="text-center py-10">
+                    <div
+                        v-else
+                        class="text-center py-10">
                         <a-empty description="No atmosphere photos yet." />
                     </div>
                 </div>
@@ -346,6 +345,13 @@ const showLoginWarning = () => {
                         </div>
                     </div>
                 </div>
+                <div v-if="venuePhotos.length" class="venue-route-photos">
+                    <h3>Directions &amp; Zone Maps</h3>
+                    <PublicGalleryPhotos
+                        :photos="venuePhotos"
+                        viewer-title="Directions &amp; Zone Maps"
+                        square />
+                </div>
             </section>
 
             <div class="lanna-divider"></div>
@@ -411,6 +417,12 @@ const showLoginWarning = () => {
 @use 'sass:math';
 .admission-event-details { margin: 16px auto 0; color: #e2e8f0; line-height: 1.7; max-width: 720px; }
 .venue-configured-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.venue-route-photos {
+    margin-top: 30px;
+
+    h3 { color: $color-soft-amber; }
+}
 
 .ticket-perks {
     margin-top: 25px;
@@ -509,64 +521,6 @@ const showLoginWarning = () => {
         font-size: 1.2rem;
         z-index: 2;
         opacity: 0.8;
-    }
-}
-
-.gallery-premium-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 15px;
-    margin-top: 30px;
-
-    :deep(.ant-image) {
-        width: 100%;
-        height: 100%;
-    }
-
-    .gallery-item {
-        position: relative;
-        aspect-ratio: 1/1;
-        overflow: hidden;
-        border-radius: 12px;
-        cursor: pointer;
-        border: 1px solid rgba($color-gold, 0.2);
-
-        :deep(.ant-image-img) {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            transition: transform 0.6s cubic-bezier(0.165, 0.84, 0.44, 1);
-            display: block;
-        }
-
-        :deep(.ant-image-mask) {
-            background: rgba($color-deep-purple, 0.6);
-            color: $color-gold;
-            font-size: 1.2rem;
-            border-radius: 12px;
-            & .custom-mask {
-                display: grid;
-                gap: 8px;
-            }
-
-            .ant-image-mask-info {
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                gap: 8px;
-                font-size: 1.2rem;
-
-                .anticon {
-                    font-size: 2.5rem;
-                }
-            }
-        }
-
-        &:hover {
-            :deep(.ant-image-img) {
-                transform: scale(1.1);
-            }
-        }
     }
 }
 
@@ -1079,9 +1033,6 @@ const showLoginWarning = () => {
 }
 
 @media (max-width: 768px) {
-    .gallery-premium-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
     .venue-container .venue-info-card {
         padding: 24px 20px;
         .venue-detail { gap: 16px; }

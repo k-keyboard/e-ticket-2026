@@ -2,13 +2,16 @@
 import { message, Modal } from 'ant-design-vue'
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons-vue'
 
-const props = defineProps({ value: Number, years: { type: Array, default: () => [] }, disabled: Boolean })
+const props = defineProps({ value: [Number, String], years: { type: Array, default: () => [] }, disabled: Boolean, includeUnassigned: Boolean })
 const emit = defineEmits(['update:value', 'changed', 'removed'])
 const auth = useAuthStore()
 const yearInput = ref('')
 const busy = ref(false)
 const open = ref(false)
-const options = computed(() => props.years.map(item => ({ value: item.year, label: String(item.year), count: item.count })))
+const options = computed(() => [
+    ...(props.includeUnassigned ? [{ value: 'unassigned', label: 'ยังไม่ระบุปี' }] : []),
+    ...props.years.map(item => ({ value: item.year, label: String(item.year), count: item.count })),
+])
 const headers = computed(() => ({ Authorization: `Bearer ${auth.token}` }))
 const addYear = async () => {
     if (!/^\d{4}$/.test(yearInput.value) || Number(yearInput.value) < 1900) return message.warning('กรอกปี ค.ศ. ตั้งแต่ 1900 ถึง 9999')
@@ -46,8 +49,8 @@ const removeYear = (year) => {
     <a-select :value="value" :open="open" @dropdown-visible-change="open = $event" :options="options" :disabled="disabled || busy" show-search option-filter-prop="label" placeholder="เลือกหรือเพิ่มปี ค.ศ." aria-label="ปีที่จัดงาน" class="gallery-year-select" @update:value="emit('update:value', $event)">
         <template #option="option">
             <div class="year-option">
-                <span>{{ option.label }} · {{ option.count }} รูป</span>
-                <a-button type="text" danger size="small" :disabled="option.count > 0 || busy" :aria-label="`ลบปี ${option.value}`" :title="option.count ? 'กรุณาย้ายรูปไปปีอื่นก่อนลบ' : 'ลบปีว่าง'" @mousedown.prevent.stop @click.stop="removeYear(option.value)"><DeleteOutlined /></a-button>
+                <span>{{ option.label }}<template v-if="option.value !== 'unassigned'"> · {{ option.count }} รูป</template></span>
+                <a-button v-if="option.value !== 'unassigned'" type="text" danger size="small" :disabled="option.count > 0 || busy" :aria-label="`ลบปี ${option.value}`" :title="option.count ? 'กรุณาย้ายรูปไปปีอื่นหรือล้างปีออกจากรูปก่อนลบ' : 'ลบปีว่าง'" @mousedown.prevent.stop @click.stop="removeYear(option.value)"><DeleteOutlined /></a-button>
             </div>
         </template>
         <template #dropdownRender="{ menuNode }">
