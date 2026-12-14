@@ -102,7 +102,11 @@
                 window.location.href = response.url
             }
         } catch (error) {
-            message.error("System error, cannot proceed to checkout.")
+            if (error?.statusCode === 409) {
+                message.warning("This ticket is currently unavailable. Please refresh or try again shortly.")
+            } else {
+                message.error("System error, cannot proceed to checkout.")
+            }
             console.error(error)
         } finally {
             isProcessing.value = false

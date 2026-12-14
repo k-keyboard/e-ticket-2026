@@ -299,10 +299,26 @@ test('pass reveal is private, owner-scoped, and does not consume an unused ticke
 test('checkout persists server-side inclusions before handing Stripe only the snapshot key', async () => {
     const calls = []
     const saved = [{ title: 'Dinner', description: 'One meal' }]
+    const reservation = { id: 'fixture-hold', expiresAt: 1800000000 }
+    let unavailable = false
+    let createFails = false
+    let createCalls = 0
+    let released = 0
     const handler = load('server/api/stripe/checkout.post.ts', {
         createHash, requireAccount: async () => ({ id: 5, email: 'test@example.invalid' }),
         process: { env: { PUBLIC_SITE_URL: 'https://example.invalid' } },
         parseEventSnapshot: () => {}, parseTicketMetadata: () => ({ event_year: 2027 }),
+        releaseStaleUnattachedCheckouts: async () => {},
+        releaseUnattachedCheckout: async (_db, id) => { assert.equal(id, reservation.id); released++ },
+        reserveCheckoutTicket: async (_db, selection) => {
+            assert.deepEqual(selection, { id: 7, editionId: 1, priceId: 'price_fixture' })
+            if (unavailable) throw createError({ statusCode: 409 })
+            return reservation
+        },
+        attachCheckoutSession: async (_db, id, sessionId) => {
+            assert.deepEqual([id, sessionId], [reservation.id, 'cs_test_fixture'])
+            calls.push('attached')
+        },
         db: { query: async (sql, values) => {
             if (sql.includes('FROM tickets t')) return [[{ id: 7, stock_quantity: 2, event_edition_id: 1, event_year: 2027, stripe_product_id: 'prod_fixture' }]]
             if (sql.includes('FROM ticket_inclusions')) {
@@ -319,12 +335,30 @@ test('checkout persists server-side inclusions before handing Stripe only the sn
         } },
         useServerStripe: async () => ({ prices: { retrieve: async () => ({ id: 'price_fixture', active: true, type: 'one_time',
             currency: 'thb', unit_amount: 1200, product: { id: 'prod_fixture', active: true, name: 'Pass' } }) },
-        checkout: { sessions: { create: async ({ metadata }) => {
+        checkout: { sessions: { create: async ({ metadata, expires_at, after_expiration }, options) => {
+            createCalls++
             assert.deepEqual(calls, [metadata.inclusions_snapshot_key])
+            assert.equal(metadata.checkout_reservation_id, reservation.id)
+            assert.equal(expires_at, reservation.expiresAt)
+            assert.equal(after_expiration.recovery.enabled, false)
+            assert.equal(options.idempotencyKey, `ticket-checkout-${reservation.id}`)
             assert.doesNotMatch(JSON.stringify(metadata), /One meal|Ignored client data/)
-            return { url: 'https://example.invalid/checkout' }
+            if (createFails) throw new Error('Stripe request timed out')
+            return { id: 'cs_test_fixture', url: 'https://example.invalid/checkout' }
         } } } }),
     })
-    assert.deepEqual(await handler({ body: { priceId: 'price_fixture', email: 'test@example.invalid', eventEditionId: 1,
-        inclusions: [{ title: 'Ignored client data' }] } }), { url: 'https://example.invalid/checkout' })
+    const request = { body: { priceId: 'price_fixture', email: 'test@example.invalid', eventEditionId: 1,
+        inclusions: [{ title: 'Ignored client data' }] } }
+    assert.deepEqual(await handler(request), { url: 'https://example.invalid/checkout' })
+    assert.equal(calls.at(-1), 'attached')
+    calls.length = 0
+    unavailable = true
+    await assert.rejects(handler(request), { statusCode: 409 })
+    assert.equal(createCalls, 1)
+    calls.length = 0
+    unavailable = false
+    createFails = true
+    await assert.rejects(handler(request), { statusCode: 503 })
+    assert.equal(createCalls, 2)
+    assert.equal(released, 1)
 })

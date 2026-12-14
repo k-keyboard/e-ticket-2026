@@ -6,6 +6,7 @@ import { getCheckoutCustomerName } from './stripeCustomer.ts'
 import { parseTicketMetadata } from './ticketMetadata.ts'
 import { parseEventSnapshot } from '../../shared/eventEdition.ts'
 import { readTicketInclusionsSnapshot } from '../../shared/ticketInclusions.ts'
+import { consumeCheckoutReservation } from './checkoutReservations.ts'
 
 type Confirmation = {
     email: string
@@ -63,6 +64,9 @@ export const fulfillCheckoutSession = async ({ stripe, db, sendConfirmationEmail
                 session.metadata?.ticket_id !== String(ticketId) || session.metadata?.stripe_price_id !== item.price!.id) {
                 throw createError({ statusCode: 409, message: 'Session lacks a trusted ticket snapshot; manual review required' })
             }
+            const reservationId = session.metadata?.checkout_reservation_id
+            // Match the release path's lock order: reservation before ticket.
+            if (reservationId !== undefined) await consumeCheckoutReservation(connection, reservationId, ticketId, session.id)
             const [tickets]: any = await connection.query('SELECT id, name, stripe_product_id, stock_quantity FROM tickets WHERE id = ? FOR UPDATE', [ticketId])
             const ticket = tickets[0]
             const productId = typeof item.price!.product === 'string' ? item.price!.product : item.price!.product?.id
@@ -87,8 +91,11 @@ export const fulfillCheckoutSession = async ({ stripe, db, sendConfirmationEmail
                     throw createError({ statusCode: 409, message: 'Package inclusions snapshot unavailable; manual review required' })
                 }
             }
-            const [stock]: any = await connection.query('UPDATE tickets SET stock_quantity = stock_quantity - 1 WHERE id = ? AND stock_quantity >= 1', [ticket.id])
-            if (stock.affectedRows !== 1) throw createError({ statusCode: 409, message: 'Paid ticket has insufficient stock; manual review/refund required' })
+            if (reservationId === undefined) {
+                // Pre-deployment sessions did not reserve a unit.
+                const [stock]: any = await connection.query('UPDATE tickets SET stock_quantity = stock_quantity - 1 WHERE id = ? AND stock_quantity >= 1', [ticket.id])
+                if (stock.affectedRows !== 1) throw createError({ statusCode: 409, message: 'Paid ticket has insufficient stock; manual review/refund required' })
+            }
             const accountId = session.metadata?.customer_user_id
             let customerUserId: number | null = null
             if (accountId) {

@@ -1,7 +1,9 @@
 import { useServerStripe } from '#stripe/server'
+import type Stripe from 'stripe'
 import { db } from '../../utils/db'
 import { sendConfirmationEmail } from '../../utils/mail'
 import { fulfillCheckoutSession } from '../../utils/checkoutFulfillment'
+import { releaseTerminalCheckout } from '../../utils/checkoutReservations'
 
 export default defineEventHandler(async (event) => {
     const stripe = await useServerStripe(event)
@@ -17,10 +19,12 @@ export default defineEventHandler(async (event) => {
         throw createError({ statusCode: 400, message: 'Invalid webhook signature' })
     }
     if (['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(notification.type)) {
-        const session = notification.data.object as { id: string, payment_status?: string }
+        const session = notification.data.object as Stripe.Checkout.Session
         if (session.payment_status === 'paid') {
             await fulfillCheckoutSession({ stripe, db, sendConfirmationEmail }, session.id)
         }
+    } else if (['checkout.session.expired', 'checkout.session.async_payment_failed'].includes(notification.type)) {
+        await releaseTerminalCheckout(db, stripe, notification.type, notification.data.object as Stripe.Checkout.Session)
     }
     return { received: true }
 })
