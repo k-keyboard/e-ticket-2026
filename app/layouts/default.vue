@@ -6,7 +6,7 @@ import { canShowAdminShortcut } from '~/utils/adminShortcut'
 
 
 const authStore = useAuthStore()
-const { data: selectedEvent } = await useFetch('/api/event-editions/selected')
+const { data: selectedEvent } = useNuxtData('selected-sales-event')
 const { isLoggedIn, user } = storeToRefs(authStore)
 const showCookieConsent = useState('cookie-consent-visible', () => false)
 useHead({ htmlAttrs: { lang: 'en' } })
@@ -126,7 +126,7 @@ const handleGoogleTranslateSelect = (language) => {
                 </nav>
                 <p class="footer-text">Operated by TAKRA CO., LTD.</p>
                 <p class="footer-text">CHIANG MAI HERITAGE &bull; YI PENG FESTIVAL</p>
-                <p class="copyright">© 2026 Created with Passion</p>
+                <p class="copyright">© TAKRA CO., LTD.</p>
             </div>
         </a-layout-footer>
         <ClientOnly>
@@ -364,7 +364,6 @@ $night: #020617;
         border: 1px solid rgba(212, 175, 55, 0.3);
         box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 10px 10px -5px rgba(0, 0, 0, 0.4);
         overflow: hidden;
-        animation: popoverFade 0.2s ease-out;
 
         .user-profile-header {
             padding: 20px;
@@ -461,17 +460,6 @@ $night: #020617;
                 }
             }
         }
-    }
-}
-
-@keyframes popoverFade {
-    from {
-        opacity: 0;
-        transform: translateY(-10px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
     }
 }
 

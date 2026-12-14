@@ -11,7 +11,7 @@ import dayjs from 'dayjs'
 
 // 1. Setup Meta & Layout
 definePageMeta({ layout: 'admin' })
-useHead({ title: 'จัดการคำสั่งซื้อ | Yi Peng 2026' })
+useHead({ title: 'จัดการคำสั่งซื้อ | Yi Peng Admin' })
 
 // 2. Data Fetching
 const auth = useAuthStore()

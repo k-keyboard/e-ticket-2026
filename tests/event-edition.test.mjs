@@ -68,10 +68,20 @@ test('preview and admission fail visibly on incomplete event contracts and cente
     assert.match(api, /return requireActiveTicketEvent\(rows\?\.\[0\] \|\| null\)/)
 })
 
-test('public header uses selected event year and hero preserves an explicit space before year', () => {
+test('public branding shares the selected sales edition and does not use the calendar year', () => {
+    const app = readFileSync(new URL('../app/app.vue', import.meta.url), 'utf8')
     const layout = readFileSync(new URL('../app/layouts/default.vue', import.meta.url), 'utf8')
     const page = readFileSync(new URL('../app/pages/index.vue', import.meta.url), 'utf8')
-    assert.match(layout, /useFetch\('\/api\/event-editions\/selected'\)/)
+    assert.match(app, /useFetch\('\/api\/event-editions\/selected', \{ key: 'selected-sales-event' \}\)/)
+    assert.doesNotMatch(app, /getFullYear\(/)
+    for (const consumer of [layout, page]) {
+        assert.match(consumer, /useNuxtData\(['"]selected-sales-event['"]\)/)
+    }
+    for (const name of ['login', 'register']) {
+        const authPage = readFileSync(new URL(`../app/pages/${name}.vue`, import.meta.url), 'utf8')
+        assert.match(authPage, /useNuxtData\('selected-sales-event'\)/)
+        assert.match(authPage, /v-if="selectedEvent" class="gold-text">\{\{ ` \$\{selectedEvent.event_year\}` \}\}/)
+    }
     assert.match(layout, /class="gold-accent">\{\{ ` \$\{selectedEvent.event_year\}` \}\}/)
     assert.doesNotMatch(layout, /gold-accent">2026/)
     assert.match(page, /`The Light of Spiritual Heritage \$\{selectedEvent.event_year\}`/)

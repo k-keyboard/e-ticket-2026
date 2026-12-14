@@ -90,7 +90,7 @@ const save = async () => {
             method: editingId.value ? 'PUT' : 'POST', headers: headers.value, body: { ...form },
         })
         open.value = false
-        await refresh()
+        await Promise.all([refresh(), refreshNuxtData('selected-sales-event')])
         message.success('บันทึกข้อมูลงานแล้ว')
     } catch (err) { message.error(err.data?.message || 'บันทึกไม่สำเร็จ') } finally { saving.value = false }
 }
@@ -98,7 +98,7 @@ const select = async (id) => {
     selecting.value = true
     try {
         await $fetch('/api/admin/event-editions/selection', { method: 'PUT', headers: headers.value, body: { event_edition_id: id } })
-        await refresh()
+        await Promise.all([refresh(), refreshNuxtData('selected-sales-event')])
         message.success(id === null ? 'หยุดแสดงงานที่เปิดขายแล้ว' : 'เปลี่ยนงานที่แสดงและเปิดขายแล้ว')
         selectionOpen.value = false
     } catch (err) { message.error(err.data?.message || 'เปลี่ยนงานไม่สำเร็จ') } finally { selecting.value = false }

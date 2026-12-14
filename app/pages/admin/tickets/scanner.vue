@@ -150,7 +150,7 @@ const handleConfirmUse = async () => {
             <div v-if="!scanMode" class="selection-screen">
                 <div class="hero">
                     <h1>Ticket Scanner</h1>
-                    <p>ระบบตรวจสอบตั๋ว Yi Peng 2026</p>
+                    <p>ระบบตรวจสอบตั๋ว Yi Peng</p>
                 </div>
                 <div class="grid-menu">
                     <button class="menu-item gold" @click="selectMode('camera-back')">
