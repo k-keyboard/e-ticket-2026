@@ -11,10 +11,12 @@ import dayjs from 'dayjs'
 
 // 1. Setup Meta & Layout
 definePageMeta({ layout: 'admin' })
-useHead({ title: 'จัดการคำสั่งซื้อ | Yi Peng 2026' })
+useHead({ title: 'จัดการคำสั่งซื้อ | Yi Peng Admin' })
 
 // 2. Data Fetching
-const { data: response, pending, refresh } = await useFetch('/api/orders')
+const auth = useAuthStore()
+const headers = computed(() => ({ Authorization: `Bearer ${auth.token}` }))
+const { data: response, pending, refresh } = await useFetch('/api/orders', { headers })
 const orders = computed(() => response.value?.data || [])
 
 // 3. States
@@ -38,6 +40,7 @@ const handleResend = async (orderId) => {
     loadingIds.value.add(orderId)
     try {
         await $fetch('/api/orders/resend', {
+            headers: headers.value,
             method: 'POST',
             body: { orderId },
         })

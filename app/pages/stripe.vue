@@ -4,7 +4,7 @@ const mockTickets = [
     // --- ข้อมูลที่เลียนแบบมาจาก Stripe API ---
     id: "prod_Tr9hadJHLQAj5T",
     name: "Yi Peng Ticket VIP 2026",
-    description: "สัมผัสประสบการณ์สุดพิเศษในโซน VIP พร้อมอาหารค่ำแบบขันโตกและการปล่อยโคมลอยในจุดที่ดีที่สุด",
+    description: "Enjoy the VIP area, a traditional khantoke dinner, and a prime spot to release your lantern.",
     images: [
       "https://files.stripe.com/links/MDB8YWNjdF8xUnhKRjVKWkRBRVlyQWhsfGZsX3Rlc3Rfdmd3NndUYUZ0RjY3OEEyUkM1MENBNnRO00gEbfT5DS"
     ],
@@ -20,7 +20,7 @@ const mockTickets = [
   {
     id: "prod_Standard_001",
     name: "Standard Lantern Pass",
-    description: "บัตรเข้างานโซนทั่วไป รวมโคมลอย 1 ใบ และของที่ระลึกจากงานเทศกาลยี่เป็ง",
+    description: "General admission includes one sky lantern and a Yi Peng Festival souvenir.",
     images: [
       "https://files.stripe.com/links/MDB8YWNjdF8xUnhKRjVKWkRBRVlyQWhsfGZsX3Rlc3Rfdmd3NndUYUZ0RjY3OEEyUkM1MENBNnRO00gEbfT5DS"
     ],

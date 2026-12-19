@@ -9,7 +9,7 @@
                 <div class="logo-circle">
                     <span class="logo-text">YP</span>
                 </div>
-                <h1 class="brand-title">JOIN <span class="gold-text">2026</span></h1>
+                <h1 class="brand-title">JOIN<span v-if="selectedEvent" class="gold-text">{{ ` ${selectedEvent.event_year}` }}</span><template v-else> YI PENG</template></h1>
                 <p class="auth-subtitle">Enter your email to receive a setup link</p>
             </div>
 
@@ -48,6 +48,8 @@ import { message } from 'ant-design-vue'
 definePageMeta({
     layout: 'blank',
 })
+
+const { data: selectedEvent } = useNuxtData('selected-sales-event')
 
 const form = reactive({
     email: '',

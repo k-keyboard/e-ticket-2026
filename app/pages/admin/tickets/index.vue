@@ -9,21 +9,29 @@ import {
     ExclamationCircleOutlined,
 } from '@ant-design/icons-vue'
 import { message, Modal } from 'ant-design-vue'
+import { formatEventDates } from '#shared/eventEdition'
 
 // 1. Setup Layout & Meta
 definePageMeta({ layout: 'admin' })
 useHead({ title: 'จัดการตั๋ว | Lanna Admin' })
 
+const auth = useAuthStore()
+const adminHeaders = computed(() => ({ Authorization: auth.token ? `Bearer ${auth.token}` : '' }))
+const isArchived = (ticket) => Boolean(ticket.stripe_missing_at || ticket.deleted_at)
+const canDelete = (ticket) => Boolean(ticket.stripe_missing_at && !ticket.deleted_at && !ticket.has_issued_tickets)
+
 // 2. Data Fetching
 const {
     data: tickets,
     pending,
+    error: catalogError,
     refresh,
 } = await useFetch('/api/tickets', {
+    headers: adminHeaders,
     onResponse({ response }) {
         if (response._data) {
             response._data.forEach((item) => {
-                item.checkedStatus = item.is_active === 'active'
+                item.checkedStatus = !isArchived(item) && item.is_active === 'active'
                 item.loading = false
             })
         }
@@ -35,6 +43,7 @@ const syncing = ref(false)
 const isStockModalOpen = ref(false)
 const stockLoading = ref(false)
 const selectedTicket = ref(null)
+const inclusionTicket = ref(null)
 const stockAdjustment = ref(0)
 
 // 4. Computed: คำนวณสต็อก
@@ -48,7 +57,7 @@ const finalStock = computed(() => {
 const handleSync = async () => {
     syncing.value = true
     try {
-        await $fetch('/api/tickets/sync', { method: 'POST' })
+        await $fetch('/api/tickets/sync', { method: 'POST', headers: adminHeaders.value })
         message.success('ซิงค์ข้อมูลสำเร็จ')
         refresh()
     } catch (e) {
@@ -62,23 +71,25 @@ const handleDelete = (id) => {
     Modal.confirm({
         title: 'ยืนยันการลบทิ้ง?',
         icon: h(ExclamationCircleOutlined, { style: 'color: #ff4d4f' }),
-        content: 'รายการนี้ไม่มีอยู่บน Stripe แล้ว',
+        content: 'แพ็กเกจนี้ไม่พร้อมขายใน Stripe และยังไม่เคยออกตั๋ว ระบบจะซ่อนจากรายการจัดการโดยไม่ลบข้อมูลจริง',
         okText: 'ยืนยันการลบ',
         okType: 'danger',
         centered: true,
         onOk: async () => {
             try {
-                await $fetch(`/api/tickets/${id}`, { method: 'DELETE' })
+                await $fetch(`/api/tickets/${id}`, { method: 'DELETE', headers: adminHeaders.value })
                 message.success('ลบเรียบร้อยแล้ว')
                 refresh()
             } catch (e) {
-                message.error('ลบไม่สำเร็จ')
+                message.error(e?.statusCode === 409 ? 'ลบไม่ได้: สถานะแพ็กเกจเปลี่ยนหรือมีการออกตั๋วแล้ว' : 'ลบไม่สำเร็จ')
+                refresh()
             }
         },
     })
 }
 
 const openStockModal = (record) => {
+    if (isArchived(record)) return
     selectedTicket.value = { ...record }
     stockAdjustment.value = 0
     isStockModalOpen.value = true
@@ -90,6 +101,7 @@ const handleSaveStock = async () => {
     try {
         await $fetch(`/api/tickets/${selectedTicket.value.id}`, {
             method: 'PATCH',
+            headers: adminHeaders.value,
             body: {
                 stock_quantity: finalStock.value,
                 is_active: selectedTicket.value.is_active,
@@ -111,6 +123,7 @@ const toggleStatus = async (record, checked) => {
     try {
         await $fetch(`/api/tickets/${record.id}`, {
             method: 'PATCH',
+            headers: adminHeaders.value,
             body: { stock_quantity: record.stock_quantity, is_active: newStatus },
         })
         message.success(checked ? 'เปิดขายแล้ว' : 'ปิดการขายแล้ว')
@@ -129,7 +142,7 @@ const columns = [
     { title: 'ราคา', key: 'price', width: 120 },
     { title: 'สต็อก', key: 'stock', width: 100, align: 'center' },
     { title: 'สถานะ', key: 'status', width: 100, align: 'center' },
-    { title: 'จัดการ', key: 'action', width: 80, align: 'center', responsive: ['md'] }, // ซ่อนในมือถือเพราะใส่ในการ์ดแทนได้
+    { title: 'จัดการ', key: 'action', width: 170, align: 'center', responsive: ['md'] }, // ซ่อนในมือถือเพราะใส่ในการ์ดแทนได้
 ]
 </script>
 
@@ -141,7 +154,7 @@ const columns = [
                     <TagsOutlined class="icon-gold" /> จัดการตั๋ว
                 </a-typography-title>
                 <a-typography-text type="secondary" class="sub-title">
-                    ระบบจะรักษาจำนวนสต็อกเดิมไว้เมื่อซิงค์ข้อมูล
+                    การซิงค์จะรักษาสต็อกเดิมและเก็บประวัติตั๋วที่ออกแล้ว
                 </a-typography-text>
             </div>
             <a-space class="header-actions">
@@ -154,20 +167,24 @@ const columns = [
             </a-space>
         </div>
 
+        <a-alert v-if="catalogError" type="error" show-icon message="โหลดรายการแพ็กเกจไม่สำเร็จ" />
         <a-card :bordered="false" class="shadow-sm desktop-only">
             <a-table :columns="columns" :data-source="tickets" :loading="pending" row-key="id">
                 <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'name'">
                         <a-space>
                             <a-typography-text
-                                :strong="!record.deleted_at"
-                                :delete="!!record.deleted_at"
-                                :type="record.deleted_at ? 'secondary' : ''"
+                                :strong="!isArchived(record)"
+                                :type="isArchived(record) ? 'secondary' : ''"
                             >
                                 {{ record.name }}
                             </a-typography-text>
-                            <a-tag v-if="record.deleted_at" color="error">Mismatch</a-tag>
+                            <a-tag v-if="isArchived(record)" color="orange">{{ record.has_issued_tickets ? 'เก็บถาวร' : 'ไม่พร้อมขายใน Stripe' }}</a-tag>
                         </a-space>
+                        <div class="ticket-binding-info">
+                            <template v-if="record.bound_event_name"><div>{{ record.bound_event_name }} — {{ record.bound_event_year }}</div><div>{{ formatEventDates(record.bound_event_starts_on, record.bound_event_ends_on) }}</div><div>ประเภท: {{ record.ticket_type || 'ยังไม่ระบุ' }}</div></template>
+                            <a-tag v-else color="orange">{{ record.event_edition_id ? 'ไม่พบข้อมูลงานที่ผูก' : 'ยังไม่ได้ผูกกับงาน' }}</a-tag>
+                        </div>
                     </template>
 
                     <template v-else-if="column.key === 'price'">
@@ -179,31 +196,30 @@ const columns = [
                         <a-button
                             type="dashed"
                             block
-                            :disabled="!!record.deleted_at"
+                            :disabled="isArchived(record)"
                             @click="openStockModal(record)"
                             class="stock-btn"
                         >
                             <span :class="record.stock_quantity <= 5 ? 'text-danger' : 'text-success'">{{
                                 record.stock_quantity
                             }}</span>
-                            <EditOutlined v-if="!record.deleted_at" />
+                            <EditOutlined v-if="!isArchived(record)" />
                         </a-button>
                     </template>
 
                     <template v-else-if="column.key === 'status'">
                         <a-switch
                             v-model:checked="record.checkedStatus"
-                            :disabled="!!record.deleted_at"
+                            :disabled="isArchived(record)"
                             :loading="record.loading"
                             @change="(val) => toggleStatus(record, val)"
                         />
                     </template>
 
                     <template v-else-if="column.key === 'action'">
-                        <a-button v-if="record.deleted_at" size="small" danger @click="handleDelete(record.id)"
-                            >ลบตกค้าง</a-button
-                        >
-                        <span v-else class="text-muted">สมบูรณ์</span>
+                        <a-button v-if="canDelete(record)" size="small" danger @click="handleDelete(record.id)">ลบจากรายการ</a-button>
+                        <a-button v-else-if="!isArchived(record)" size="small" @click="inclusionTicket = record"><EditOutlined /> แก้ไขรายละเอียดตั๋ว</a-button>
+                        <span v-else>เก็บประวัติการออกตั๋ว</span>
                     </template>
                 </template>
             </a-table>
@@ -212,19 +228,24 @@ const columns = [
         <div class="mobile-only">
             <a-list :loading="pending" :data-source="tickets">
                 <template #renderItem="{ item }">
-                    <a-card class="mobile-ticket-card" :class="{ 'mismatch-card': item.deleted_at }">
+                    <a-card class="mobile-ticket-card" :class="{ 'mismatch-card': isArchived(item) }">
                         <div class="card-header">
                             <a-typography-text strong>{{ item.name }}</a-typography-text>
                             <a-switch
                                 v-model:checked="item.checkedStatus"
                                 size="small"
-                                :disabled="!!item.deleted_at"
+                                :disabled="isArchived(item)"
                                 :loading="item.loading"
                                 @change="(val) => toggleStatus(item, val)"
                             />
                         </div>
 
                         <div class="card-body">
+                            <a-tag v-if="isArchived(item)" color="orange">{{ item.has_issued_tickets ? 'เก็บถาวร' : 'ไม่พร้อมขายใน Stripe' }}</a-tag>
+                            <div class="ticket-binding-info">
+                                <template v-if="item.bound_event_name"><div>{{ item.bound_event_name }} — {{ item.bound_event_year }}</div><div>{{ formatEventDates(item.bound_event_starts_on, item.bound_event_ends_on) }}</div><div>ประเภท: {{ item.ticket_type || 'ยังไม่ระบุ' }}</div></template>
+                                <a-tag v-else color="orange">{{ item.event_edition_id ? 'ไม่พบข้อมูลงานที่ผูก' : 'ยังไม่ได้ผูกกับงาน' }}</a-tag>
+                            </div>
                             <div class="info-row">
                                 <span class="label">ราคา:</span>
                                 <span>{{ item.price.toLocaleString() }} {{ item.currency.toUpperCase() }}</span>
@@ -235,20 +256,25 @@ const columns = [
                                     :color="item.stock_quantity <= 5 ? 'red' : 'green'"
                                     @click="openStockModal(item)"
                                 >
-                                    {{ item.stock_quantity }} รายการ <EditOutlined />
+                                    {{ item.stock_quantity }} รายการ <EditOutlined v-if="!isArchived(item)" />
                                 </a-tag>
                             </div>
                         </div>
 
-                        <div v-if="item.deleted_at" class="card-footer">
+                        <div v-if="canDelete(item)" class="card-footer">
                             <a-button block danger size="small" @click="handleDelete(item.id)">
-                                <DeleteOutlined /> ลบข้อมูลตกค้าง
+                                <DeleteOutlined /> ลบจากรายการ
                             </a-button>
+                        </div>
+                        <div v-else-if="!isArchived(item)" class="card-footer">
+                            <a-button block size="small" @click="inclusionTicket = item"><EditOutlined /> แก้ไขรายละเอียดตั๋ว</a-button>
                         </div>
                     </a-card>
                 </template>
             </a-list>
         </div>
+
+        <TicketInclusionsEditor v-if="inclusionTicket" :key="inclusionTicket.id" :ticket-id="inclusionTicket.id" :ticket-name="inclusionTicket.name" @close="inclusionTicket = null" />
 
         <a-modal v-model:open="isStockModalOpen" :closable="false" :footer="null" :width="400" centered>
             <div v-if="selectedTicket" class="stock-modal-content" style="padding: 20px; text-align: center">
@@ -297,6 +323,7 @@ const columns = [
 </template>
 
 <style scoped>
+.ticket-binding-info { margin: 8px 0; font-size: 12px; color: #595959; overflow-wrap: anywhere; }
 /* Layout Styles */
 .admin-container {
     padding: 24px;

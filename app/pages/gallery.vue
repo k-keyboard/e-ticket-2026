@@ -1,11 +1,21 @@
 <script setup>
-import { ArrowLeftOutlined, ExpandOutlined, PictureOutlined, EyeOutlined } from '@ant-design/icons-vue'
+import { ArrowLeftOutlined } from '@ant-design/icons-vue'
 
-// ดึงรูปภาพจาก API จริง
-const { data: fullGallery } = await useFetch('/api/gallery', {
-    query: { limit: 100 },
-})
-
+useHead({ title: 'Gallery | Yi Peng Chiang Mai Fest' })
+const route = useRoute()
+const router = useRouter()
+const page = ref(1)
+const pageSize = 24
+const year = computed(() => typeof route.query.year === 'string' ? route.query.year : 'latest')
+const query = computed(() => ({ year: year.value, limit: pageSize, offset: (page.value - 1) * pageSize }))
+const { data: result, pending, error, refresh } = await useFetch('/api/gallery', { query })
+const fullGallery = computed(() => result.value?.items || [])
+const yearOptions = computed(() => (result.value?.years || []).map(value => ({ label: String(value), value: String(value) })))
+watch(year, () => { page.value = 1 })
+const selectYear = value => {
+    page.value = 1
+    router.replace({ query: { ...route.query, year: value } })
+}
 const goBack = () => {
     useRouter().push('/')
 }
@@ -25,36 +35,19 @@ const goBack = () => {
                     <h1 class="gallery-title">Celestial <span class="gold-text">Gallery</span></h1>
                 </div>
                 <div class="lanna-divider-small"></div>
+                <div class="year-picker">
+                    <label for="gallery-year">Event year</label>
+                    <a-select id="gallery-year" class="public-gallery-year" popup-class-name="public-gallery-year-dropdown" :value="result?.selectedYear ? String(result.selectedYear) : undefined" :options="yearOptions" :disabled="!yearOptions.length" :loading="pending" placeholder="Select year" aria-label="Select event year" @change="selectYear" />
+                </div>
             </div>
         </section>
 
         <main class="gallery-container">
-            <div class="gallery-masonry">
-                <a-image-preview-group>
-                    <div v-for="img in fullGallery" :key="img.id" class="masonry-item">
-                        <div class="image-card">
-                            <a-image :src="img.url" :alt="img.title">
-                                <template #previewMask>
-                                    <div class="custom-mask">
-                                        <EyeOutlined />
-                                        <span class="ml-2">View Full Size</span>
-                                    </div>
-                                </template>
-                            </a-image>
-
-                            <div class="card-overlay">
-                                <!-- <div class="overlay-info">
-                                        <h3>{{ img.title || 'Yi Peng Moment' }}</h3>
-                                        <p><PictureOutlined /> Chiang Mai, Thailand</p>
-                                    </div> -->
-                                <div class="expand-icon">
-                                    <ExpandOutlined />
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </a-image-preview-group>
-            </div>
+            <div v-if="pending" class="gallery-state"><a-spin size="large" /></div>
+            <div v-else-if="error" class="gallery-state" role="alert"><p>Unable to load the gallery</p><a-button @click="refresh()">Try again</a-button></div>
+            <div v-else-if="!fullGallery.length" class="gallery-state">No photos for this year</div>
+            <PublicGalleryPhotos v-else :photos="fullGallery" />
+            <a-pagination v-if="result?.total > pageSize" v-model:current="page" :total="result.total" :page-size="pageSize" :show-size-changer="false" class="gallery-pagination" />
         </main>
 
         <footer class="gallery-footer">
@@ -64,40 +57,40 @@ const goBack = () => {
     </div>
 </template>
 
+<!-- Teleported overlays are scoped by their popup classes. -->
+<style lang="scss">
+.public-gallery-year-dropdown.ant-select-dropdown {
+    background: #0f172a;
+    border: 1px solid rgba(212, 175, 55, .5);
+    border-radius: 8px;
+    padding: 6px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
+    .ant-select-item { color: #e2e8f0; min-height: 40px; padding: 9px 12px; border-radius: 5px; }
+    .ant-select-item-option-active:not(.ant-select-item-option-disabled) { background: rgba(212, 175, 55, .12); }
+    .ant-select-item-option-selected:not(.ant-select-item-option-disabled) { background: rgba(212, 175, 55, .22); color: #f0cf6a; font-weight: 600; }
+    .ant-select-item-option-state { color: #d4af37; }
+    .ant-select-item-option-disabled { color: #64748b; }
+    .ant-empty-description { color: #94a3b8; }
+}
+</style>
+
 <style lang="scss" scoped>
 @use 'sass:math';
 
-// ส่วนแก้ไขเพิ่มเติมเพื่อรองรับ a-image ใน Masonry 4 คอลัมน์
-.gallery-masonry {
-    columns: 4 300px;
-    column-gap: 20px;
-
-    .masonry-item {
-        break-inside: avoid;
-        margin-bottom: 20px;
-
-        :deep(.ant-image) {
-            width: 100%;
-            display: block;
-        }
-        :deep(.ant-image-img) {
-            display: block;
-            width: 100%;
-            height: auto;
-            transition: all .5s;
-        }
-    }
+.year-picker { display: flex; flex-direction: column; align-items: center; gap: 12px; color: $color-gold; :deep(.ant-select) { width: 180px; text-align: left; } }
+.year-picker .public-gallery-year {
+    height: 44px;
+    :deep(.ant-select-selector) { height: 44px; padding-inline: 16px; background: #0f172a; border: 1px solid rgba($color-gold, .6); border-radius: 8px; color: #f8fafc; }
+    :deep(.ant-select-selection-item), :deep(.ant-select-selection-placeholder) { line-height: 42px; }
+    :deep(.ant-select-selection-placeholder) { color: #94a3b8; }
+    :deep(.ant-select-arrow) { color: $color-gold; }
+    :deep(.ant-select-selection-search-input) { height: 42px; }
+    &:not(.ant-select-disabled):hover :deep(.ant-select-selector) { border-color: $color-gold; }
+    &.ant-select-focused :deep(.ant-select-selector), &.ant-select-open :deep(.ant-select-selector) { border-color: $color-gold; box-shadow: 0 0 0 3px rgba($color-gold, .2); }
+    &.ant-select-disabled :deep(.ant-select-selector) { background: #111827; color: #94a3b8; border-color: #475569; }
 }
-
-// สไตล์ของ custom-mask ที่คุณเพิ่มเข้ามา
-.custom-mask {
-    display: grid;
-    place-content: center;
-    color: $color-gold;
-    font-size: 1.2rem;
-    font-weight: 500;
-    gap: 8px;
-}
+.gallery-state { padding: 60px 0; text-align: center; color: #cbd5e1; }
+.gallery-pagination { margin-top: 24px; text-align: center; }
 
 .gallery-page {
     background: $color-night-blue;
@@ -169,71 +162,6 @@ const goBack = () => {
     padding: 0 24px;
 }
 
-.image-card {
-    position: relative;
-    border-radius: 16px;
-    overflow: hidden;
-    border: 1px solid rgba($color-gold, 0.2);
-    cursor: pointer;
-    transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
-
-    // ปรับให้สไตล์ Hover เดิมทำงานร่วมกับ a-image
-    &:hover {
-        border-color: $color-gold;
-        box-shadow: 0 15px 40px rgba(0, 0, 0, 0.4);
-
-        :deep(.ant-image-img) {
-            transform: scale(1.08);
-        }
-        .card-overlay {
-            opacity: 1;
-            .overlay-info {
-                transform: translateY(0);
-            }
-        }
-    }
-}
-
-.card-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(to top, rgba($color-deep-purple, 0.9) 0%, transparent 50%);
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    padding: 24px;
-    opacity: 0;
-    transition: opacity 0.4s ease;
-    pointer-events: none; // ให้คลิกทะลุไปที่ a-image ได้
-
-    .overlay-info {
-        transform: translateY(20px);
-        transition: transform 0.4s ease;
-        h3 {
-            color: #fff;
-            margin: 0;
-            font-size: 1.1rem;
-        }
-        p {
-            color: $color-gold;
-            font-size: 0.8rem;
-            margin: 5px 0 0;
-        }
-    }
-
-    .expand-icon {
-        position: absolute;
-        top: 20px;
-        right: 20px;
-        color: #fff;
-        font-size: 1.2rem;
-        opacity: 0.5;
-    }
-}
-
 .lanna-divider-small {
     width: 100px;
     height: 2px;
@@ -268,9 +196,6 @@ const goBack = () => {
 }
 
 @media (max-width: 768px) {
-    .gallery-masonry {
-        columns: 2 150px;
-    }
     .gallery-hero {
         padding-top: 80px;
     }

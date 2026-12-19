@@ -1,125 +1,55 @@
 <script setup>
-import { storeToRefs } from 'pinia'
-import { Modal } from 'ant-design-vue'
-import {
-    ArrowLeftOutlined,
-    CalendarOutlined,
-    IdcardOutlined,
-    LoadingOutlined,
-    CheckCircleOutlined,
-    ClockCircleOutlined,
-    ExclamationCircleOutlined,
-    ExpandOutlined,
-    SafetyCertificateOutlined,
-    LockOutlined,
-    SyncOutlined,
-} from '@ant-design/icons-vue'
+import { IdcardOutlined, LoadingOutlined } from '@ant-design/icons-vue'
 
 definePageMeta({
     middleware: 'auth-user',
 })
 
-const router = useRouter()
 const authStore = useAuthStore()
-
-const { user } = storeToRefs(authStore)
-const userEmail = computed(() => user.value?.email || '')
 
 const {
     data: myTickets,
     pending,
+    error: ticketsError,
     refresh,
 } = await useFetch('/api/tickets/my-tickets', {
-    query: { email: userEmail },
-    watch: [userEmail],
-    immediate: !!userEmail.value,
+    headers: computed(() => ({ Authorization: `Bearer ${authStore.token}` })),
+    watch: [() => authStore.token],
+    immediate: !!authStore.token,
 })
 
-console.log(myTickets)
+const hasTickets = computed(() => myTickets.value?.some(order => order.tickets?.length))
 
-const goBack = () => router.push('/')
-
-const isQrModalOpen = ref(false)
-const selectedTicket = ref(null)
-
-const handleTicketClick = (ticket) => {
-    console.log(ticket)
-    if (ticket.is_used) return
-
-    Modal.confirm({
-        title: h('div', { class: 'modal-title-celestial' }, [
-            h(SafetyCertificateOutlined, { class: 'modal-icon-gold' }),
-            h('span', 'Reveal Celestial Pass'),
-        ]),
-        content: h('div', { class: 'modal-content-lanna' }, [
-            h('p', { class: 'highlight-text' }, 'Ready to enter the festival?'),
-            h(
-                'p',
-                'Your digital passage will be generated. Please note that each QR code can be scanned only once at the sanctuary entrance.'
-            ),
-        ]),
-        // สไตล์ปุ่มแบบ Custom
-        okText: 'REVEAL PASS',
-        cancelText: 'MAYBE LATER',
-        centered: true,
-        width: 450,
-        okButtonProps: {
-            class: 'btn-gold-celestial',
-            style: 'background: #d4af37; border: none; color: #001529; font-weight: 800; border-radius: 8px; height: 40px; letter-spacing: 1px;',
-        },
-        cancelButtonProps: {
-            style: 'border: 1px solid rgba(212, 175, 55, 0.3); color: #d4af37; background: transparent; border-radius: 8px; height: 40px;',
-        },
-        // ใช้ wrapClassName เพื่อใส่ CSS เฉพาะจุด
-        wrapClassName: 'celestial-confirm-modal',
-        onOk() {
-            selectedTicket.value = ticket
-            isQrModalOpen.value = true
-        },
-    })
-}
+const passDialog = ref(null)
 </script>
 
 <template>
     <div class="ticket-page">
-        <section class="ticket-hero">
-            <div class="sky-bg">
-                <div v-for="i in 20" :key="'gs' + i" class="star-static"></div>
-            </div>
-
-            <div class="header-content">
-                <a-button type="link" class="back-btn" @click="goBack"> <ArrowLeftOutlined /> BACK TO HOME </a-button>
-                <div class="title-wrap">
-                    <span class="sub-label">YOUR FESTIVAL PASSAGE</span>
-                    <h1 class="ticket-title">Celestial <span class="gold-text">Passes</span></h1>
-                </div>
-                <div class="lanna-divider-small"></div>
-            </div>
-        </section>
+        <TicketPageHero label="YOUR FESTIVAL PASSAGE" title="Celestial" accent="Passes" />
 
         <main class="ticket-container">
-            <div v-if="pending" class="state-container">
+            <div v-if="pending || !authStore.token" class="state-container" role="status">
                 <a-spin :indicator="h(LoadingOutlined, { style: 'font-size: 45px; color: #d4af37' })" />
                 <p class="mt-4 pulse-text">Reading the constellations...</p>
             </div>
 
-            <div v-else-if="!myTickets || myTickets.length === 0" class="state-container">
-                <div class="empty-card">
-                    <div class="icon-circle">
-                        <ExclamationCircleOutlined class="empty-icon" />
-                    </div>
-                    <h3>No Passage Found</h3>
-                    <p>It seems you haven't secured your place in the festival yet.</p>
-                    <NuxtLink to="/tickets">
-                        <a-button type="primary" class="gold-btn mt-6">EXPLORE TICKETS</a-button>
-                    </NuxtLink>
-                </div>
+            <div v-else-if="ticketsError" class="state-container">
+                <a-alert type="error" show-icon message="Unable to load your tickets">
+                    <template #action><a-button @click="refresh()">Try again</a-button></template>
+                </a-alert>
             </div>
+            <section v-else-if="!hasTickets" class="empty-card" aria-labelledby="empty-passes-title">
+                <div class="empty-icon" aria-hidden="true"><IdcardOutlined /></div>
+                <h2 id="empty-passes-title">No passes yet</h2>
+                <p>Tickets linked to this account will appear here.</p>
+                <a-button class="empty-action" @click="navigateTo('/tickets')">EXPLORE TICKETS</a-button>
+                <p class="empty-help">Already bought a ticket? <NuxtLink to="/support">Contact support</NuxtLink> for help linking your order.</p>
+            </section>
 
             <div v-else class="ticket-masonry">
                 <template v-for="order in myTickets" :key="order.id">
-                    <div v-for="ticket in order.tickets" :key="ticket.ticket_code" class="masonry-item">
-                        <ticket-card-my-order :ticket="ticket" :order="order" @on-click="handleTicketClick" />
+                    <div v-for="ticket in order.tickets" :key="ticket.issued_ticket_id" class="masonry-item">
+                        <ticket-card-my-order :ticket="ticket" :order="order" @on-click="passDialog?.open($event)" />
                     </div>
                 </template>
             </div>
@@ -130,61 +60,11 @@ const handleTicketClick = (ticket) => {
             <p>Capturing the spirit of Lanna heritage through the lens.</p>
         </footer>
 
-        <a-modal
-            v-model:open="isQrModalOpen"
-            :footer="null"
-            centered
-            class="celestial-qr-modal"
-            :closable="true"
-            :maskClosable="false"
-            :width="450"
-        >
-            <div v-if="selectedTicket" class="modal-body-content">
-                <div class="modal-top-accent"></div>
-
-                <div class="modal-header-lanna">
-                    <div class="divine-symbol">✦</div>
-                    <span class="modal-sub">OFFICIAL ENTRY PASSAGE</span>
-                    <h2 class="modal-title-main">{{ selectedTicket.ticket_name }}</h2>
-                    <div class="lanna-divider-gold"></div>
-                </div>
-
-                <div class="modal-qr-section">
-                    <div class="qr-frame">
-                        <div class="corner tl"></div>
-                        <div class="corner tr"></div>
-                        <div class="corner bl"></div>
-                        <div class="corner br"></div>
-
-                        <div class="qr-wrapper">
-                            <img
-                                :src="`https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${selectedTicket.ticket_code}`"
-                                alt="Festival QR Pass"
-                            />
-                        </div>
-                    </div>
-                </div>
-
-                <div class="modal-info-section">
-                    <div class="hash-label">UNIQUE PASSCODE</div>
-                    <div class="modal-ticket-hash">{{ selectedTicket.ticket_code }}</div>
-
-                    <div class="instruction-box">
-                        <SafetyCertificateOutlined />
-                        <span class="modal-instruction">Present this QR at the festival entrance gate.</span>
-                    </div>
-                </div>
-
-                <div class="modal-footer-decor">
-                    <span>CELESTIAL LANNA FEST 2026</span>
-                </div>
-            </div>
-        </a-modal>
+        <TicketPassDialog ref="passDialog" @used="refresh()" />
     </div>
 </template>
 
 <style lang="scss" scoped>
-@use 'sass:math';
 
 // ดึงตัวแปรและโครงสร้าง CSS จาก ticket มาใช้ทั้งหมด
 .ticket-page {
@@ -192,6 +72,29 @@ const handleTicketClick = (ticket) => {
     min-height: 100vh;
     color: #fff;
     padding-bottom: 60px;
+}
+
+.state-container { text-align: center; }
+.empty-card {
+    max-width: 560px; margin: 0 auto; padding: clamp(24px, 6vw, 44px);
+    text-align: center; border: 1px solid rgba($color-gold, .28); border-radius: 24px;
+    background: linear-gradient(145deg, rgba($color-gold, .08), rgba(#fff, .025));
+    box-shadow: 0 16px 40px rgba(#020617, .35);
+    h2 { color: #fff; font-size: clamp(1.6rem, 4vw, 2.1rem); margin: 16px 0 8px; }
+    p { color: #cbd5e1; margin: 0; }
+    .empty-help { margin-top: 18px; }
+    .empty-help a { color: $color-gold; text-decoration: underline; text-underline-offset: 3px; }
+}
+.empty-icon {
+    display: grid; place-items: center; width: 60px; height: 60px; margin: auto;
+    border: 1px solid rgba($color-gold, .4); border-radius: 50%;
+    color: $color-gold; background: rgba($color-gold, .08); font-size: 25px;
+}
+.empty-action {
+    margin-top: 24px; min-height: 44px; height: auto; white-space: normal;
+    background: $color-night; color: $color-gold; border-color: $color-gold;
+    font-weight: 800; letter-spacing: 1px;
+    &:not(:disabled):hover { background: $color-gold; color: $color-night; border-color: $color-gold; }
 }
 
 // Grid Layout ของ ticket
@@ -204,84 +107,13 @@ const handleTicketClick = (ticket) => {
     }
 }
 
-// --- HEADER STYLE (จาก ticket) ---
-.ticket-hero {
-    padding: 120px 24px 60px;
-    text-align: center;
-    position: relative;
-    overflow: hidden;
-    background: linear-gradient(to bottom, $color-deep-purple 0%, $color-night-blue 100%);
-    .header-content {
-        position: relative;
-        z-index: 10;
-    }
-    .back-btn {
-        color: $color-gold;
-        letter-spacing: 2px;
-        font-weight: 600;
-        margin-bottom: 40px;
-        &:hover {
-            opacity: 0.7;
-            transform: translateX(-5px);
-        }
-    }
-    .ticket-title {
-        font-family: 'Playfair Display', serif;
-        font-size: clamp(2.5rem, 8vw, 4.5rem);
-        margin: 10px 0;
-        .gold-text {
-            color: $color-gold;
-            font-style: italic;
-        }
-    }
-}
-
-.sky-bg {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    .star-static {
-        position: absolute;
-        background: #fff;
-        border-radius: 50%;
-        opacity: 0.3;
-        width: 2px;
-        height: 2px;
-        @for $i from 1 through 20 {
-            &:nth-child(#{$i}) {
-                top: math.random(100) * 1%;
-                left: math.random(100) * 1%;
-            }
-        }
-    }
-}
-
 .ticket-container {
-    max-width: 1100px;
+    max-width: 1200px;
     margin: 0 auto;
     padding: 24px;
 }
 
 // --- DIVIDERS & FOOTER (จาก ticket) ---
-.lanna-divider-small {
-    width: 100px;
-    height: 2px;
-    background: $color-gold;
-    margin: 30px auto;
-    position: relative;
-    &::after {
-        content: '✦';
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        background: $color-night-blue;
-        padding: 0 10px;
-        color: $color-gold;
-    }
-}
 .lanna-divider {
     height: 1px;
     width: 100%;
@@ -406,166 +238,6 @@ const handleTicketClick = (ticket) => {
 @media (max-width: 768px) {
     .ticket-masonry {
         columns: 1;
-    }
-}
-</style>
-
-<style lang="scss">
-// Modal
-.celestial-qr-modal {
-    & .ant-modal-content {
-        background: #001c36;
-        border: 1px solid rgba($color-gold, 0.3);
-        border-radius: 32px;
-        padding: 0;
-        overflow: hidden;
-        box-shadow: 0 25px 50px rgba(0, 0, 0, 0.8);
-    }
-
-    & .ant-modal-close {
-        color: rgba($color-gold, 0.5);
-        &:hover {
-            color: $color-gold;
-        }
-    }
-
-    .modal-body-content {
-        position: relative;
-        text-align: center;
-        padding: 40px 30px;
-    }
-
-    .modal-top-accent {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 8px;
-        background: linear-gradient(90deg, transparent, $color-gold, transparent);
-    }
-
-    .modal-header-lanna {
-        margin-bottom: 30px;
-        .divine-symbol {
-            color: $color-gold;
-            font-size: 1.2rem;
-            margin-bottom: 10px;
-        }
-        .modal-sub {
-            display: block;
-            font-size: 0.65rem;
-            letter-spacing: 3px;
-            color: rgba($color-gold, 0.7);
-            font-weight: 700;
-        }
-        .modal-title-main {
-            font-family: 'Playfair Display', serif;
-            font-size: 1.8rem;
-            color: #fff;
-            margin: 10px 0;
-        }
-        .lanna-divider-gold {
-            width: 60px;
-            height: 1px;
-            background: rgba($color-gold, 0.4);
-            margin: 0 auto;
-        }
-    }
-
-    // --- QR Section with Corners ---
-    .modal-qr-section {
-        display: flex;
-        justify-content: center;
-        margin-bottom: 30px;
-        .qr-frame {
-            position: relative;
-            padding: 15px;
-            background: rgba(255, 255, 255, 0.03);
-            border-radius: 24px;
-            .corner {
-                position: absolute;
-                width: 15px;
-                height: 15px;
-                border: 2px solid $color-gold;
-                &.tl {
-                    top: 0;
-                    left: 0;
-                    border-right: 0;
-                    border-bottom: 0;
-                    border-top-left-radius: 12px;
-                }
-                &.tr {
-                    top: 0;
-                    right: 0;
-                    border-left: 0;
-                    border-bottom: 0;
-                    border-top-right-radius: 12px;
-                }
-                &.bl {
-                    bottom: 0;
-                    left: 0;
-                    border-right: 0;
-                    border-top: 0;
-                    border-bottom-left-radius: 12px;
-                }
-                &.br {
-                    bottom: 0;
-                    right: 0;
-                    border-left: 0;
-                    border-top: 0;
-                    border-bottom-right-radius: 12px;
-                }
-            }
-        }
-        .qr-wrapper {
-            background: #fff;
-            padding: 12px;
-            border-radius: 12px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
-            img {
-                width: 220px;
-                height: 220px;
-                display: block;
-            }
-        }
-    }
-
-    .modal-info-section {
-        .hash-label {
-            font-size: 0.6rem;
-            color: rgba($color-gold, 0.6);
-            letter-spacing: 2px;
-        }
-        .modal-ticket-hash {
-            font-family: 'Courier New', monospace;
-            font-size: 1.2rem;
-            color: #fff;
-            font-weight: bold;
-            letter-spacing: 4px;
-            margin: 8px 0 25px;
-        }
-        .instruction-box {
-            background: rgba($color-gold, 0.05);
-            border: 1px solid rgba($color-gold, 0.1);
-            padding: 12px 20px;
-            border-radius: 50px;
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            color: rgba(255, 255, 255, 0.7);
-            font-size: 0.75rem;
-            .anticon {
-                color: $color-gold;
-                font-size: 1rem;
-            }
-        }
-    }
-
-    .modal-footer-decor {
-        margin-top: 40px;
-        font-size: 0.55rem;
-        letter-spacing: 4px;
-        color: rgba($color-gold, 0.3);
     }
 }
 </style>

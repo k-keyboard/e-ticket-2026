@@ -2,6 +2,7 @@ import nodemailer from 'nodemailer'
 import crypto from 'crypto'
 
 export default defineEventHandler(async (event) => {
+    await limitAccountAction(event, 'registration')
     const body = await readBody(event)
     const { email, role } = body
 
@@ -17,7 +18,7 @@ export default defineEventHandler(async (event) => {
         const [existing]: any = await db.query('SELECT id, status FROM users WHERE email = ?', [email])
 
         if (existing.length > 0) {
-            if (existing[0].status === 'active') {
+            if (existing[0].status !== 'pending') {
                 throw createError({
                     statusCode: 400,
                     statusMessage: 'This email is already registered and active.'

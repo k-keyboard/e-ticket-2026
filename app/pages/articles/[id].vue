@@ -28,7 +28,7 @@ const displayImages = computed(() => {
 
 // 4. Meta SEO (จัดการหลังจากได้ข้อมูล)
 useHead({
-    title: () => `${article.value?.title || 'กำลังโหลด...'} | Lanna Chronicles`,
+    title: () => `${article.value?.title || 'Article'} | Lanna Chronicles`,
     meta: [
         { name: 'description', content: () => article.value?.meta_description || '' },
         { property: 'og:title', content: () => article.value?.title },
@@ -40,7 +40,7 @@ useHead({
 const copyLink = () => {
     if (process.client) {
         navigator.clipboard.writeText(window.location.href)
-        message.success('คัดลอกลิงก์เรียบร้อยแล้ว')
+        message.success('Link copied.')
     }
 }
 
@@ -53,13 +53,13 @@ const shareToFacebook = () => {
 <template>
     <div class="article-detail-page">
         <div v-if="pending" class="state-container">
-            <a-spin size="large" tip="กำลังเปิดหอจดหมายเหตุ..." />
+            <a-spin size="large" tip="Loading article…" />
         </div>
 
         <div v-else-if="error || !article" class="state-container">
-            <a-empty description="ไม่พบเนื้อหาบทความที่คุณต้องการ" />
+            <a-empty description="Article not found" />
             <NuxtLink to="/articles" class="mt-4">
-                <a-button type="primary">กลับสู่หน้าบทความ</a-button>
+                <a-button type="primary">Back to articles</a-button>
             </NuxtLink>
         </div>
 

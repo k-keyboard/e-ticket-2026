@@ -7,10 +7,12 @@ import {
 } from '@ant-design/icons-vue'
 import { message } from 'ant-design-vue'
 
-definePageMeta({ layout: 'admin' })
+definePageMeta({ layout: 'admin', key: route => route.path })
 
 const route = useRoute()
+const auth = useAuthStore()
 const articleId = route.params.id
+let editorOpenedAt = 0
 
 const formState = reactive({
     title: '',
@@ -55,7 +57,10 @@ const fetchArticle = async () => {
     }
 }
 
-onMounted(fetchArticle)
+onMounted(() => {
+    editorOpenedAt = performance.now()
+    void fetchArticle()
+})
 
 // 2. ฟังก์ชันอัปเดตข้อมูล
 const handleUpdate = async () => {
@@ -68,6 +73,8 @@ const handleUpdate = async () => {
     
     // ใส่ข้อมูลข้อความ
     Object.keys(formState).forEach((key) => body.append(key, formState[key]))
+    const openSeconds = Math.floor((performance.now() - editorOpenedAt) / 1000)
+    if (openSeconds <= 86400) body.append('editor_open_seconds', String(openSeconds))
     
     // ใส่รูปภาพใหม่ (ถ้ามีการเพิ่ม)
     fileList.value.forEach((file) => {
@@ -75,7 +82,7 @@ const handleUpdate = async () => {
     })
 
     try {
-        await $fetch(`/api/articles/${articleId}`, { method: 'PUT', body })
+        await $fetch(`/api/articles/${articleId}`, { method: 'PUT', body, headers: { Authorization: `Bearer ${auth.token}` } })
         message.success('บันทึกการแก้ไขเรียบร้อยแล้ว')
         navigateTo('/admin/articles')
     } catch (e) {

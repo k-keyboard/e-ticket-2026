@@ -16,19 +16,20 @@ useHead({ title: 'จัดการบทความ | Lanna Admin' })
 
 // 2. Data Fetching
 const { data: articles, pending, refresh } = await useFetch('/api/articles')
+const auth = useAuthStore()
 
 // 3. Delete Logic
 const handleDelete = (id) => {
     Modal.confirm({
         title: 'ยืนยันการลบบทความ?',
-        content: 'ข้อมูลบทความและรูปภาพประกอบจะถูกลบถาวร ไม่สามารถกู้คืนได้',
+        content: 'ข้อมูลบทความและรายการรูปประกอบจะถูกลบจากระบบ ไม่สามารถกู้คืนได้จากหน้านี้',
         okText: 'ลบข้อมูล',
         okType: 'danger',
         cancelText: 'ยกเลิก',
         centered: true,
         onOk: async () => {
             try {
-                await $fetch(`/api/articles/${id}`, { method: 'DELETE' })
+                await $fetch(`/api/articles/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${auth.token}` } })
                 message.success('ลบบทความเรียบร้อยแล้ว')
                 refresh()
             } catch (e) {

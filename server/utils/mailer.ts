@@ -1,8 +1,14 @@
 import nodemailer from 'nodemailer'
+import { escapeTicketHtml } from './ticketMetadata'
+import { formatEventDates } from '../../shared/eventEdition'
 
 export const sendTicketEmail = async (to: string, ticketData: {
     orderId: string | number,
     customerName: string,
+    eventYear?: number | null,
+    eventName?: string | null,
+    startsOn?: string | null,
+    endsOn?: string | null,
 }) => {
     const transporter = nodemailer.createTransport({
         host: process.env.SMTP_HOST,
@@ -60,7 +66,7 @@ export const sendTicketEmail = async (to: string, ticketData: {
                                     YI PENG LANNA
                                 </h1>
                                 <div style="color: #d4af37; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; margin-bottom: 25px;">
-                                    Experience 2026
+                                    Experience${ticketData.eventYear ? ` ${ticketData.eventYear}` : ''}
                                 </div>
                             </td>
                         </tr>
@@ -86,11 +92,11 @@ export const sendTicketEmail = async (to: string, ticketData: {
                                     </tr>
                                     <tr>
                                         <td class="info-label" style="color: #d4af37; font-weight: bold; font-size: 14px;">Attendee:</td>
-                                        <td class="info-value" style="color: #ffffff; font-size: 14px;">${ticketData.customerName}</td>
+                                        <td class="info-value" style="color: #ffffff; font-size: 14px;">${escapeTicketHtml(ticketData.customerName)}</td>
                                     </tr>
                                     <tr>
-                                        <td class="info-label" style="color: #d4af37; font-weight: bold; font-size: 14px;">Date:</td>
-                                        <td class="info-value" style="color: #ffffff; font-size: 14px;">Nov 24 - 25, 2026</td>
+                                        <td class="info-label" width="90" style="color: #d4af37; font-weight: bold; font-size: 14px;">Event:</td>
+                                        <td class="info-value" style="color: #ffffff; font-size: 14px;">${escapeTicketHtml(ticketData.eventName || 'Yi Peng')}${ticketData.eventYear ? ` ${ticketData.eventYear}` : ''}<br>${formatEventDates(ticketData.startsOn, ticketData.endsOn)}</td>
                                     </tr>
                                 </table>
                             </td>
@@ -117,7 +123,7 @@ export const sendTicketEmail = async (to: string, ticketData: {
 
                         <tr>
                             <td class="footer" style="color: rgba(255, 255, 255, 0.3); font-size: 11px; font-style: italic; margin-top: 30px; border-top: 1px solid rgba(255, 255, 255, 0.05); padding-top: 25px;">
-                                © 2026 The Spirit of Lanna Chronicles.<br>
+                                The Spirit of Lanna Chronicles.<br>
                                 Chiang Mai, Thailand.
                             </td>
                         </tr>

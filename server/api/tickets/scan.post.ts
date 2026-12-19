@@ -1,4 +1,9 @@
+import type { ResultSetHeader } from 'mysql2/promise'
+import { withAdminAuditTransaction, writeAdminAudit } from '../../utils/adminAudit'
+
 export default defineEventHandler(async (event) => {
+    const actor = await requireAccountAdmin(event)
+    setResponseHeader(event, 'Cache-Control', 'no-store')
     const { ticket_code, action } = await readBody(event)
 
     try {
@@ -7,10 +12,10 @@ export default defineEventHandler(async (event) => {
             SELECT 
                 ot.id, ot.ticket_code, ot.is_used, ot.scanned_at,
                 o.customer_name, o.customer_email, o.payment_status,
-                t.name as ticket_name
+                COALESCE(ot.ticket_name_snapshot, t.name, 'Ticket') as ticket_name
             FROM order_tickets ot
             JOIN orders o ON ot.order_id = o.id
-            JOIN tickets t ON ot.ticket_id = t.id
+            LEFT JOIN tickets t ON ot.ticket_id = t.id
             WHERE ot.ticket_code = ?
         `, [ticket_code])
 
@@ -31,11 +36,15 @@ export default defineEventHandler(async (event) => {
             }
 
             // บันทึกเวลาปัจจุบันลงในคอลัมน์ scanned_at ที่คุณเพิ่งสร้าง
-            await db.query(`
+            await withAdminAuditTransaction(db, async connection => {
+            const [result] = await connection.query<ResultSetHeader>(`
                 UPDATE order_tickets 
                 SET is_used = 1, scanned_at = NOW() 
-                WHERE id = ?
+                WHERE id = ? AND is_used = 0
             `, [ticket.id])
+            if (!result.affectedRows) throw createError({ statusCode: 409, message: 'ตั๋วนี้ถูกใช้งานไปแล้ว' })
+            await writeAdminAudit(connection, actor, { action: 'ticket_checked_in', targetId: ticket.id })
+            })
 
             return { success: true, message: 'เช็คอินสำเร็จ' }
         }

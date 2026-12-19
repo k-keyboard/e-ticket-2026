@@ -1,4 +1,7 @@
+import { writeAdminAudit } from '../../utils/adminAudit'
+
 export default defineEventHandler(async (event) => {
+  const actor = await requireAccountAdmin(event)
   const { orderId } = await readBody(event)
 
   if (!orderId) {
@@ -8,7 +11,9 @@ export default defineEventHandler(async (event) => {
   try {
       // ดึงข้อมูลคำสั่งซื้อพร้อมรหัสตั๋วจาก Database
       const [rows] = await db.query(`
-          SELECT o.customer_name, o.customer_email, ot.ticket_code 
+          SELECT o.customer_name, o.customer_email, ot.ticket_code, ot.event_year, ot.event_name_snapshot,
+                 DATE_FORMAT(ot.event_starts_on, '%Y-%m-%d') AS event_starts_on,
+                 DATE_FORMAT(ot.event_ends_on, '%Y-%m-%d') AS event_ends_on
           FROM orders o
           JOIN order_tickets ot ON o.id = ot.order_id
           WHERE o.id = ?
@@ -21,12 +26,19 @@ export default defineEventHandler(async (event) => {
       }
 
       // เรียกใช้ Mailer Utility ที่เราสร้างไว้ (Celestial Lanna Template)
-      await sendTicketEmail(order.customer_email, {
-          customerName: order.customer_name,
-          orderId: order.ticket_code
-      })
+      for (const ticket of rows as any[]) {
+          await sendTicketEmail(ticket.customer_email, {
+              customerName: ticket.customer_name,
+              orderId: ticket.ticket_code,
+              eventYear: ticket.event_year,
+              eventName: ticket.event_name_snapshot,
+              startsOn: ticket.event_starts_on,
+              endsOn: ticket.event_ends_on,
+          })
+      }
 
-      return { 
+      await writeAdminAudit(db, actor, { action: 'order_email_resent', targetId: String(orderId), details: { changes: [{ label: 'จำนวนอีเมล', after: (rows as any[]).length }] } })
+      return {
           success: true, 
           message: 'Email has been resent' 
       }

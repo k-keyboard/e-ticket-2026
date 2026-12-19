@@ -40,7 +40,7 @@ const handleAccept = () => {
                 <div class="policy-item">
                     <h3><SafetyCertificateOutlined /> 1. Data Controller</h3>
                     <p>
-                        Controlled by <strong>Takra Co., Ltd. (บจก. ตะกร้า)</strong>. We protect your data under the
+                        Controlled by <strong>Takra Co., Ltd.</strong>. We protect your data under the
                         Thailand PDPA regulations.
                     </p>
                 </div>

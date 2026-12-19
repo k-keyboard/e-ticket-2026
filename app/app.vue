@@ -7,21 +7,21 @@ import {
     CheckCircleOutlined,
 } from '@ant-design/icons-vue'
 
-// --- 1. Dynamic Year ---
-const currentYear = new Date().getFullYear()
+// --- 1. Selected sales edition ---
+const { data: selectedEvent } = await useFetch('/api/event-editions/selected', { key: 'selected-sales-event' })
+const eventYear = computed(() => selectedEvent.value?.event_year)
 
 // --- 2. SEO Setup ---
 useSeoMeta({
-    title: `Yi Peng Lanna Ticket ${currentYear} - The Golden Passage`,
-    ogTitle: `Yi Peng Lanna Ticket - ${currentYear} Chiang Mai`,
-    description: `Experience the magic of Yi Peng Festival ${currentYear}. Secure your golden passage now.`,
+    title: 'Yi Peng Chiang Mai Fest',
+    ogTitle: 'Yi Peng Chiang Mai Fest',
+    description: () => `Experience the magic of Yi Peng Festival${eventYear.value ? ` ${eventYear.value}` : ''}. Secure your golden passage now.`,
     ogImage: '/logo.png',
 })
 
 // --- 3. States ---
 const showBanner = ref(false)
-const showCookieConsent = ref(false)
-const isPrivacyVisible = ref(false)
+const showCookieConsent = useState('cookie-consent-visible', () => false)
 const isIOS = ref(false)
 const isMacSafari = ref(false)
 const deferredPrompt = ref(null)
@@ -30,7 +30,6 @@ const deferredPrompt = ref(null)
 const acceptCookies = () => {
     localStorage.setItem('cookie_consent_accepted', 'true')
     showCookieConsent.value = false
-    isPrivacyVisible.value = false
 }
 
 const declineCookies = () => {
@@ -99,7 +98,7 @@ onMounted(() => {
                             <div class="banner-content">
                                 <div class="app-icon"><img src="/pwa-192x192.png" alt="App Logo" /></div>
                                 <div class="text-group">
-                                    <h3>Install Yi Peng App {{ currentYear }}</h3>
+                                    <h3>Install Yi Peng App<span v-if="eventYear">{{ ` ${eventYear}` }}</span></h3>
                                     <p v-if="isIOS">
                                         Tap <ExportOutlined class="gold-icon" /> then
                                         <strong>"Add to Home Screen"</strong>
@@ -123,10 +122,8 @@ onMounted(() => {
                                 <span class="cookie-icon"><CheckCircleOutlined /></span>
                                 <div class="cookie-text">
                                     <p>
-                                        We use cookies to enhance your experience in {{ currentYear }}.
-                                        <span @click="isPrivacyVisible = true" class="gold-link" style="cursor: pointer"
-                                            >Privacy Policy</span
-                                        >
+                                        We use cookies to enhance your experience.
+                                        <NuxtLink to="/privacy-policy" class="gold-link">Privacy Policy</NuxtLink>
                                     </p>
                                 </div>
                                 <div class="cookie-btns">
@@ -136,8 +133,6 @@ onMounted(() => {
                             </div>
                         </div>
                     </Transition>
-
-                    <PrivacyModal v-model:open="isPrivacyVisible" @accept="acceptCookies" />
                 </ClientOnly>
             </div>
         </NuxtLayout>
@@ -258,6 +253,11 @@ onMounted(() => {
                 .gold-link {
                     color: #d4af37;
                     text-decoration: underline;
+
+                    &:focus-visible {
+                        outline: 2px solid #d4af37;
+                        outline-offset: 2px;
+                    }
                 }
             }
         }

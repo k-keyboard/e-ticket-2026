@@ -1,19 +1,21 @@
 <script setup>
 import { storeToRefs } from 'pinia'
-import { UserOutlined, LogoutOutlined, AuditOutlined, DownOutlined, HomeOutlined } from '@ant-design/icons-vue'
+import { UserOutlined, LogoutOutlined, AuditOutlined, DownOutlined, HomeOutlined, DashboardOutlined } from '@ant-design/icons-vue'
 import GoogleTranslateSelect from '@google-translate-select/vue3'
+import { canShowAdminShortcut } from '~/utils/adminShortcut'
 
 
 const authStore = useAuthStore()
+const { data: selectedEvent } = useNuxtData('selected-sales-event')
 const { isLoggedIn, user } = storeToRefs(authStore)
+const showCookieConsent = useState('cookie-consent-visible', () => false)
+useHead({ htmlAttrs: { lang: 'en' } })
+const showAdminShortcut = computed(() => canShowAdminShortcut(isLoggedIn.value, user.value?.role))
 
 const userInitial = computed(() => user.value?.email?.charAt(0).toUpperCase() || 'U')
 const displayName = computed(() => (user.value?.email ? user.value.email.split('@')[0] : 'Guest'))
 
-const handleLogout = () => {
-    authStore.clearAuth()
-    navigateTo('/login')
-}
+const handleLogout = useAccountLogout()
 
 const handleGoogleTranslateSelect = (language) => {
     console.log(language)
@@ -28,7 +30,7 @@ const handleGoogleTranslateSelect = (language) => {
                     <NuxtLink to="/" class="logo-link">
                         <div class="brand-text">
                             <span class="small-brand">CHIANG MAI</span>
-                            <span class="main-brand">YI PENG <span class="gold-accent">2026</span></span>
+                            <span class="main-brand">YI PENG<span v-if="selectedEvent" class="gold-accent">{{ ` ${selectedEvent.event_year}` }}</span></span>
                         </div>
                     </NuxtLink>
                 </div>
@@ -69,11 +71,12 @@ const handleGoogleTranslateSelect = (language) => {
                                         <a-avatar class="large-avatar">{{ userInitial }}</a-avatar>
                                         <div class="info">
                                             <div class="name">{{ displayName }}</div>
-                                            <div class="role-tag">{{ user?.role || 'Member' }}</div>
+                                            <div v-if="showAdminShortcut" class="role-tag">{{ user?.role }}</div>
                                         </div>
                                     </div>
                                     <div class="divider"></div>
                                     <nav class="popover-nav">
+                                        <NuxtLink :to="showAdminShortcut ? '/admin/account' : '/account'" class="nav-item"><UserOutlined /> <span>My Account</span></NuxtLink>
                                         <NuxtLink to="/" class="nav-item">
                                             <HomeOutlined /> <span>Home</span>
                                         </NuxtLink>
@@ -94,7 +97,7 @@ const handleGoogleTranslateSelect = (language) => {
                                 <a-avatar class="user-avatar">{{ userInitial }}</a-avatar>
                                 <div class="user-info-text">
                                     <span class="username">{{ displayName }}</span>
-                                    <span class="user-role">{{ user?.role || 'Member' }}</span>
+                                    <span v-if="showAdminShortcut" class="user-role">{{ user?.role }}</span>
                                 </div>
                                 <DownOutlined class="icon-arrow" />
                             </div>
@@ -111,13 +114,27 @@ const handleGoogleTranslateSelect = (language) => {
             <div class="page-wrapper"><slot /></div>
         </a-layout-content>
 
-        <a-layout-footer class="custom-footer">
+        <a-layout-footer :class="['custom-footer', { 'has-admin-shortcut': showAdminShortcut }]">
             <div class="footer-container">
                 <div class="footer-line"></div>
+                <nav class="footer-policy-links" aria-label="Help and policies">
+                    <NuxtLink to="/support">Support</NuxtLink>
+                    <NuxtLink to="/faq">FAQ</NuxtLink>
+                    <NuxtLink to="/privacy-policy">Privacy Policy</NuxtLink>
+                    <NuxtLink to="/terms-of-service">Terms of Service</NuxtLink>
+                    <NuxtLink to="/terms-of-service#refund-policy">Refund Policy</NuxtLink>
+                </nav>
+                <p class="footer-text">Operated by TAKRA CO., LTD.</p>
                 <p class="footer-text">CHIANG MAI HERITAGE &bull; YI PENG FESTIVAL</p>
-                <p class="copyright">© 2026 Created with Passion</p>
+                <p class="copyright">© TAKRA CO., LTD.</p>
             </div>
         </a-layout-footer>
+        <ClientOnly>
+            <NuxtLink v-if="showAdminShortcut && !showCookieConsent" to="/admin" class="admin-shortcut" aria-label="Open admin dashboard" title="Open admin dashboard">
+                <DashboardOutlined aria-hidden="true" />
+                <span>Admin</span>
+            </NuxtLink>
+        </ClientOnly>
     </a-layout>
 </template>
 
@@ -126,6 +143,38 @@ const handleGoogleTranslateSelect = (language) => {
 
 $color-gold: #d4af37;
 $night: #020617;
+
+.admin-shortcut {
+    position: fixed;
+    right: calc(20px + env(safe-area-inset-right, 0px));
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    z-index: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 0 20px;
+    border-radius: 28px;
+    border: 1px solid rgba($color-gold, .7);
+    background: #0f172a;
+    color: $color-gold;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .35);
+    transition: background .2s, color .2s;
+    &:hover { background: $color-gold; color: $night; }
+    &:focus-visible { outline: 3px solid $color-gold; outline-offset: 4px; }
+}
+.custom-footer.has-admin-shortcut { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 600px) {
+    .admin-shortcut { right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); padding-inline: 16px; }
+}
+
+.footer-policy-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 24px; margin: 24px 0; }
+.footer-policy-links a { color: #e5c46b; }
+.footer-policy-links a:focus-visible { outline: 2px solid #e5c46b; outline-offset: 4px; }
 
 .main-layout {
     min-height: 100vh;
@@ -315,7 +364,6 @@ $night: #020617;
         border: 1px solid rgba(212, 175, 55, 0.3);
         box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 10px 10px -5px rgba(0, 0, 0, 0.4);
         overflow: hidden;
-        animation: popoverFade 0.2s ease-out;
 
         .user-profile-header {
             padding: 20px;
@@ -412,17 +460,6 @@ $night: #020617;
                 }
             }
         }
-    }
-}
-
-@keyframes popoverFade {
-    from {
-        opacity: 0;
-        transform: translateY(-10px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
     }
 }
 

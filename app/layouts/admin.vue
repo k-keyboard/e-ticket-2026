@@ -1,5 +1,6 @@
 <script setup>
 import {
+    QuestionCircleOutlined,
     DashboardOutlined,
     IdcardOutlined,
     UserOutlined,
@@ -12,9 +13,9 @@ import {
     MenuFoldOutlined,
     ProfileOutlined,
     ScanOutlined,
-    BellOutlined,
     CaretDownOutlined,
-    GlobalOutlined, // เพิ่มสำหรับการแสดงผลไอคอนหน้าเว็บหลัก
+    GlobalOutlined,
+    EnvironmentOutlined,
 } from '@ant-design/icons-vue'
 import { Grid } from 'ant-design-vue'
 import { storeToRefs } from 'pinia'
@@ -39,15 +40,22 @@ const selectedKeys = ref([])
 const menuItems = [
     { key: '1', icon: DashboardOutlined, label: 'Dashboard', path: '/admin' },
     { key: '2', icon: IdcardOutlined, label: 'จัดการตั๋ว', path: '/admin/tickets' },
+    { key: 'event-editions', icon: ScheduleOutlined, label: 'ปีงานและวันจัดงาน', path: '/admin/event-editions' },
+    { key: 'venues', icon: EnvironmentOutlined, label: 'สถานที่จัดงาน', path: '/admin/venues' },
     { key: '3', icon: ProfileOutlined, label: 'คำสั่งซื้อ', path: '/admin/orders' },
     { key: '4', icon: UserOutlined, label: 'จัดการผู้ใช้งาน', path: '/admin/users' },
     { key: '5', icon: ScheduleOutlined, label: 'จัดการกิจกรรม', path: '/admin/events' },
     { key: '6', icon: PictureOutlined, label: 'จัดการแกลอรี่', path: '/admin/gallery' },
     { key: '7', icon: FileTextOutlined, label: 'จัดการบทความ', path: '/admin/articles' },
+    { key: "faq", icon: QuestionCircleOutlined, label: "คำถามที่พบบ่อย", path: "/admin/faqs" },
+    { key: 'website-pages', icon: FileTextOutlined, label: 'หน้าเว็บไซต์และนโยบาย', path: '/admin/website-pages' },
 ]
+const visibleMenuItems = computed(() => user.value?.role === 'owner'
+    ? [...menuItems, { key: 'audit-logs', icon: FileTextOutlined, label: 'ประวัติกิจกรรม', path: '/admin/audit-logs' }]
+    : menuItems)
 
 watchEffect(() => {
-    const activeItem = menuItems.find(
+    const activeItem = visibleMenuItems.value.find(
         (item) => route.path === item.path || (item.path !== '/admin' && route.path.startsWith(item.path))
     )
     if (activeItem) selectedKeys.value = [activeItem.key]
@@ -59,10 +67,7 @@ const toggleMenu = () => {
     else drawerVisible.value = !drawerVisible.value
 }
 
-const handleLogout = () => {
-    authStore.clearAuth() // ล้างข้อมูลการล็อกอินใน Store และ Cookie
-    navigateTo('/login')
-}
+const handleLogout = useAccountLogout()
 </script>
 
 <template>
@@ -78,11 +83,11 @@ const handleLogout = () => {
             <div class="side-logo">
                 <div class="logo-box">
                     <span class="logo-icon">✦</span>
-                    <span v-if="!collapsed" class="logo-text">LANNA TICKET</span>
+                    <span v-if="!collapsed" class="logo-text">Yi Peng CM Admin</span>
                 </div>
             </div>
             <a-menu v-model:selectedKeys="selectedKeys" theme="dark" mode="inline" class="side-menu">
-                <a-menu-item v-for="item in menuItems" :key="item.key" @click="navigateTo(item.path)">
+                <a-menu-item v-for="item in visibleMenuItems" :key="item.key" @click="navigateTo(item.path)">
                     <template #icon><component :is="item.icon" /></template>
                     <span>{{ item.label }}</span>
                 </a-menu-item>
@@ -98,9 +103,9 @@ const handleLogout = () => {
             class="mobile-drawer"
             :body-style="{ padding: 0, backgroundColor: '#001529' }"
         >
-            <div class="drawer-logo">✦ LANNA TICKET</div>
+            <div class="drawer-logo">✦ Yi Peng CM Admin</div>
             <a-menu v-model:selectedKeys="selectedKeys" theme="dark" mode="inline">
-                <a-menu-item v-for="item in menuItems" :key="item.key" @click="navigateTo(item.path)">
+                <a-menu-item v-for="item in visibleMenuItems" :key="item.key" @click="navigateTo(item.path)">
                     <template #icon><component :is="item.icon" /></template>
                     <span>{{ item.label }}</span>
                 </a-menu-item>
@@ -122,24 +127,10 @@ const handleLogout = () => {
                 </div>
 
                 <div class="header-right">
-                    <div class="action-items" v-if="screens.sm">
-                        <!-- <a-tooltip title="การแจ้งเตือน">
-                            <div class="icon-btn">
-                                <a-badge
-                                    dot
-                                    :number-style="{ backgroundColor: '#c5a059', boxShadow: '0 0 0 1px #fff' }"
-                                >
-                                    <BellOutlined />
-                                </a-badge>
-                            </div>
-                        </a-tooltip> -->
-
-                        <!-- <a-tooltip title="ไปที่หน้าเว็บหลัก">
-                            <div class="icon-btn" @click="navigateTo('/')">
-                                <GlobalOutlined />
-                            </div>
-                        </a-tooltip> -->
-                    </div>
+                    <NuxtLink to="/" class="website-link" aria-label="กลับหน้าบ้าน">
+                        <GlobalOutlined aria-hidden="true" />
+                        <span>กลับหน้าบ้าน</span>
+                    </NuxtLink>
 
                     <div class="v-divider" v-if="screens.sm"></div>
 
@@ -173,6 +164,8 @@ const handleLogout = () => {
                                     ตั้งค่าบัญชี
                                 </a-menu-item>
                                 <a-menu-divider /> -->
+                                <a-menu-item key="account" @click="navigateTo('/admin/account')"><template #icon><UserOutlined /></template>ข้อมูลส่วนตัว</a-menu-item>
+                                <a-menu-divider />
                                 <a-menu-item key="logout" @click="handleLogout" class="logout-red">
                                     <template #icon><LogoutOutlined /></template>
                                     ออกจากระบบ
@@ -276,28 +269,32 @@ const handleLogout = () => {
             align-items: center;
             gap: 8px;
 
-            .action-items {
-                display: flex;
+            .website-link {
+                display: inline-flex;
                 align-items: center;
-                gap: 4px;
+                justify-content: center;
+                gap: 8px;
+                min-width: 44px;
+                min-height: 44px;
+                padding: 0 12px;
+                border: 1px solid #d9d9d9;
+                border-radius: 10px;
+                color: $color-night;
+                font-weight: 600;
+                line-height: 1.2;
+                white-space: nowrap;
+                text-decoration: none;
 
-                .icon-btn {
-                    width: 40px;
-                    height: 40px;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    font-size: 18px;
-                    color: #595959;
-                    border-radius: 10px;
-                    cursor: pointer;
-                    transition: all 0.2s;
-
-                    &:hover {
-                        background: #f5f5f5;
-                        color: $color-gold;
-                    }
+                &:hover, &:focus-visible {
+                    background: #fffbe6;
+                    border-color: $color-gold;
                 }
+
+                &:focus-visible {
+                    outline: 2px solid currentColor;
+                    outline-offset: 2px;
+                }
+
             }
 
             .v-divider {

@@ -1,0 +1,1 @@
+<template><PublicWebsitePage slug="privacy-policy" title="Privacy Policy" /></template>

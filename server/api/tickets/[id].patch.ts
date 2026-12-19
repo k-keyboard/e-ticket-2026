@@ -1,25 +1,50 @@
-export default defineEventHandler(async (event) => {
-  const id = getRouterParam(event, 'id')
-  const body = await readBody(event) // { stock_quantity, is_active }
+import type { RowDataPacket } from 'mysql2/promise'
+import { writeAdminAudit } from '../../utils/adminAudit'
 
-  try {
-    // กรณีถ้ามีการส่งมาเพื่อเปิดการขาย (is_active: 'active')
-    if (body.is_active === 'active') {
-      // 1. ปิดการขายตั๋วใบอื่นทั้งหมดก่อน (ทุกใบที่ id ไม่ตรงกับใบนี้)
-      await db.query(
-        "UPDATE tickets SET is_active = 'suspended' WHERE id != ?",
-        [id]
-      )
+export default defineEventHandler(async (event) => {
+    const actor = await requireAccountAdmin(event)
+    const id = Number(getRouterParam(event, 'id'))
+    const body = await readBody(event)
+    if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(body?.stock_quantity) ||
+        body.stock_quantity < 0 || !['active', 'suspended'].includes(body.is_active)) {
+        throw createError({ statusCode: 400, message: 'Invalid ticket status or stock' })
     }
 
-    // 2. อัปเดตข้อมูลตั๋วใบปัจจุบัน (รวมถึงจำนวน Stock)
-    await db.query(
-      'UPDATE tickets SET stock_quantity = ?, is_active = ? WHERE id = ?',
-      [body.stock_quantity, body.is_active, id]
-    )
-
-    return { message: 'Updated successfully and enforced single-active rule' }
-  } catch (error: any) {
-    throw createError({ statusCode: 500, message: error.message })
-  }
+    const connection = await db.getConnection()
+    try {
+        await connection.beginTransaction()
+        const [tickets] = await connection.query<RowDataPacket[]>(
+            'SELECT deleted_at, stripe_missing_at, stock_quantity, is_active FROM tickets WHERE id = ? FOR UPDATE', [id],
+        )
+        if (!tickets.length) throw createError({ statusCode: 404, message: 'Ticket not found' })
+        if (tickets[0].deleted_at || tickets[0].stripe_missing_at) {
+            throw createError({ statusCode: 409, message: 'Archived tickets cannot be updated or reopened' })
+        }
+        if (body.is_active === 'active') {
+            const [closed] = await connection.query<RowDataPacket[]>(
+                "SELECT id, stock_quantity FROM tickets WHERE id != ? AND is_active = 'active' FOR UPDATE", [id])
+            await connection.query("UPDATE tickets SET is_active = 'suspended' WHERE id != ? AND is_active = 'active'", [id])
+            for (const ticket of closed) await writeAdminAudit(connection, actor, {
+                action: 'ticket_updated', targetId: ticket.id, details: {
+                    before: { stock: ticket.stock_quantity, status: 'active' },
+                    after: { stock: ticket.stock_quantity, status: 'suspended' },
+                },
+            })
+        }
+        await connection.query('UPDATE tickets SET stock_quantity = ?, is_active = ? WHERE id = ?',
+            [body.stock_quantity, body.is_active, id])
+        if (tickets[0].stock_quantity !== body.stock_quantity || tickets[0].is_active !== body.is_active) {
+            await writeAdminAudit(connection, actor, { action: 'ticket_updated', targetId: id, details: {
+                before: { stock: tickets[0].stock_quantity, status: tickets[0].is_active },
+                after: { stock: body.stock_quantity, status: body.is_active },
+            } })
+        }
+        await connection.commit()
+        return { message: 'Updated successfully and enforced single-active rule' }
+    } catch (error) {
+        await connection.rollback()
+        throw error
+    } finally {
+        connection.release()
+    }
 })
