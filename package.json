@@ -16,6 +16,7 @@
     "test:uploads:production": "node --test tests/uploads.production.test.mjs",
     "build": "nuxt build",
     "dev": "nuxt dev",
+    "dev:hosting": "DEV_HOSTING_API=1 NUXT_PUBLIC_API_BASE=/ nuxt dev --host localhost",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",

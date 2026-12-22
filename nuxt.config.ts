@@ -1,6 +1,8 @@
 // nuxt.config.ts
 import { fileURLToPath } from 'node:url'
 
+const useHostedDevApi = process.env.NODE_ENV === 'development' && process.env.DEV_HOSTING_API === '1'
+
 export default defineNuxtConfig({
     compatibilityDate: '2025-12-28',
     app: {
@@ -127,7 +129,12 @@ export default defineNuxtConfig({
     },
 
     routeRules: {
-        '/api/**': {
+        '/api/**': useHostedDevApi ? {
+            proxy: {
+                to: 'https://dev.yipengchiangmaifest.com/api/**',
+                fetchOptions: { redirect: 'manual' },
+            },
+        } : {
             cors: true,
             headers: {
                 'Access-Control-Allow-Origin': process.env.PUBLIC_SITE_URL || '*',
