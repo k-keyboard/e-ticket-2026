@@ -1772,24 +1772,24 @@
 
 "@google-translate-select/constants@1.0.0":
   version "1.0.0"
-  resolved "https://registry.yarnpkg.com/@google-translate-select/constants/-/constants-1.0.0.tgz#79ebb5e684d95a17799e4ac0a0faa105d3e9c1f1"
+  resolved "https://registry.npmjs.org/@google-translate-select/constants/-/constants-1.0.0.tgz"
   integrity sha512-w+7FFrzi6936x2nfp1HXY+T0XzG/HJVoAJ7RF4UcCUglqnTs7lpgCyt71z3YR1TRPNpft7dm6wIdH8tvJ1nwLQ==
 
 "@google-translate-select/theme-chalk@1.0.0":
   version "1.0.0"
-  resolved "https://registry.yarnpkg.com/@google-translate-select/theme-chalk/-/theme-chalk-1.0.0.tgz#c7b3c23844a99544660e86c00ad272dc398d3e92"
+  resolved "https://registry.npmjs.org/@google-translate-select/theme-chalk/-/theme-chalk-1.0.0.tgz"
   integrity sha512-D9cWsfqOZt6goMrv0yKQQDFYDB6fu6fz1IzmLRGY3MztCX1SMBgXEOa1QECeIdL831qk6I87idqJ8yzp470v1A==
 
 "@google-translate-select/utils@0.1.7":
   version "0.1.7"
-  resolved "https://registry.yarnpkg.com/@google-translate-select/utils/-/utils-0.1.7.tgz#b39c8735f8cde5c0b7edd81579175c3b5e2d33d3"
+  resolved "https://registry.npmjs.org/@google-translate-select/utils/-/utils-0.1.7.tgz"
   integrity sha512-fek6mjBLzV56qhht6JVsrT/OCxYgqoJHMhegSoMKrQNkpfM4lGOOfe6/9GOmr3Al0ucMVNRM3Rg7iIoRyyweWw==
   dependencies:
     "@google-translate-select/constants" "1.0.0"
 
 "@google-translate-select/vue3@^0.1.9":
   version "0.1.9"
-  resolved "https://registry.yarnpkg.com/@google-translate-select/vue3/-/vue3-0.1.9.tgz#8c595f8acb428465f0c3bd5722687907b72dcc8d"
+  resolved "https://registry.npmjs.org/@google-translate-select/vue3/-/vue3-0.1.9.tgz"
   integrity sha512-/yzxJPG08tLUSeDAD96C8qV+kaq9DXrghihJ7/oi2T7Dk+OjTvrQUZCZvDdsn/ur0Ef+SCUWW6oQ1PW7Qu7oIw==
   dependencies:
     "@google-translate-select/constants" "1.0.0"
