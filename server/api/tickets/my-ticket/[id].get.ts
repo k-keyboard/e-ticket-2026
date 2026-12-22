@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
     catch { throw createError({ statusCode: 404, message: 'Ticket not found' }) }
 
     const [rows] = await db.query<(RowDataPacket & Parameters<typeof mapPackageInclusions>[0][number])[]>(`
-        SELECT ot.id AS issued_ticket_id, o.id AS order_id, o.created_at, ot.is_used,
+        SELECT ot.id AS issued_ticket_id, o.id AS order_id, o.created_at, ot.is_used, o.customer_name AS attendee_name,
                t.id AS package_id, COALESCE(t.name, ot.ticket_name_snapshot, 'Ticket') AS ticket_name,
                t.description AS ticket_description, t.image AS image,
                i.title AS inclusion_title, i.description AS inclusion_description,
@@ -32,14 +32,14 @@ export default defineEventHandler(async (event) => {
     `, [id, account.id])
     if (!rows.length) throw createError({ statusCode: 404, message: 'Ticket not found' })
 
-    const { issued_ticket_id, order_id, created_at, is_used, ticket_name, ticket_description, image,
+    const { issued_ticket_id, order_id, created_at, is_used, attendee_name, ticket_name, ticket_description, image,
         package_id, inclusion_title, inclusion_description,
         linked_edition_id, linked_name, linked_code, linked_year, linked_start, linked_end, ...snapshot } = rows[0]!
     const eventDetails = resolvePurchasedTicketEvent(snapshot, linked_edition_id ? {
         event_edition_id: linked_edition_id, event_name_snapshot: linked_name, event_code: linked_code,
         event_year: linked_year, event_starts_on: linked_start, event_ends_on: linked_end,
     } : null)
-    return { ticket: { issued_ticket_id, ticket_name, ticket_description, image, is_used: Number(is_used), ...eventDetails },
+    return { ticket: { issued_ticket_id, attendee_name, ticket_name, ticket_description, image, is_used: Number(is_used), ...eventDetails },
         inclusions: package_id == null ? null : mapPackageInclusions(rows),
         order: { id: order_id, created_at } }
 })

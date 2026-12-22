@@ -241,7 +241,7 @@ const handleConfirmUse = async () => {
                         <span class="label">ประเภทตั๋ว</span><span class="val">{{ scannedTicket.ticket_name }}</span>
                     </div>
                     <div class="row">
-                        <span class="label">ชื่อลูกค้า</span><span class="val">{{ scannedTicket.customer_name }}</span>
+                        <span class="label">ชื่อผู้เข้าร่วม</span><span class="val">{{ scannedTicket.customer_name?.trim() || '—' }}</span>
                     </div>
                     <div class="row">
                         <span class="label">รหัสตั๋ว</span><span class="val">#{{ scannedTicket.ticket_code }}</span>

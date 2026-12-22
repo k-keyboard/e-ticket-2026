@@ -138,10 +138,15 @@ export const fulfillCheckoutSession = async ({ stripe, db, sendConfirmationEmail
         WHERE session_id = ? AND email_status IN ('pending', 'failed')`, [session.id])
     if (mailClaim.affectedRows === 1) {
         try {
+            const [orders] = await db.query<(RowDataPacket & { customer_name: string })[]>(
+                'SELECT customer_name FROM orders WHERE id = ?', [orderId],
+            )
+            const savedOrder = orders[0]
+            if (!savedOrder) throw new Error('Fulfilled order not found')
             const [snapshots]: any = await db.query(`SELECT event_year, event_name_snapshot,
                 DATE_FORMAT(event_starts_on, '%Y-%m-%d') AS event_starts_on,
                 DATE_FORMAT(event_ends_on, '%Y-%m-%d') AS event_ends_on FROM order_tickets WHERE order_id = ?`, [orderId])
-            await sendConfirmationEmail({ email, orderId, customerName, items: snapshots })
+            await sendConfirmationEmail({ email, orderId, customerName: savedOrder.customer_name, items: snapshots })
             await db.query("UPDATE checkout_fulfillments SET email_status = 'sent', email_updated_at = NOW() WHERE session_id = ?", [session.id])
         } catch {
             await db.query("UPDATE checkout_fulfillments SET email_status = 'failed', email_updated_at = NOW() WHERE session_id = ?", [session.id])

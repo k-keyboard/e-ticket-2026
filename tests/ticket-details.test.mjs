@@ -6,6 +6,8 @@ import { test } from 'node:test'
 import { computed, effectScope, ref, watch, onScopeDispose } from 'vue'
 import { requireActiveTicketEvent } from '../shared/activeTicket.ts'
 import { resolvePurchasedTicketEvent } from '../shared/purchasedTicketEvent.ts'
+import { formatEventDates } from '../shared/eventEdition.ts'
+import { escapeTicketHtml } from '../server/utils/ticketMetadata.ts'
 import { mapPackageInclusions, maxTicketInclusions, parseTicketDetailId, validateTicketInclusions } from '../shared/ticketInclusions.ts'
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
@@ -199,6 +201,7 @@ test('issued ticket details authenticate before reading and use a private owner-
         setResponseHeader: (_event, name, value) => assert.deepEqual([name, value], ['Cache-Control', 'private, no-store']),
         db: { query: async (sql, [id, owner]) => {
             assert.match(sql, /WHERE ot.id = \? AND o.customer_user_id = \? AND \(o.status = 'paid' OR o.payment_status = 'paid'\)/)
+            assert.match(sql, /o.customer_name AS attendee_name/)
             assert.match(sql, /LEFT JOIN tickets/)
             assert.match(sql, /t.id = ot.ticket_id/)
             assert.match(sql, /t.event_edition_id = ot.event_edition_id/)
@@ -209,6 +212,7 @@ test('issued ticket details authenticate before reading and use a private owner-
             if (owner !== 5 || ![42, 43].includes(id)) return [[]]
             const items = packageLinked ? currentInclusions : [{ inclusion_title: null, inclusion_description: null }]
             return [items.map(item => ({ issued_ticket_id: id, order_id: 8, created_at: '2026-11-29', is_used: 1,
+                attendee_name: id === 42 ? 'มาลี ใจดี' : 'Sam Green',
                 ...snapshot, ...(id === 43 ? { event_edition_id: null, event_name_snapshot: null, event_year: null,
                     event_starts_on: null, event_ends_on: null } : {}),
                 package_id: packageLinked ? current.id : null, ticket_name: current.name,
@@ -219,10 +223,12 @@ test('issued ticket details authenticate before reading and use a private owner-
     })
     async function compareBothViews() {
         const offer = await publicDetails({ query: { id: '9', edition: '3' } })
+        assert.equal('attendee_name' in offer, false)
         for (const id of ['42', '43']) {
             const owned = await handler({ id, accountId: 5 })
             assert.deepEqual(owned.order, { id: 8, created_at: '2026-11-29' })
             assert.equal(owned.ticket.issued_ticket_id, Number(id))
+            assert.equal(owned.ticket.attendee_name, id === '42' ? 'มาลี ใจดี' : 'Sam Green')
             assert.equal(owned.ticket.is_used, 1)
             assert.equal(owned.ticket.ticket_name, offer.name)
             assert.equal(owned.ticket.ticket_description, offer.description)
@@ -254,6 +260,76 @@ test('My Tickets links by issued ID, supports hover and keyboard, and shows help
     assert.match(card, /\.purchased-ticket:hover \.ticket-details-link, \.ticket-details-link:focus/)
     assert.match(page, /v-else-if="!hasTickets"/)
     assert.match(page, /to="\/support">Contact support/)
+})
+
+test('two purchases on one account show the correct attendee on each ticket and in staff scan previews', async () => {
+    const names = { 80: 'มาลี ใจดี', 81: 'Sam Green' }
+    const mine = load('server/api/tickets/my-tickets.get.ts', {
+        resolvePurchasedTicketEvent,
+        requireAccount: async () => ({ id: 5 }),
+        db: { query: async (sql, [id]) => {
+            if (sql.includes('FROM orders')) {
+                assert.match(sql, /customer_user_id = \?/)
+                assert.equal(id, 5)
+                return [[{ id: 80 }, { id: 81 }]]
+            }
+            assert.match(sql, /o.customer_name AS attendee_name/)
+            assert.match(sql, /JOIN orders o ON o.id = ot.order_id/)
+            return [[{ issued_ticket_id: id + 100, attendee_name: names[id], ...sale }]]
+        } },
+    })
+    const scan = load('server/api/tickets/scan.post.ts', {
+        requireAccountAdmin: async () => ({ id: 1 }),
+        db: { query: async (sql, [code]) => {
+            assert.match(sql, /o.customer_name/)
+            assert.match(sql, /WHERE ot.ticket_code = \?/)
+            return [[{ id: Number(code) + 100, customer_name: names[code] }]]
+        } },
+    })
+    for (const order of await mine({})) {
+        const preview = await scan({ body: { ticket_code: String(order.id) } })
+        assert.equal(order.tickets[0].issued_ticket_id, preview.ticket.id)
+        assert.equal(order.tickets[0].attendee_name, names[order.id])
+        assert.equal(preview.ticket.customer_name, names[order.id])
+    }
+    const card = read('app/components/FestivalTicketCard.vue')
+    assert.match(card, />ATTENDEE</)
+    assert.doesNotMatch(card, /ORDER ID/)
+    assert.match(read('app/components/TicketCardMyOrder.vue'), /:attendee-name="ticket.attendee_name"/)
+    assert.match(read('app/components/TicketPassDialog.vue'), /Attendee:[^\n]+selected.attendee_name/)
+    assert.match(read('app/pages/admin/tickets/scanner.vue'), /ชื่อผู้เข้าร่วม[^\n]+scannedTicket.customer_name/)
+})
+
+test('confirmation and admin resend render the matching saved attendee name in email', async () => {
+    const messages = []
+    const nodemailer = { createTransport: () => ({ sendMail: async message => messages.push(message) }) }
+    const getMailer = (path, name) => {
+        const source = stripTypeScriptTypes(read(path)).replace(/^import .*$/gm, '').replace(`export const ${name} =`, 'return')
+        return new Function('nodemailer', 'formatEventDates', 'escapeTicketHtml', source)(nodemailer, formatEventDates, escapeTicketHtml)
+    }
+    const sendConfirmationEmail = getMailer('server/utils/mail.ts', 'sendConfirmationEmail')
+    const sendTicketEmail = getMailer('server/utils/mailer.ts', 'sendTicketEmail')
+    const orders = { 80: 'มาลี ใจดี', 81: 'Sam & Green' }
+    const resend = load('server/api/orders/resend.post.ts', {
+        requireAccountAdmin: async () => ({ id: 1 }), writeAdminAudit: async () => {}, sendTicketEmail,
+        db: { query: async (sql, [id]) => {
+            assert.match(sql, /o.customer_name/)
+            assert.match(sql, /WHERE o.id = \?/)
+            return [[{ customer_name: orders[id], customer_email: 'family@example.invalid', ticket_code: `fixture-${id}` }]]
+        } },
+    })
+    for (const [id, name] of Object.entries(orders)) {
+        await sendConfirmationEmail({ orderId: Number(id), customerName: name, email: 'family@example.invalid', items: [] })
+        await resend({ body: { orderId: Number(id) } })
+    }
+    assert.equal(messages.length, 4)
+    for (const [index, message] of messages.entries()) {
+        const names = Object.values(orders).map(escapeTicketHtml)
+        assert.equal(message.to, 'family@example.invalid')
+        assert.match(message.html, /Attendee:/)
+        assert.ok(message.html.includes(names[Math.floor(index / 2)]))
+        assert.ok(!message.html.includes(names[1 - Math.floor(index / 2)]))
+    }
 })
 
 test('Golden Passage uses one page with isolated public offer and signed-in issued-ticket views', () => {

@@ -21,7 +21,7 @@ type TicketDetails = {
 }
 
 type PurchasedTicketDetails = {
-    ticket: { issued_ticket_id: number, ticket_name: string, is_used: number, event_year: number | null,
+    ticket: { issued_ticket_id: number, ticket_name: string, attendee_name?: string | null, is_used: number, event_year: number | null,
         ticket_description: string | null, image: string | null,
         event_name_snapshot: string | null, event_starts_on: string | null, event_ends_on: string | null }
     order: { id: number, created_at: string }

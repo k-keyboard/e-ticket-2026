@@ -5,6 +5,7 @@ import { describePurchasedEvent } from '#shared/eventEdition'
 type Pass = NonNullable<Parameters<typeof describePurchasedEvent>[0]> & {
     issued_ticket_id: number
     ticket_name: string
+    attendee_name?: string | null
     is_used: number
 }
 
@@ -80,6 +81,7 @@ defineExpose({ open })
         <div v-if="selected" class="pass-content">
             <p class="pass-label"><SafetyCertificateOutlined aria-hidden="true" /> OFFICIAL ENTRY PASS</p>
             <h2>{{ selected.ticket_name }}</h2>
+            <p><strong>Attendee:</strong> {{ selected.attendee_name?.trim() || '—' }}</p>
             <p>{{ eventDetails.name }} · {{ eventDetails.dates }}</p>
             <a-alert v-if="error" type="error" show-icon :message="error" />
             <template v-if="qr">

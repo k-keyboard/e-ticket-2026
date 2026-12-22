@@ -84,6 +84,10 @@ const fixture = () => {
         }
         if (sql.includes("SET email_status = 'sent'")) { state.mail = 'sent'; return [{}] }
         if (sql.includes("SET email_status = 'failed'")) { state.mail = 'failed'; return [{}] }
+        if (sql === 'SELECT customer_name FROM orders WHERE id = ?') {
+            assert.deepEqual(values, [state.order.id])
+            return [[{ customer_name: state.order.values[1] }]]
+        }
         if (sql.startsWith('SELECT event_year')) return [[{ event_year: 2027, event_name_snapshot: 'Test Festival', event_starts_on: '2027-11-14', event_ends_on: '2027-11-15' }]]
         throw new Error(`Unexpected SQL: ${sql}`)
     }
@@ -295,15 +299,20 @@ test('insufficient stock, unsupported currency and missing snapshots fail withou
 })
 
 test('email failure retries safely without recreating the order or ticket', async () => {
-    const { deps, state } = fixture()
+    const { deps, state, session } = fixture()
     deps.sendConfirmationEmail = async () => { throw new Error('SMTP unavailable') }
     await assert.rejects(fulfillCheckoutSession(deps, 'cs_test_fixture'), error => error.statusCode === 503)
     assert.equal(state.mail, 'failed')
-    deps.sendConfirmationEmail = async () => { state.sends++ }
+    session.customer_details.individual_name = 'Later Stripe Name'
+    deps.sendConfirmationEmail = async data => {
+        assert.equal(data.customerName, 'Test Attendee')
+        state.sends++
+    }
     await fulfillCheckoutSession(deps, 'cs_test_fixture')
     assert.equal(state.tickets.length, 1)
     assert.equal(state.stock, 1)
     assert.equal(state.mail, 'sent')
+    assert.equal(state.sends, 1)
 })
 
 test('ticket insertion failure rolls back order and stock and allows a clean retry', async () => {
