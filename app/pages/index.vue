@@ -119,15 +119,7 @@
                 <h1 class="main-title">
                     Yi Peng <span class="gold-text">Festival</span>
                 </h1>
-                <p class="main-subtitle">
-                    {{
-                        selectedEvent
-                            ? `The Light of Spiritual Heritage ${selectedEvent.event_year}`
-                            : "The Light of Spiritual Heritage"
-                    }}
-                </p>
-                <p v-if="selectedEvent">
-                    {{ selectedEvent.name }} ·
+                <p v-if="selectedEvent" class="date-range">
                     {{
                         formatEventDates(
                             selectedEvent.starts_on,
@@ -135,6 +127,8 @@
                         )
                     }}
                 </p>
+                <p class="main-subtitle">“ The Light of Spiritual Heritage ”</p>
+                
                 <div class="hero-actions">
                     <a-button type="primary" class="btn-reserve" href="#ticket">
                         RESERVE NOW <ArrowRightOutlined />
@@ -172,8 +166,9 @@
                             into the night sky. For the people of Northern
                             Thailand, this is more than a spectacle. It is a
                             chance to let go of the past through
-                            <em>sado khro</em> (<span lang="th">สะเดาะเคราะห์</span>),
-                            a ritual for warding off misfortune.
+                            <em>sado khro</em> (<span lang="th"
+                                >สะเดาะเคราะห์</span
+                            >), a ritual for warding off misfortune.
                         </p>
                         <p>
                             As these golden orbs ascend, they carry silent
@@ -202,7 +197,9 @@
                                 <span class="num">100%</span>
                                 <span class="plus">Local</span>
                             </div>
-                            <span class="lab craft-label">Handcrafted &amp; Eco-Friendly</span>
+                            <span class="lab craft-label"
+                                >Handcrafted &amp; Eco-Friendly</span
+                            >
                         </div>
                     </div>
                 </div>
@@ -236,9 +233,7 @@
                         :photos="galleryPhotos"
                         square />
 
-                    <div
-                        v-else
-                        class="text-center py-10">
+                    <div v-else class="text-center py-10">
                         <a-empty description="No atmosphere photos yet." />
                     </div>
                 </div>
@@ -395,8 +390,13 @@
                             allowfullscreen=""
                             loading="lazy"></iframe>
                         <div v-else class="map-consent-placeholder">
-                            <p>The embedded Google map is off. You can still use the venue address above.</p>
-                            <a-button @click="openCookieSettings">Cookie settings</a-button>
+                            <p>
+                                The embedded Google map is off. You can still
+                                use the venue address above.
+                            </p>
+                            <a-button @click="openCookieSettings"
+                                >Cookie settings</a-button
+                            >
                         </div>
                     </div>
                     <div class="venue-info-card venue-atmosphere-card">
@@ -519,7 +519,9 @@
     .venue-route-photos {
         margin-top: 30px;
 
-        h3 { color: $color-soft-amber; }
+        h3 {
+            color: $color-soft-amber;
+        }
     }
 
     .ticket-perks {
@@ -721,11 +723,17 @@
             color: white;
         }
         .main-subtitle {
-            font-size: 1.4rem;
+            font-size: 1.2rem;
             color: $color-soft-amber;
             margin: 30px 0;
             letter-spacing: 3px;
             font-weight: 300;
+        }
+        .date-range {
+            font-size: 1rem;
+            color: rgba(255, 255, 255, 0.8);
+            margin-top: 1.2rem;
+            font-weight: 200;
         }
     }
 
