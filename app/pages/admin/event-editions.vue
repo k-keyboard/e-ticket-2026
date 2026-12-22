@@ -9,8 +9,9 @@ import { describeTicketBindings } from '#shared/ticketBindings'
 definePageMeta({ layout: 'admin' })
 useHead({ title: 'ปีงานและวันที่เปิดขาย | Lanna Admin' })
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 const headers = computed(() => ({ Authorization: auth.token ? `Bearer ${auth.token}` : '' }))
-const { data, pending, error, refresh } = await useFetch('/api/admin/event-editions', { headers })
+const { data, pending, error, refresh } = await useFetch('/api/admin/event-editions', { headers, $fetch: sessionFetch })
 const loadErrorDescription = computed(() => describeEventEditionError(error.value))
 const editions = computed(() => data.value?.editions || [])
 const selectedEdition = computed(() => editions.value.find(edition => edition.id === data.value?.selected_id))
@@ -43,7 +44,7 @@ const statusBusyId = ref(null)
 const togglePublished = async (edition, published) => {
     statusBusyId.value = edition.id
     try {
-        await $fetch(`/api/admin/event-editions/${edition.id}/status`, { method: 'PATCH', headers: headers.value, body: { published } })
+        await sessionFetch(`/api/admin/event-editions/${edition.id}/status`, { method: 'PATCH', headers: headers.value, body: { published } })
         await refresh()
         message.success(published ? 'เผยแพร่งานแล้ว' : 'ปิดเผยแพร่งานแล้ว')
     } catch (err) { message.error(err.data?.message || 'เปลี่ยนสถานะไม่สำเร็จ') } finally { statusBusyId.value = null }
@@ -59,7 +60,7 @@ const requestSelection = id => {
 const bindTicket = async () => {
     bindingBusy.value = true
     try {
-        await $fetch('/api/admin/event-editions/bind-ticket', { method: 'PUT', headers: headers.value, body: { ...binding } })
+        await sessionFetch('/api/admin/event-editions/bind-ticket', { method: 'PUT', headers: headers.value, body: { ...binding } })
         await refresh()
         message.success('ผูกตั๋วกับงานแล้ว กรุณากำหนดสต็อกและเปิดตั๋วในหน้าจัดการตั๋ว')
     } catch (err) { message.error(err.data?.message || 'ผูกตั๋วไม่สำเร็จ') } finally { bindingBusy.value = false }
@@ -86,7 +87,7 @@ const edit = (edition = null) => {
 const save = async () => {
     saving.value = true
     try {
-        await $fetch(editingId.value ? `/api/admin/event-editions/${editingId.value}` : '/api/admin/event-editions', {
+        await sessionFetch(editingId.value ? `/api/admin/event-editions/${editingId.value}` : '/api/admin/event-editions', {
             method: editingId.value ? 'PUT' : 'POST', headers: headers.value, body: { ...form },
         })
         open.value = false
@@ -97,7 +98,7 @@ const save = async () => {
 const select = async (id) => {
     selecting.value = true
     try {
-        await $fetch('/api/admin/event-editions/selection', { method: 'PUT', headers: headers.value, body: { event_edition_id: id } })
+        await sessionFetch('/api/admin/event-editions/selection', { method: 'PUT', headers: headers.value, body: { event_edition_id: id } })
         await Promise.all([refresh(), refreshNuxtData('selected-sales-event')])
         message.success(id === null ? 'หยุดแสดงงานที่เปิดขายแล้ว' : 'เปลี่ยนงานที่แสดงและเปิดขายแล้ว')
         selectionOpen.value = false

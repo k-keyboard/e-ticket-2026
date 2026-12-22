@@ -7,7 +7,7 @@
     "test:ticket-details": "node --experimental-strip-types --test tests/ticket-details.test.mjs",
     "test:ticket-catalog": "node --experimental-strip-types --test tests/ticket-catalog.test.mjs",
     "test:website-pages": "node --experimental-strip-types --test tests/website-pages.test.mjs tests/website-document.test.mjs",
-    "test:accounts": "node --experimental-strip-types --test tests/account-security.test.mjs",
+    "test:accounts": "node --experimental-strip-types --test tests/account-security.test.mjs tests/session-fetch.test.mjs",
     "test:venues": "node --experimental-strip-types --test tests/venues.test.mjs",
     "test:stripe": "node --experimental-strip-types --test tests/stripe-customer.test.mjs tests/checkout-fulfillment.test.mjs tests/event-edition.test.mjs tests/event-edition-diagnostics.test.mjs tests/purchased-ticket-event.test.mjs",
     "start": "node .output/server/index.mjs",

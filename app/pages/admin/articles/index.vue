@@ -17,6 +17,7 @@ useHead({ title: 'จัดการบทความ | Lanna Admin' })
 // 2. Data Fetching
 const { data: articles, pending, refresh } = await useFetch('/api/articles')
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 
 // 3. Delete Logic
 const handleDelete = (id) => {
@@ -29,7 +30,7 @@ const handleDelete = (id) => {
         centered: true,
         onOk: async () => {
             try {
-                await $fetch(`/api/articles/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${auth.token}` } })
+                await sessionFetch(`/api/articles/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${auth.token}` } })
                 message.success('ลบบทความเรียบร้อยแล้ว')
                 refresh()
             } catch (e) {

@@ -2,13 +2,15 @@
 import { message, Modal } from 'ant-design-vue'
 import { FileTextOutlined, SyncOutlined } from '@ant-design/icons-vue'
 import { websitePageSlugs, validateWebsiteContent, cloneWebsiteDefault } from '#shared/websiteContent'
+import { describeProtectedApiError } from '#shared/protectedApiError'
 definePageMeta({ layout: 'admin' })
 useHead({ title: 'หน้าเว็บไซต์และนโยบาย | Lanna Admin' })
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 const headers = computed(() => ({ Authorization: `Bearer ${auth.token}` }))
 const slug = ref('support')
 const endpoint = computed(() => `/api/admin/website-pages/${slug.value}`)
-const { data, pending, error, refresh } = await useFetch(endpoint, { headers })
+const { data, pending, error, refresh } = await useFetch(endpoint, { headers, $fetch: sessionFetch })
 const form = ref(null)
 const revision = ref(0)
 const busy = ref(false)
@@ -70,10 +72,10 @@ const save = async (action) => {
     if (action === 'publish' && !await confirmPublication()) return
     busy.value = true
     try {
-        await $fetch(endpoint.value, { method: 'PUT', headers: headers.value, body: { action, revision: revision.value, content: form.value } })
+        await sessionFetch(endpoint.value, { method: 'PUT', headers: headers.value, body: { action, revision: revision.value, content: form.value } })
         message.success(action === 'publish' ? 'เผยแพร่แล้ว' : 'บันทึกร่างแล้ว')
         await refresh()
-    } catch (error) { message.error(error.data?.message || 'บันทึกไม่ได้ กรุณาลองใหม่') }
+    } catch (error) { message.error(describeProtectedApiError(error, error.data?.message || 'บันทึกไม่ได้ กรุณาลองใหม่')) }
     finally { busy.value = false }
 }
 </script>
@@ -94,7 +96,7 @@ const save = async (action) => {
                 <a-select v-model:value="slug" :disabled="busy || pending" :options="websitePageSlugs.map(page => ({ value: page, label: '/' + page }))" placeholder="เลือกหน้าที่ต้องการจัดการ" />
             </a-form-item>
         </a-form>
-        <a-alert v-if="error" type="error" message="โหลดไม่ได้ กรุณาตรวจสิทธิ์และ migration 20261129_website_pages.sql"><template #action><a-button @click="refresh()">ลองใหม่</a-button></template></a-alert>
+        <a-alert v-if="error" type="error" :message="describeProtectedApiError(error, 'โหลดหน้าเว็บไซต์ไม่สำเร็จ กรุณาลองใหม่')"><template #action><a-button @click="refresh()">ลองใหม่</a-button></template></a-alert>
         <a-spin :spinning="pending || busy">
             <template v-if="form && !error && !pending">
                 <a-tag :color="data?.publishedVersion ? 'green' : 'orange'">{{ data?.publishedVersion ? `เผยแพร่แล้ว Version ${data.publishedVersion}` : 'ยังไม่เผยแพร่' }}</a-tag>

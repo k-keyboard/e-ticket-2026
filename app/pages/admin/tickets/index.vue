@@ -16,6 +16,7 @@ definePageMeta({ layout: 'admin' })
 useHead({ title: 'จัดการตั๋ว | Lanna Admin' })
 
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 const adminHeaders = computed(() => ({ Authorization: auth.token ? `Bearer ${auth.token}` : '' }))
 const isArchived = (ticket) => Boolean(ticket.stripe_missing_at || ticket.deleted_at)
 const canDelete = (ticket) => Boolean(ticket.stripe_missing_at && !ticket.deleted_at && !ticket.has_issued_tickets)
@@ -28,6 +29,7 @@ const {
     refresh,
 } = await useFetch('/api/tickets', {
     headers: adminHeaders,
+    $fetch: sessionFetch,
     onResponse({ response }) {
         if (response._data) {
             response._data.forEach((item) => {
@@ -57,7 +59,7 @@ const finalStock = computed(() => {
 const handleSync = async () => {
     syncing.value = true
     try {
-        await $fetch('/api/tickets/sync', { method: 'POST', headers: adminHeaders.value })
+        await sessionFetch('/api/tickets/sync', { method: 'POST', headers: adminHeaders.value })
         message.success('ซิงค์ข้อมูลสำเร็จ')
         refresh()
     } catch (e) {
@@ -77,7 +79,7 @@ const handleDelete = (id) => {
         centered: true,
         onOk: async () => {
             try {
-                await $fetch(`/api/tickets/${id}`, { method: 'DELETE', headers: adminHeaders.value })
+                await sessionFetch(`/api/tickets/${id}`, { method: 'DELETE', headers: adminHeaders.value })
                 message.success('ลบเรียบร้อยแล้ว')
                 refresh()
             } catch (e) {
@@ -99,7 +101,7 @@ const handleSaveStock = async () => {
     if (!selectedTicket.value) return
     stockLoading.value = true
     try {
-        await $fetch(`/api/tickets/${selectedTicket.value.id}`, {
+        await sessionFetch(`/api/tickets/${selectedTicket.value.id}`, {
             method: 'PATCH',
             headers: adminHeaders.value,
             body: {
@@ -121,7 +123,7 @@ const toggleStatus = async (record, checked) => {
     record.loading = true
     const newStatus = checked ? 'active' : 'suspended'
     try {
-        await $fetch(`/api/tickets/${record.id}`, {
+        await sessionFetch(`/api/tickets/${record.id}`, {
             method: 'PATCH',
             headers: adminHeaders.value,
             body: { stock_quantity: record.stock_quantity, is_active: newStatus },

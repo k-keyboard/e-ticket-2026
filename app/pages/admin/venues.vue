@@ -1,4 +1,6 @@
 <script setup>
+import { describeProtectedApiError } from '#shared/protectedApiError'
+import { describeEventEditionError } from '#shared/eventEditionError'
 import { EnvironmentOutlined, SyncOutlined, SaveOutlined, EyeOutlined } from '@ant-design/icons-vue'
 import { message } from 'ant-design-vue'
 import { MAX_VENUE_PHOTOS, MAX_VENUE_PHOTO_LABEL, validateVenue, validateVenueMapUrl, validateVenuePhotos } from '#shared/venue'
@@ -6,8 +8,9 @@ import { MAX_VENUE_PHOTOS, MAX_VENUE_PHOTO_LABEL, validateVenue, validateVenueMa
 definePageMeta({ layout: 'admin' })
 useHead({ title: 'สถานที่จัดงาน | Lanna Admin' })
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 const headers = computed(() => ({ Authorization: auth.token ? `Bearer ${auth.token}` : '' }))
-const { data: eventData, pending: eventsPending, error: eventsError, refresh: refreshEvents } = await useFetch('/api/admin/event-editions', { headers })
+const { data: eventData, pending: eventsPending, error: eventsError, refresh: refreshEvents } = await useFetch('/api/admin/event-editions', { headers, $fetch: sessionFetch })
 const editionId = ref(null)
 const loading = ref(false)
 const saving = ref(false)
@@ -39,12 +42,12 @@ const load = async () => {
     if (!id) { loading.value = false; return }
     loading.value = true
     try {
-        const result = await $fetch(`/api/admin/venues/${id}`, { headers: headers.value })
+        const result = await sessionFetch(`/api/admin/venues/${id}`, { headers: headers.value })
         if (currentRequest !== request) return
         Object.assign(form, result.venue || blank())
         loadedId.value = id
     } catch (error) {
-        if (currentRequest === request) loadError.value = error.data?.message || 'โหลดสถานที่ไม่สำเร็จ กรุณาตรวจสิทธิ์และ migration สถานที่'
+        if (currentRequest === request) loadError.value = describeProtectedApiError(error, 'โหลดสถานที่ไม่สำเร็จ กรุณาลองใหม่')
     } finally { if (currentRequest === request) loading.value = false }
 }
 watch(editionId, load)
@@ -57,11 +60,11 @@ const save = async () => {
     } catch (error) { return message.warning(error.message) }
     saving.value = true
     try {
-        await $fetch(`/api/admin/venues/${loadedId.value}`, { method: 'PUT', headers: headers.value, body: { ...venue, photos } })
+        await sessionFetch(`/api/admin/venues/${loadedId.value}`, { method: 'PUT', headers: headers.value, body: { ...venue, photos } })
         Object.assign(form, venue)
         form.photos.forEach((photo, index) => { photo.label = photos[index].label })
         message.success('บันทึกสถานที่ของปีงานนี้แล้ว')
-    } catch (error) { message.error(error.data?.message || 'บันทึกไม่สำเร็จ') } finally { saving.value = false }
+    } catch (error) { message.error(describeProtectedApiError(error, error.data?.message || 'บันทึกไม่สำเร็จ')) } finally { saving.value = false }
 }
 </script>
 
@@ -78,7 +81,7 @@ const save = async () => {
                 <a-button type="primary" class="gold-btn" :loading="saving" :disabled="loadedId !== editionId || !loadedId || loading" @click="save"><template #icon><SaveOutlined /></template> บันทึก</a-button>
             </a-space>
         </div>
-        <a-alert v-if="eventsError" type="error" show-icon class="section-spacing" message="โหลดรายชื่อปีงานไม่สำเร็จ กรุณาตรวจสิทธิ์และการติดตั้งระบบปีงาน" />
+        <a-alert v-if="eventsError" type="error" show-icon class="section-spacing" :message="describeEventEditionError(eventsError)" />
         <a-card :bordered="false" class="shadow-sm section-spacing">
             <a-form layout="vertical">
                 <a-form-item label="เลือกปีงานที่ต้องการจัดการสถานที่" required>

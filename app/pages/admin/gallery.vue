@@ -1,12 +1,14 @@
 <script setup>
 import { PlusOutlined, PictureOutlined, SyncOutlined } from '@ant-design/icons-vue'
 import { message, Modal } from 'ant-design-vue'
+import { describeProtectedApiError } from '#shared/protectedApiError'
 
 // 1. Setup Layout & Meta
 definePageMeta({ layout: 'admin' })
 useHead({ title: 'จัดการแกลเลอรี | Lanna Admin' })
 
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 const headers = computed(() => ({ Authorization: auth.token ? `Bearer ${auth.token}` : '' }))
 const route = useRoute()
 const router = useRouter()
@@ -29,8 +31,9 @@ const {
     pending,
     error,
     refresh,
-} = await useFetch('/api/admin/gallery', { headers, query })
-const { data: yearResult, error: yearError, refresh: refreshYears } = await useFetch('/api/admin/gallery/years', { headers })
+} = await useFetch('/api/admin/gallery', { headers, query, $fetch: sessionFetch })
+const { data: yearResult, error: yearError, refresh: refreshYears } = await useFetch('/api/admin/gallery/years', { headers, $fetch: sessionFetch })
+const loadError = computed(() => describeProtectedApiError(error.value || yearError.value, 'โหลดแกลเลอรีไม่สำเร็จ กรุณาลองใหม่'))
 const years = computed(() => yearResult.value?.items || [])
 const refreshAll = async () => { await Promise.all([refresh(), refreshYears()]) }
 const yearRemoved = year => {
@@ -80,7 +83,7 @@ const changeYear = async () => {
     if (!selectedIds.value.length || !isValidYearChoice(year)) return message.warning('เลือกรูปและเลือกปี หรือเลือกยังไม่ระบุปี')
     bulkSaving.value = true
     try {
-        await $fetch('/api/admin/gallery/year', { method: 'PUT', headers: headers.value, body: { ids: selectedIds.value, event_year: year === 'unassigned' ? null : year } })
+        await sessionFetch('/api/admin/gallery/year', { method: 'PUT', headers: headers.value, body: { ids: selectedIds.value, event_year: year === 'unassigned' ? null : year } })
         message.success(year === 'unassigned' ? 'ล้างปีออกจากรูปที่เลือกแล้ว' : 'กำหนดปีให้รูปที่เลือกแล้ว')
         selectedIds.value = []
         bulkYear.value = undefined
@@ -100,7 +103,7 @@ const saveEdit = async () => {
     try {
         const body = { event_year: year }
         if (editForm.caption !== (activeImage.value.caption || '')) body.caption = editForm.caption
-        await $fetch(`/api/gallery/${editForm.id}`, { method: 'PUT', headers: headers.value, body })
+        await sessionFetch(`/api/gallery/${editForm.id}`, { method: 'PUT', headers: headers.value, body })
         message.success('บันทึกข้อมูลรูปแล้ว')
         Object.assign(activeImage.value, editForm, { event_year: year })
         await refreshAll()
@@ -127,7 +130,7 @@ const deleteSelected = () => { deletingImages.value = gallery.value.filter(img =
 const deleteImages = async () => {
     bulkSaving.value = true
     try {
-        const result = await $fetch('/api/admin/gallery/bulk-delete', { method: 'POST', headers: headers.value, body: { ids: deletingImages.value.map(img => img.id) } })
+        const result = await sessionFetch('/api/admin/gallery/bulk-delete', { method: 'POST', headers: headers.value, body: { ids: deletingImages.value.map(img => img.id) } })
         deleteOpen.value = false
         selectedIds.value = []
         await refreshAll()
@@ -164,7 +167,7 @@ const columns = [
             </div>
         </div>
 
-        <a-alert v-if="error || yearError" type="error" show-icon class="gallery-error" message="โหลดข้อมูลไม่สำเร็จ กรุณาตรวจสิทธิ์และ import SQL Gallery ทั้งสอง migration ตามลำดับก่อนใช้งาน" />
+        <a-alert v-if="error || yearError" type="error" show-icon class="gallery-error" :message="loadError" />
 
         <GalleryUploadModal v-model:open="uploadOpen" :years="years" :initial-year="uploadInitialYear" :initial-unassigned="selectedYear === 'unassigned'" @changed="refreshAll" @removed="yearRemoved" @uploaded="uploaded" @upload-failed="refreshAll" />
 

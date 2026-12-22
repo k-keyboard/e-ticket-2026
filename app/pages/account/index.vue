@@ -11,9 +11,10 @@ definePageMeta({ middleware: ['auth-user', () => {
 useHead({ title: 'My Account | Lanna' })
 
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 const headers = computed(() => ({ Authorization: `Bearer ${auth.token}` }))
 const { data: account, status, error, refresh } = await useFetch<{ email: string }>('/api/account', {
-    headers, server: false, getCachedData: () => undefined,
+    headers, $fetch: sessionFetch, server: false, getCachedData: () => undefined,
 })
 const form = reactive({ currentPassword: '', newPassword: '', confirmation: '' })
 const busy = ref(false)
@@ -36,7 +37,7 @@ async function changePassword() {
     }
     busy.value = true
     try {
-        await $fetch('/api/account/password', { method: 'PUT', headers: headers.value,
+        await sessionFetch('/api/account/password', { method: 'PUT', headers: headers.value,
             body: { currentPassword: form.currentPassword, newPassword: form.newPassword } })
         Object.assign(form, { currentPassword: '', newPassword: '', confirmation: '' })
         auth.clearAuth()

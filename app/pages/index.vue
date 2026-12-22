@@ -82,13 +82,14 @@
     const authStore = useAuthStore()
     const { user } = storeToRefs(authStore)
 
+    const sessionFetch = useSessionFetch()
     // ฟังก์ชันเรียก API ที่เราย้ายไปไว้ใน /api/stripe/checkout
     const handleCheckout = async (priceId, eventEditionId) => {
         if (isProcessing.value) return
         isProcessing.value = true
 
         try {
-            const response = await $fetch("/api/stripe/checkout", {
+            const response = await sessionFetch("/api/stripe/checkout", {
                 method: "POST",
                 headers: { Authorization: `Bearer ${authStore.token}` },
                 body: {

@@ -35,6 +35,7 @@ definePageMeta({
 })
 const route = useRoute()
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 const requestedIssued = route.query.issued
 const purchased = requestedIssued !== undefined
 let issuedId: number | undefined
@@ -49,6 +50,7 @@ const { data, status, error, refresh } = await useFetch<TicketDetails | Purchase
     ? `/api/tickets/my-ticket/${issuedId ?? ''}`
     : '/api/tickets/details', {
     server: !purchased,
+    $fetch: purchased ? sessionFetch : undefined,
     immediate: !purchased || issuedId !== undefined,
     headers: purchased ? computed(() => ({ Authorization: `Bearer ${auth.token}` })) : undefined,
     getCachedData: purchased ? () => undefined : undefined,

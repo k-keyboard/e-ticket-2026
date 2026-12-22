@@ -3,6 +3,7 @@ import { message } from 'ant-design-vue'
 import { canShowAdminShortcut } from '~/utils/adminShortcut'
 useHead({ title: 'Confirm New Email | Lanna', meta: [{ name: 'referrer', content: 'no-referrer' }] })
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 const canConfirm = computed(() => canShowAdminShortcut(auth.isLoggedIn, auth.user?.role))
 const token = ref('')
 const busy = ref(false)
@@ -15,7 +16,7 @@ const confirm = async () => {
     if (!canConfirm.value || !token.value || busy.value) return
     busy.value = true; failure.value = ''
     try {
-        await $fetch('/api/account/email/confirm', { method: 'POST', headers: { Authorization: `Bearer ${auth.token}` }, body: { token: token.value } })
+        await sessionFetch('/api/account/email/confirm', { method: 'POST', headers: { Authorization: `Bearer ${auth.token}` }, body: { token: token.value } })
         auth.clearAuth(); token.value = ''
         message.success('Email changed. Please sign in with your new email address.')
         await navigateTo('/login')

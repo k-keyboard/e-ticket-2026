@@ -244,7 +244,7 @@ test('article edit sends browser timing as multipart and Owner history returns t
         const errors = []
         const unref = value => ({ value })
         const editor = new Function('definePageMeta', 'useRoute', 'useAuthStore', 'reactive', 'ref', 'onMounted',
-            'performance', '$fetch', 'message', 'navigateTo', `${source}\nreturn { formState, handleUpdate }`)(
+            'performance', '$fetch', 'message', 'navigateTo', `const useSessionFetch = () => $fetch\n${source}\nreturn { formState, handleUpdate }`)(
             () => {}, () => ({ params: { id: 5 } }), () => ({ token: 'test-only' }), value => value, unref,
             callback => { mount = callback }, { now: () => now }, async (path, options) => {
                 if (!options) return { success: true, data: { title: 'Title', content: 'Old body', status: 'draft', meta_title: '', meta_description: '' } }

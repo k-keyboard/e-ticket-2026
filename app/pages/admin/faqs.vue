@@ -4,8 +4,9 @@ import { message, Modal } from "ant-design-vue"
 definePageMeta({ layout: "admin" })
 useHead({ title: "จัดการคำถามที่พบบ่อย | Lanna Admin" })
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 const headers = computed(() => ({ Authorization: auth.token ? "Bearer " + auth.token : "" }))
-const { data: faqs, pending, error, refresh } = await useFetch("/api/admin/faqs", { headers })
+const { data: faqs, pending, error, refresh } = await useFetch("/api/admin/faqs", { headers, $fetch: sessionFetch })
 const columns = [
     { title: "คำถาม", key: "question" },
     { title: "ลำดับ", dataIndex: "sort_order", key: "order", width: 90, align: "center" },
@@ -27,7 +28,7 @@ const save = async () => {
  if (!form.question.trim() || !form.answer.trim()) return message.warning("กรุณากรอกคำถามและคำตอบ")
  saving.value = true
  try {
-  await $fetch(editingId.value ? "/api/admin/faqs/" + editingId.value : "/api/admin/faqs", { method: editingId.value ? "PUT" : "POST", headers: headers.value, body: { ...form } })
+  await sessionFetch(editingId.value ? "/api/admin/faqs/" + editingId.value : "/api/admin/faqs", { method: editingId.value ? "PUT" : "POST", headers: headers.value, body: { ...form } })
   message.success("บันทึกเรียบร้อยแล้ว")
   open.value = false
   await refresh()
@@ -37,7 +38,7 @@ const remove = (faq) => Modal.confirm({
  title: "ยืนยันการลบคำถาม?", content: faq.question, okText: "ลบ", okType: "danger", cancelText: "ยกเลิก", centered: true,
  onOk: async () => {
   try {
-   await $fetch("/api/admin/faqs/" + faq.id, { method: "DELETE", headers: headers.value })
+   await sessionFetch("/api/admin/faqs/" + faq.id, { method: "DELETE", headers: headers.value })
    message.success("ลบเรียบร้อยแล้ว")
    await refresh()
   } catch (err) { message.error(err.data?.message || "ลบไม่สำเร็จ"); throw err }

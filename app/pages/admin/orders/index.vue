@@ -15,8 +15,9 @@ useHead({ title: 'จัดการคำสั่งซื้อ | Yi Peng Adm
 
 // 2. Data Fetching
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 const headers = computed(() => ({ Authorization: `Bearer ${auth.token}` }))
-const { data: response, pending, refresh } = await useFetch('/api/orders', { headers })
+const { data: response, pending, refresh } = await useFetch('/api/orders', { headers, $fetch: sessionFetch })
 const orders = computed(() => response.value?.data || [])
 
 // 3. States
@@ -39,7 +40,7 @@ const filteredOrders = computed(() => {
 const handleResend = async (orderId) => {
     loadingIds.value.add(orderId)
     try {
-        await $fetch('/api/orders/resend', {
+        await sessionFetch('/api/orders/resend', {
             headers: headers.value,
             method: 'POST',
             body: { orderId },

@@ -1,3 +1,5 @@
+import { sessionExpiredMessage } from './protectedApiError.ts'
+
 export const describeEventEditionError = (error: {
     statusCode?: number
     status?: number
@@ -5,7 +7,7 @@ export const describeEventEditionError = (error: {
 } | null | undefined) => {
     if (!error) return ''
     const status = error.statusCode || error.status
-    if (status === 401) return 'กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่ เนื่องจาก session หายหรือหมดอายุ'
+    if (status === 401) return sessionExpiredMessage
     if (status === 403) return 'บัญชีนี้ไม่มีสิทธิ์จัดการงาน ต้องเป็น owner หรือ staff ที่มีสถานะ active'
     const reason = error.data?.data?.reason
     if (reason && ['EVENT_TABLE_MISSING', 'EVENT_COLUMN_MISSING', 'EVENT_SETTINGS_MISSING', 'EVENT_READ_FAILED'].includes(reason)) {

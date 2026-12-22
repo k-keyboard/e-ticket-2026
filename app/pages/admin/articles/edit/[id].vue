@@ -11,6 +11,7 @@ definePageMeta({ layout: 'admin', key: route => route.path })
 
 const route = useRoute()
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 const articleId = route.params.id
 let editorOpenedAt = 0
 
@@ -82,7 +83,7 @@ const handleUpdate = async () => {
     })
 
     try {
-        await $fetch(`/api/articles/${articleId}`, { method: 'PUT', body, headers: { Authorization: `Bearer ${auth.token}` } })
+        await sessionFetch(`/api/articles/${articleId}`, { method: 'PUT', body, headers: { Authorization: `Bearer ${auth.token}` } })
         message.success('บันทึกการแก้ไขเรียบร้อยแล้ว')
         navigateTo('/admin/articles')
     } catch (e) {

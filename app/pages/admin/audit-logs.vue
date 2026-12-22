@@ -16,6 +16,7 @@ type Log = { id: string, occurred_at: string, actor_email: string, actor_role: s
 type Filters = { from: string, to: string, actor: string, action: AuditAction | undefined }
 const empty = (): Filters => ({ from: '', to: '', actor: '', action: undefined })
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 const filters = reactive(empty())
 const applied = ref(empty())
 const rows = ref<Log[]>([])
@@ -47,7 +48,7 @@ async function load(more = false) {
     if (!more) { rows.value = []; cursor.value = null; hasLoaded.value = false }
     try {
         const { from, to, actor, action } = applied.value
-        const result = await $fetch<{ items: Log[], next: string | null }>('/api/admin/audit-logs', {
+        const result = await sessionFetch<{ items: Log[], next: string | null }>('/api/admin/audit-logs', {
             headers: { Authorization: `Bearer ${auth.token}` },
             query: { from: from || undefined, to: to || undefined, actor: actor.trim() || undefined, action,
                 before: more ? cursor.value : undefined },

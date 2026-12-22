@@ -21,6 +21,7 @@ useHead({ title: 'จัดการกำหนดการ | Lanna Admin' })
 // 2. Data Fetching
 const { data: events, pending, refresh } = await useFetch('/api/events')
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 
 // 3. States สำหรับ Modal
 const isModalOpen = ref(false)
@@ -62,7 +63,7 @@ const handleSave = async () => {
         const method = isEditing.value ? 'PUT' : 'POST'
         const url = isEditing.value ? `/api/events/${formState.id}` : '/api/events'
 
-        await $fetch(url, { method, body: formState, headers: { Authorization: `Bearer ${auth.token}` } })
+        await sessionFetch(url, { method, body: formState, headers: { Authorization: `Bearer ${auth.token}` } })
 
         message.success(`${isEditing.value ? 'Updated' : 'Created'} successfully`)
         isModalOpen.value = false
@@ -83,7 +84,7 @@ const handleDelete = (id) => {
         okType: 'danger',
         onOk: async () => {
             try {
-                await $fetch(`/api/events/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${auth.token}` } })
+                await sessionFetch(`/api/events/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${auth.token}` } })
                 message.success('Deleted successfully')
                 refresh()
             } catch (err) {

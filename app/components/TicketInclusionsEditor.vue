@@ -6,6 +6,7 @@ import { maxInclusionDescription, maxInclusionTitle, maxTicketInclusions, valida
 const props = defineProps<{ ticketId: number, ticketName: string }>()
 const emit = defineEmits<{ close: [] }>()
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 const endpoint = `/api/admin/tickets/${props.ticketId}/inclusions`
 const headers = computed(() => ({ Authorization: `Bearer ${auth.token}` }))
 const items = ref<(TicketInclusion & { key: number })[]>([])
@@ -19,7 +20,7 @@ const load = async () => {
     loading.value = true
     loadError.value = false
     try {
-        const result = await $fetch<{ inclusions: TicketInclusion[] }>(endpoint, { headers: headers.value })
+        const result = await sessionFetch<{ inclusions: TicketInclusion[] }>(endpoint, { headers: headers.value })
         items.value = result.inclusions.map(item => ({ ...item, key: nextKey++ }))
     } catch { loadError.value = true }
     finally { loading.value = false }
@@ -38,7 +39,7 @@ const save = async () => {
     saving.value = true
     try {
         const inclusions = validateTicketInclusions(items.value)
-        await $fetch(endpoint, { method: 'PUT', headers: headers.value, body: { inclusions } })
+        await sessionFetch(endpoint, { method: 'PUT', headers: headers.value, body: { inclusions } })
         message.success('บันทึกรายละเอียดตั๋วแล้ว')
         emit('close')
     } catch { message.error('บันทึกรายละเอียดตั๋วไม่สำเร็จ') }

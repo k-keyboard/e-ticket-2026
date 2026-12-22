@@ -10,6 +10,7 @@ type Pass = NonNullable<Parameters<typeof describePurchasedEvent>[0]> & {
 
 const emit = defineEmits<{ used: [] }>()
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 const selected = ref<Pass | null>(null)
 const visible = ref(false)
 const pending = ref(false)
@@ -44,7 +45,7 @@ async function reveal() {
     pending.value = true
     error.value = ''
     try {
-        const { ticket_code } = await $fetch<{ ticket_code: string }>(`/api/tickets/my-ticket/${selected.value.issued_ticket_id}/reveal`, {
+        const { ticket_code } = await sessionFetch<{ ticket_code: string }>(`/api/tickets/my-ticket/${selected.value.issued_ticket_id}/reveal`, {
             method: 'POST', headers: { Authorization: `Bearer ${auth.token}` }, signal: controller.signal,
         })
         const { toDataURL } = await import('qrcode')
