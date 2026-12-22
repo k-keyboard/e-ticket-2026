@@ -124,7 +124,7 @@ const handleUpdate = async () => {
                             </a-form-item>
                             
                             <a-form-item label="รายละเอียดเนื้อหา" required>
-                                <TiptapEditor v-model="formState.content" />
+                                <ArticleDragonEditor v-model="formState.content" />
                             </a-form-item>
                         </a-card>
 
