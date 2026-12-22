@@ -29,6 +29,46 @@ const product = { id: 'prod_fixture', name: 'Standard', description: null, image
     default_price: { id: 'price_fixture', currency: 'thb', type: 'one_time', unit_amount: 10000, active: true } }
 const listing = generator => async () => ({ products: { list: generator } })
 
+test('admin can enter a final stock quantity, step it, and save zero but not invalid input', async () => {
+    const page = read('app/pages/admin/tickets/index.vue')
+    const source = page.match(/<script setup>([\s\S]*?)<\/script>/)[1]
+        .replace(/^import\s+(?:\{[\s\S]*?\}|\w+)\s+from\s+['"][^'"]+['"]\s*$/gm, '')
+    const calls = []
+    const deps = {
+        definePageMeta: () => {}, useHead: () => {}, useAuthStore: () => ({ token: 'fixture' }),
+        useSessionFetch: () => async (...args) => { calls.push(args) },
+        ref: value => ({ value }), computed: get => ({ get value() { return get() } }),
+        useFetch: async () => ({ refresh: () => {} }), message: { success: () => {} },
+    }
+    const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor
+    const editor = await new AsyncFunction(...Object.keys(deps), `${source}
+        return { openStockModal, stockInput, stepStock, handleSaveStock, stockAdjustment }
+    `)(...Object.values(deps))
+    const ticket = { id: 7, stock_quantity: 50, is_active: 'active' }
+    editor.openStockModal(ticket)
+    assert.equal(editor.stockInput.value, '50')
+    for (const invalid of ['', '-1', '1.5', 'abc', '9007199254740992']) {
+        editor.stockInput.value = invalid
+        await editor.handleSaveStock()
+    }
+    assert.equal(calls.length, 0)
+    editor.stockInput.value = '300'
+    assert.equal(editor.stockAdjustment.value, 250)
+    editor.stepStock(1)
+    editor.stepStock(-1)
+    assert.equal(calls.length, 0)
+    await editor.handleSaveStock()
+    editor.openStockModal(ticket)
+    editor.stockInput.value = '0'
+    editor.stepStock(-1)
+    await editor.handleSaveStock()
+    assert.deepEqual(calls.map(([url, { method, body }]) => [url, method, body]), [
+        ['/api/tickets/7', 'PATCH', { stock_quantity: 300, is_active: 'active' }],
+        ['/api/tickets/7', 'PATCH', { stock_quantity: 0, is_active: 'active' }],
+    ])
+    assert.match(page, /v-model:value="stockInput"[\s\S]*?inputmode="numeric"/)
+})
+
 test('complete sync archives missing packages without deletion and restores returning packages as suspended', async () => {
     for (const products of [[], [{ ...product, default_price: { ...product.default_price, active: false } }], [product]]) {
         const calls = []

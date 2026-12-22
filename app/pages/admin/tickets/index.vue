@@ -46,14 +46,23 @@ const isStockModalOpen = ref(false)
 const stockLoading = ref(false)
 const selectedTicket = ref(null)
 const inclusionTicket = ref(null)
-const stockAdjustment = ref(0)
+const stockInput = ref('')
 
 // 4. Computed: คำนวณสต็อก
 const finalStock = computed(() => {
-    if (!selectedTicket.value) return 0
-    const result = selectedTicket.value.stock_quantity + (stockAdjustment.value || 0)
-    return result < 0 ? 0 : result
+    if (!/^\d+$/.test(stockInput.value)) return null
+    const quantity = Number(stockInput.value)
+    return Number.isSafeInteger(quantity) ? quantity : null
 })
+const stockAdjustment = computed(() => selectedTicket.value && finalStock.value !== null
+    ? finalStock.value - selectedTicket.value.stock_quantity
+    : 0)
+
+const stepStock = (step) => {
+    if (stockLoading.value || finalStock.value === null) return
+    const quantity = finalStock.value + step
+    if (Number.isSafeInteger(quantity) && quantity >= 0) stockInput.value = String(quantity)
+}
 
 // 5. Functions
 const handleSync = async () => {
@@ -93,12 +102,12 @@ const handleDelete = (id) => {
 const openStockModal = (record) => {
     if (isArchived(record)) return
     selectedTicket.value = { ...record }
-    stockAdjustment.value = 0
+    stockInput.value = String(record.stock_quantity)
     isStockModalOpen.value = true
 }
 
 const handleSaveStock = async () => {
-    if (!selectedTicket.value) return
+    if (!selectedTicket.value || finalStock.value === null || stockLoading.value) return
     stockLoading.value = true
     try {
         await sessionFetch(`/api/tickets/${selectedTicket.value.id}`, {
@@ -279,31 +288,41 @@ const columns = [
         <TicketInclusionsEditor v-if="inclusionTicket" :key="inclusionTicket.id" :ticket-id="inclusionTicket.id" :ticket-name="inclusionTicket.name" @close="inclusionTicket = null" />
 
         <a-modal v-model:open="isStockModalOpen" :closable="false" :footer="null" :width="400" centered>
-            <div v-if="selectedTicket" class="stock-modal-content" style="padding: 20px; text-align: center">
+            <div v-if="selectedTicket" class="stock-modal-content">
                 <a-typography-title :level="4">ปรับปรุงสต็อก</a-typography-title>
                 <a-typography-text type="secondary">{{ selectedTicket.name }}</a-typography-text>
 
-                <div style="margin: 30px 0; display: flex; align-items: center; justify-content: center; gap: 20px">
-                    <a-button shape="circle" size="large" @click="stockAdjustment--">
-                        <template #icon><MinusOutlined /></template>
-                    </a-button>
+                <div class="stock-field">
+                    <label for="ticket-stock-input">จำนวนสต็อกใหม่</label>
+                    <div class="stock-controls">
+                        <a-button shape="circle" size="large" aria-label="ลดสต็อกหนึ่งใบ" :disabled="stockLoading || finalStock === null || finalStock === 0" @click="stepStock(-1)">
+                            <template #icon><MinusOutlined /></template>
+                        </a-button>
 
-                    <div style="text-align: center">
-                        <div style="font-size: 12px; color: #8c8c8c">จำนวนสต็อกที่จะเป็น</div>
-                        <div
-                            style="font-size: 32px; font-weight: bold"
-                            :class="finalStock <= 5 ? 'text-danger' : 'text-success'"
-                        >
-                            {{ finalStock }}
+                        <a-input
+                            id="ticket-stock-input"
+                            v-model:value="stockInput"
+                            class="stock-input"
+                            inputmode="numeric"
+                            :disabled="stockLoading"
+                            :status="finalStock === null ? 'error' : undefined"
+                            :aria-invalid="finalStock === null"
+                            :aria-describedby="finalStock === null ? 'ticket-stock-error' : undefined"
+                        />
+
+                        <a-button shape="circle" size="large" aria-label="เพิ่มสต็อกหนึ่งใบ" :disabled="stockLoading || finalStock === null || finalStock === Number.MAX_SAFE_INTEGER" @click="stepStock(1)">
+                            <template #icon><PlusOutlined /></template>
+                        </a-button>
+                    </div>
+
+                    <div class="stock-feedback" aria-live="polite">
+                        <div v-if="finalStock === null" id="ticket-stock-error" class="stock-error">
+                            กรุณากรอกจำนวนเต็มตั้งแต่ 0 ขึ้นไป
                         </div>
-                        <div v-if="stockAdjustment !== 0" style="font-size: 14px; color: #d4af37">
+                        <div v-else-if="stockAdjustment !== 0" class="stock-adjustment">
                             ({{ stockAdjustment > 0 ? '+' : '' }}{{ stockAdjustment }})
                         </div>
                     </div>
-
-                    <a-button shape="circle" size="large" @click="stockAdjustment++">
-                        <template #icon><PlusOutlined /></template>
-                    </a-button>
                 </div>
 
                 <a-space direction="vertical" style="width: 100%" size="middle">
@@ -312,8 +331,9 @@ const columns = [
                         block
                         size="large"
                         :loading="stockLoading"
+                        :disabled="finalStock === null"
                         @click="handleSaveStock"
-                        style="background: #001529"
+                        class="stock-confirm"
                     >
                         ยืนยันการเปลี่ยนสต็อก
                     </a-button>
@@ -325,6 +345,16 @@ const columns = [
 </template>
 
 <style scoped>
+.stock-modal-content { padding: clamp(8px, 4vw, 20px); text-align: center; }
+.stock-field { margin: 24px 0 12px; }
+.stock-field label { display: block; margin-bottom: 4px; font-size: 12px; }
+.stock-controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: clamp(8px, 3vw, 20px); }
+.stock-input { min-width: 0; height: 40px; text-align: center; font-size: 24px; font-weight: bold; }
+.stock-feedback { box-sizing: border-box; min-height: 44px; padding-top: 4px; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.stock-error { color: #a8071a; }
+.stock-adjustment { color: #806000; }
+.stock-confirm:not(:disabled) { background: #001529; }
+.stock-confirm:disabled { background: #f5f5f5; color: #595959; border-color: #d9d9d9; }
 .ticket-binding-info { margin: 8px 0; font-size: 12px; color: #595959; overflow-wrap: anywhere; }
 /* Layout Styles */
 .admin-container {
