@@ -46,3 +46,70 @@
 input {
     height: 40px;
 }
+
+// Global so teleported modals and static Modal.confirm()/warning() share the theme.
+.ant-modal {
+    --lanna-modal-text: #e2e8f0;
+    --lanna-modal-muted: #cbd5e1;
+
+    .ant-modal-content {
+        background: $color-night-blue;
+        color: var(--lanna-modal-text);
+        border: 1px solid rgba($color-gold, .4);
+        border-radius: 16px;
+    }
+
+    .ant-modal-header { background: transparent; }
+    .ant-modal-title, .ant-modal-confirm-title { color: $color-gold; }
+    .ant-modal-body, .ant-modal-confirm-content { color: var(--lanna-modal-text); }
+    .ant-modal-close { color: $color-gold; }
+    .ant-modal-close:hover { color: $color-soft-amber; background: rgba($color-gold, .12); }
+
+    .ant-form-item-label > label, .ant-checkbox-wrapper, .ant-radio-wrapper,
+    .ant-typography, .ant-divider { color: var(--lanna-modal-text); }
+    .ant-typography.ant-typography-secondary { color: var(--lanna-modal-muted); }
+    .ant-typography.ant-typography-danger { color: #fca5a5; }
+    .ant-form-item-explain-error { color: #fca5a5; }
+    .ant-empty-description { color: var(--lanna-modal-muted); }
+
+    .ant-modal-body a:not(.ant-btn), .ant-modal-confirm-content a:not(.ant-btn) {
+        color: $color-soft-amber;
+        text-decoration: underline;
+    }
+
+    input[type='checkbox'], input[type='radio'] { accent-color: $color-gold; }
+    .ant-checkbox-checked .ant-checkbox-inner, .ant-radio-checked .ant-radio-inner {
+        background-color: $color-gold;
+        border-color: $color-gold;
+    }
+    .ant-checkbox-checked .ant-checkbox-inner::after { border-color: $color-deep-bg; }
+    .ant-radio-checked .ant-radio-inner::after { background-color: $color-deep-bg; }
+
+    .ant-btn-default:not(.ant-btn-dangerous):not(:disabled):not(.ant-btn-disabled) {
+        background: $slate;
+        border-color: #64748b;
+        color: var(--lanna-modal-text);
+
+        &:hover, &:active { border-color: $color-gold; color: $color-soft-amber; }
+    }
+
+    .ant-btn-primary:not(.ant-btn-dangerous):not(:disabled):not(.ant-btn-disabled) {
+        background: $color-gold;
+        border-color: $color-gold;
+        color: $color-deep-bg;
+
+        &:hover, &:active { background: $color-soft-amber; border-color: $color-soft-amber; }
+    }
+
+    .ant-btn:is(:disabled, .ant-btn-disabled) {
+        background: $slate;
+        border-color: #475569;
+        color: #94a3b8;
+        box-shadow: none;
+    }
+
+    :is(button, a, input):focus-visible {
+        outline: 2px solid $color-gold;
+        outline-offset: 3px;
+    }
+}

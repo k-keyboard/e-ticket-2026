@@ -333,7 +333,6 @@ const columns = [
                         :loading="stockLoading"
                         :disabled="finalStock === null"
                         @click="handleSaveStock"
-                        class="stock-confirm"
                     >
                         ยืนยันการเปลี่ยนสต็อก
                     </a-button>
@@ -351,10 +350,8 @@ const columns = [
 .stock-controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: clamp(8px, 3vw, 20px); }
 .stock-input { min-width: 0; height: 40px; text-align: center; font-size: 24px; font-weight: bold; }
 .stock-feedback { box-sizing: border-box; min-height: 44px; padding-top: 4px; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
-.stock-error { color: #a8071a; }
-.stock-adjustment { color: #806000; }
-.stock-confirm:not(:disabled) { background: #001529; }
-.stock-confirm:disabled { background: #f5f5f5; color: #595959; border-color: #d9d9d9; }
+.stock-error { color: #fca5a5; }
+.stock-adjustment { color: #fef3c7; }
 .ticket-binding-info { margin: 8px 0; font-size: 12px; color: #595959; overflow-wrap: anywhere; }
 /* Layout Styles */
 .admin-container {

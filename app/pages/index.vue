@@ -1508,29 +1508,12 @@
     }
 
     .lanna-soldout-modal {
-        .ant-modal-content {
-            background: #0f172a;
-            border: 1px solid rgba(212, 175, 55, 0.3);
-            border-radius: 15px;
-        }
         .ant-modal-confirm-title {
-            color: #d4af37 !important;
             font-weight: 800;
             font-size: 1.2rem;
         }
         .ant-modal-confirm-content {
-            color: rgba(255, 255, 255, 0.8) !important;
             margin-top: 12px;
-        }
-        .ant-btn-primary {
-            background: #d4af37;
-            border-color: #d4af37;
-            color: #020617;
-            font-weight: 700;
-            &:hover {
-                background: #fff;
-                color: #d4af37;
-            }
         }
     }
     .bg-version-1 {
