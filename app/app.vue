@@ -21,22 +21,12 @@ useSeoMeta({
 
 // --- 3. States ---
 const showBanner = ref(false)
-const showCookieConsent = useState('cookie-consent-visible', () => false)
+const { bannerVisible: showCookieConsent, settingsOpen, draft, initializePreferences, openCookieSettings, saveCookiePreferences } = useCookiePreferences()
 const isIOS = ref(false)
 const isMacSafari = ref(false)
 const deferredPrompt = ref(null)
 
 // --- 4. Logic Functions ---
-const acceptCookies = () => {
-    localStorage.setItem('cookie_consent_accepted', 'true')
-    showCookieConsent.value = false
-}
-
-const declineCookies = () => {
-    localStorage.setItem('cookie_consent_accepted', 'false')
-    showCookieConsent.value = false
-}
-
 const installApp = async () => {
     if (deferredPrompt.value) {
         deferredPrompt.value.prompt()
@@ -64,12 +54,7 @@ onMounted(() => {
     if (import.meta.client) {
         const ua = navigator.userAgent
 
-        // Cookie logic
-        if (!localStorage.getItem('cookie_consent_accepted')) {
-            setTimeout(() => {
-                showCookieConsent.value = true
-            }, 2000)
-        }
+        initializePreferences()
 
         // PWA logic
         isIOS.value = /iPad|iPhone|iPod/.test(ua) && !(window).MSStream
@@ -117,22 +102,36 @@ onMounted(() => {
                     </Transition>
 
                     <Transition name="cookie-slide-up">
-                        <div v-if="showCookieConsent" class="cookie-consent-bottom">
+                        <div v-if="showCookieConsent && !settingsOpen" class="cookie-consent-bottom" role="region" aria-label="Cookie options">
                             <div class="cookie-content">
                                 <span class="cookie-icon"><CheckCircleOutlined /></span>
                                 <div class="cookie-text">
                                     <p>
-                                        We use cookies to enhance your experience.
+                                        Essential storage keeps the site working. You can choose whether to load Google Translate and Google Maps.
                                         <NuxtLink to="/privacy-policy" class="gold-link">Privacy Policy</NuxtLink>
                                     </p>
                                 </div>
                                 <div class="cookie-btns">
-                                    <button @click="declineCookies" class="decline-btn">Decline</button>
-                                    <button @click="acceptCookies" class="accept-btn">Accept</button>
+                                    <button type="button" @click="saveCookiePreferences({ translation: false, maps: false })">Essential only</button>
+                                    <button type="button" @click="openCookieSettings">Settings</button>
+                                    <button type="button" @click="saveCookiePreferences({ translation: true, maps: true })">Accept all</button>
                                 </div>
                             </div>
                         </div>
                     </Transition>
+                    <a-modal v-model:open="settingsOpen" title="Cookie settings" :mask-closable="false"
+                        ok-text="Save preferences" @ok="saveCookiePreferences(draft)">
+                        <p>Optional Google services are off unless you enable them. You can change these choices at any time in the footer.</p>
+                        <fieldset class="cookie-settings-options">
+                            <legend>Storage and services</legend>
+                            <div><strong>Essential · Always on</strong><p>Supports features such as signing in and remembering your cookie choices.</p></div>
+                            <label><input v-model="draft.translation" type="checkbox" /> Google Translate</label>
+                            <p>Loads Google's translation widget. Turning it off refreshes this page in its original language.</p>
+                            <label><input v-model="draft.maps" type="checkbox" /> Google Maps</label>
+                            <p>Loads the embedded venue map. The venue address remains available without it.</p>
+                        </fieldset>
+                        <NuxtLink to="/privacy-policy" @click="settingsOpen = false">Privacy Policy</NuxtLink>
+                    </a-modal>
                 </ClientOnly>
             </div>
         </NuxtLayout>
@@ -233,11 +232,12 @@ onMounted(() => {
     border: 1px solid rgba(212, 175, 55, 0.3);
     border-radius: 16px;
     padding: 15px 20px;
-    max-width: 600px;
+    max-width: 640px;
     margin: 0 auto;
 
     .cookie-content {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 15px;
         .cookie-icon {
@@ -263,6 +263,7 @@ onMounted(() => {
         }
         .cookie-btns {
             display: flex;
+            flex-wrap: wrap;
             gap: 10px;
             button {
                 padding: 6px 12px;
@@ -270,20 +271,15 @@ onMounted(() => {
                 font-size: 12px;
                 font-weight: 600;
                 cursor: pointer;
-            }
-            .decline-btn {
                 background: transparent;
                 border: 1px solid #475569;
-                color: #94a3b8;
-            }
-            .accept-btn {
-                background: #d4af37;
-                border: none;
-                color: #000;
+                color: #e2e8f0;
             }
         }
     }
 }
+.cookie-settings-options label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.cookie-settings-options p { margin: 4px 0 14px; }
 
 // --- Privacy Modal Custom Styles ---
 .lanna-privacy-modal {

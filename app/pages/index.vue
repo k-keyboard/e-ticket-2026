@@ -15,6 +15,8 @@
     import { formatEventDates } from "#shared/eventEdition"
     import { requireActiveTicketEvent } from "#shared/activeTicket"
 
+    const { allows, openCookieSettings } = useCookiePreferences()
+
     // 1. Fetch Gallery
     const { data: galleryResult, pending: galleryPending } = await useFetch(
         "/api/gallery",
@@ -80,9 +82,9 @@
     const isProcessing = ref(false)
 
     const authStore = useAuthStore()
+    const sessionFetch = useSessionFetch()
     const { user } = storeToRefs(authStore)
 
-    const sessionFetch = useSessionFetch()
     // ฟังก์ชันเรียก API ที่เราย้ายไปไว้ใน /api/stripe/checkout
     const handleCheckout = async (priceId, eventEditionId) => {
         if (isProcessing.value) return
@@ -463,6 +465,7 @@
 
                     <div class="map-wrapper">
                         <iframe
+                            v-if="allows('maps')"
                             :src="selectedVenue.map_embed_url"
                             :title="`Map: ${selectedVenue.name}`"
                             referrerpolicy="no-referrer"
@@ -471,6 +474,10 @@
                             style="border: 0"
                             allowfullscreen=""
                             loading="lazy"></iframe>
+                        <div v-else class="map-consent-placeholder">
+                            <p>The embedded Google map is off. You can still use the venue address above.</p>
+                            <a-button @click="openCookieSettings">Cookie settings</a-button>
+                        </div>
                     </div>
                     <div class="venue-info-card venue-atmosphere-card">
                         <div class="venue-detail">
@@ -665,6 +672,11 @@
             box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
             iframe {
                 display: block;
+            }
+            .map-consent-placeholder {
+                padding: 24px;
+                text-align: center;
+                color: #e2e8f0;
             }
         }
     }

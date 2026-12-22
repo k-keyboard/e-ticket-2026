@@ -1,6 +1,6 @@
 <script setup>
 import { storeToRefs } from 'pinia'
-import { UserOutlined, LogoutOutlined, AuditOutlined, DownOutlined, HomeOutlined, DashboardOutlined } from '@ant-design/icons-vue'
+import { UserOutlined, LogoutOutlined, AuditOutlined, DownOutlined, HomeOutlined, DashboardOutlined, GlobalOutlined } from '@ant-design/icons-vue'
 import GoogleTranslateSelect from '@google-translate-select/vue3'
 import { canShowAdminShortcut } from '~/utils/adminShortcut'
 
@@ -8,7 +8,7 @@ import { canShowAdminShortcut } from '~/utils/adminShortcut'
 const authStore = useAuthStore()
 const { data: selectedEvent } = useNuxtData('selected-sales-event')
 const { isLoggedIn, user } = storeToRefs(authStore)
-const showCookieConsent = useState('cookie-consent-visible', () => false)
+const { allows, bannerVisible: showCookieConsent, openCookieSettings } = useCookiePreferences()
 useHead({ htmlAttrs: { lang: 'en' } })
 const showAdminShortcut = computed(() => canShowAdminShortcut(isLoggedIn.value, user.value?.role))
 
@@ -17,9 +17,6 @@ const displayName = computed(() => (user.value?.email ? user.value.email.split('
 
 const handleLogout = useAccountLogout()
 
-const handleGoogleTranslateSelect = (language) => {
-    console.log(language)
-}
 </script>
 
 <template>
@@ -38,6 +35,7 @@ const handleGoogleTranslateSelect = (language) => {
                 <div class="user-zone">
                     <div class="lanna-translate-container">
                         <GoogleTranslateSelect
+                            v-if="allows('translation')"
                             default-language-code="en"
                             trigger="click"
                             :languages="[
@@ -56,6 +54,9 @@ const handleGoogleTranslateSelect = (language) => {
                                 </div>
                             </template>
                         </GoogleTranslateSelect>
+                        <button v-else type="button" class="custom-vgt-trigger cookie-language-trigger" @click="openCookieSettings">
+                            <GlobalOutlined class="gold-icon" /> <span>Language</span>
+                        </button>
                     </div>
                     <template v-if="isLoggedIn">
                         <a-popover
@@ -121,6 +122,7 @@ const handleGoogleTranslateSelect = (language) => {
                     <NuxtLink to="/support">Support</NuxtLink>
                     <NuxtLink to="/faq">FAQ</NuxtLink>
                     <NuxtLink to="/privacy-policy">Privacy Policy</NuxtLink>
+                    <button type="button" class="footer-cookie-settings" @click="openCookieSettings">Cookie settings</button>
                     <NuxtLink to="/terms-of-service">Terms of Service</NuxtLink>
                     <NuxtLink to="/terms-of-service#refund-policy">Refund Policy</NuxtLink>
                 </nav>
@@ -173,8 +175,9 @@ $night: #020617;
 }
 
 .footer-policy-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 24px; margin: 24px 0; }
-.footer-policy-links a { color: #e5c46b; }
-.footer-policy-links a:focus-visible { outline: 2px solid #e5c46b; outline-offset: 4px; }
+.footer-policy-links a, .footer-cookie-settings { color: #e5c46b; }
+.footer-cookie-settings { cursor: pointer; font: inherit; padding: 0; background: transparent; border: 0; text-decoration: underline; }
+.footer-policy-links :is(a, button):focus-visible { outline: 2px solid #e5c46b; outline-offset: 4px; }
 
 .main-layout {
     min-height: 100vh;
@@ -239,6 +242,7 @@ $night: #020617;
 
 .user-zone {
     display: flex;
+    align-items: center;
     gap: 8px;
     // height: 32px;
     & :deep(.language-selector) {
@@ -309,6 +313,41 @@ $night: #020617;
         &:hover {
             background: #fff;
             color: $color-gold;
+        }
+    }
+}
+
+.lanna-translate-container {
+    background: $slate;
+    border-radius: 50px;
+    display: flex;
+    align-items: center;
+    line-height: normal;
+
+    .cookie-language-trigger,
+    :deep(.google-translate-select-dropdown__activator) {
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        height: 32px;
+        padding: 0 10px;
+        font-family: inherit;
+        font-size: 14px;
+        line-height: 1.2;
+        white-space: nowrap;
+        color: #fff;
+    }
+
+    .cookie-language-trigger {
+        background: transparent;
+        border: 0;
+        border-radius: inherit;
+        cursor: pointer;
+
+        &:focus-visible {
+            outline: 2px solid $color-gold;
+            outline-offset: 2px;
         }
     }
 }
@@ -476,14 +515,4 @@ $night: #020617;
     }
 }
 
-.lanna-translate-container {
-    background: $slate;
-    border-radius: 50px;
-    display: flex;
-    align-items: center;
-    & .google-translate-select-dropdown__activator {
-        line-height: normal;
-        color: #fff;
-    }
-}
 </style>
