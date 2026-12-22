@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import { test } from 'node:test'
+import { computed, effectScope, ref, watch, onScopeDispose } from 'vue'
 import { requireActiveTicketEvent } from '../shared/activeTicket.ts'
 import { resolvePurchasedTicketEvent } from '../shared/purchasedTicketEvent.ts'
 import { mapPackageInclusions, maxTicketInclusions, parseTicketDetailId, validateTicketInclusions } from '../shared/ticketInclusions.ts'
@@ -23,6 +24,7 @@ const publicPath = 'server/api/tickets/details.get.ts'
 const adminPath = 'server/api/admin/tickets/[id]/inclusions'
 const inclusion = { title: 'Admission', description: 'One entry' }
 const sale = { id: 9, name: 'Standard Pass', image: '/ticket.png', stock_quantity: 0,
+    priceId: 'price_detail', price: 2000, currency: 'thb',
     event_edition_id: 3, event_name: 'Yi Peng 2027', event_year: 2027,
     event_starts_on: '2027-11-13', event_ends_on: '2027-11-14' }
 
@@ -47,7 +49,8 @@ test('public detail restricts the selected edition and ID, preserving sold-out i
         assert.match(sql, /t\.id = \?/)
         assert.match(sql, /e\.id = \?/)
         assert.match(sql, /ORDER BY i\.sort_order ASC/)
-        assert.doesNotMatch(sql, /stock_quantity\s*>|stripe_price_id/)
+        assert.match(sql, /t\.stripe_price_id AS priceId/)
+        assert.doesNotMatch(sql, /stock_quantity\s*>|stripe_product_id/)
         assert.deepEqual(params, [9, 3])
         return [[{ ...sale, inclusion_title: 'Admission', inclusion_description: 'One entry' },
             { ...sale, inclusion_title: 'Meal', inclusion_description: '' }]]
@@ -149,14 +152,12 @@ test('admin save replaces the ordered set atomically and rolls back failed or mi
     }
 })
 
-test('detail and booking links preserve the viewed ticket and edition, while admin fields use antd', () => {
+test('detail links preserve the viewed ticket and edition, while admin fields use antd', () => {
     const home = read('app/pages/index.vue')
     const details = read('app/pages/tickets/index.vue')
     const editor = read('app/components/TicketInclusionsEditor.vue')
-    assert.match(home, /path: '\/tickets', query: \{ id: String\(activeTicket.id\), edition: String\(activeTicket.event_edition_id\) \}/)
-    assert.match(home, /ticket\.id !== displayedTicketId \|\| ticket\.priceId !== displayedPriceId/)
+    assert.match(home, /path: '\/tickets',\s*query: \{\s*id: String\(activeTicket\.id\),\s*edition: String\(activeTicket\.event_edition_id\),?\s*\}/)
     assert.match(details, /<TicketExample[^>]+preview-only/)
-    assert.match(details, /bookTicket: String\(ticket.id\), bookEdition: String\(ticket.event_edition_id\)/)
     assert.match(details, /<TicketOffer[^>]+:stock="ticket.stock_quantity"/)
     assert.match(read('app/components/TicketOffer.vue'), /:disabled="disabled \|\| stock <= 0"/)
     assert.match(editor, /<a-input /)
@@ -172,7 +173,7 @@ test('ticket routes reuse the page hero, ticket card and sales controls without 
     const purchased = read('app/components/TicketCardMyOrder.vue')
     assert.match(details, /<TicketPageHero title="Your" accent="Golden Passage"/)
     assert.match(mine, /<TicketPageHero.*title="Celestial" accent="Passes"/)
-    assert.match(read('app/pages/index.vue'), /<TicketOffer[^>]+action-label="SECURE CHECKOUT"/)
+    assert.match(read('app/pages/index.vue'), /<TicketOffer[^>]+action-label="BUY TICKET"/)
     assert.match(preview, /<FestivalTicketCard[^>]+:preview="previewOnly"/)
     assert.match(card, /v-if="order && !preview"/)
     assert.match(card, /<span v-if="preview" class="preview-label">PREVIEW<\/span>\s*<template v-else>/)
@@ -269,7 +270,7 @@ test('Golden Passage uses one page with isolated public offer and signed-in issu
     assert.doesNotMatch(ownedSection, /ticket_code|qrcode|TicketOffer|inclusions|View current offer/i)
     assert.match(page, /purchased \? ownedTicket.value\?\.inclusions : ticket.value\?\.inclusions/)
     assert.match(page, /Package details are unavailable for this ticket/)
-    assert.match(page, /<TicketOffer[^>]*action-label="BOOK TICKET"/)
+    assert.match(page, /<TicketOffer[^>]*action-label="BUY TICKET"/)
 })
 
 test('pass reveal is private, owner-scoped, and does not consume an unused ticket', async () => {
@@ -296,19 +297,136 @@ test('pass reveal is private, owner-scoped, and does not consume an unused ticke
     assert.doesNotMatch(dialog, /https?:\/\//)
 })
 
-test('checkout persists server-side inclusions before handing Stripe only the snapshot key', async () => {
+test('both booking buttons show the Stripe badge and open the shared terms dialog in place', () => {
+    for (const path of ['app/pages/index.vue', 'app/pages/tickets/index.vue']) {
+        const page = read(path)
+        const offer = page.match(/<TicketOffer\b[^>]+>/)[0]
+        assert.match(offer, /\ssecure(?=\s|\/?>)/)
+        assert.match(offer, /@action="openBookingTerms"/)
+        assert.doesNotMatch(offer, /navigateTo|#ticket|bookTicket/)
+        assert.match(page, /<TicketBookingTerms[^>]+@confirm="validateAndCheckout"/)
+    }
+    assert.match(read('app/components/TicketOffer.vue'), /v-if="secure"[^>]*><LockOutlined \/> Secured by Stripe/)
+    const modal = read('app/components/TicketBookingTerms.vue')
+    assert.match(modal, /<input v-model="accepted" type="checkbox" required\b/)
+    assert.match(modal, /:ok-button-props="\{ disabled: !accepted \|\|/)
+    for (const href of ['/terms-of-service', '/terms-of-service#refund-policy']) {
+        assert.ok(modal.includes(`href="${href}" target="_blank" rel="noopener noreferrer"`))
+    }
+})
+
+const bookingFixture = (t, detail, update = async ticket => ticket) => {
+    const source = stripTypeScriptTypes(read('app/composables/useTicketBooking.ts')).replace('export const useTicketBooking =', 'return')
+    const homeOffer = { ...sale, id: 7, priceId: 'price_home', stock_quantity: 2 }
+    const detailOffer = { ...sale, stock_quantity: 1 }
+    const activeTicket = ref(detail ? homeOffer : { ...homeOffer })
+    const ticket = ref({ ...detailOffer })
+    const displayed = detail ? ticket : activeTicket
+    const calls = []
+    const user = ref({ email: 'test@example.invalid' })
+    const location = { href: detail ? '/tickets?id=9&edition=3' : '/' }
+    const notices = []
+    const deps = {
+        ref, watch, computed, onScopeDispose, window: { location },
+        useAuthStore: () => ({ token: 'fixture' }), storeToRefs: () => ({ user }),
+        useSessionFetch: () => async (url, options) => { calls.push([url, options.body]); return { url: '/mock-stripe' } },
+        navigateTo: path => { location.href = path },
+        Modal: { warning: options => notices.push(options), info: options => notices.push(options) },
+        message: { warning: text => notices.push(text), error: text => notices.push(text) },
+    }
+    const useTicketBooking = new Function(...Object.keys(deps), source)(...Object.values(deps))
+    const path = detail ? 'app/pages/tickets/index.vue' : 'app/pages/index.vue'
+    const wiring = read(path).match(/const \{\s*bookingTermsOpen,[\s\S]+?\n\s*\)/)[0]
+    const pageDeps = {
+        useTicketBooking, activeTicket, ticket, bookingBlocked: ref(false), ticketError: ref(null),
+        refresh: async () => {
+            calls.push('refresh')
+            activeTicket.value = await update(activeTicket.value)
+        },
+        $fetch: async (url, { query }) => {
+            calls.push([url, query])
+            assert.deepEqual(query, { id: detailOffer.id, edition: detailOffer.event_edition_id })
+            return update(detailOffer)
+        },
+    }
+    const scope = effectScope()
+    t.after(() => scope.stop())
+    const flow = scope.run(() => new Function(...Object.keys(pageDeps), `${stripTypeScriptTypes(wiring)}
+        return { bookingTermsOpen, acceptedBookingTerms, openBookingTerms, validateAndCheckout }
+    `)(...Object.values(pageDeps)))
+    return { ...flow, displayed, calls, user, location, notices }
+}
+
+for (const detail of [false, true]) {
+    const label = detail ? '/tickets' : 'homepage'
+    test(`${label}: opening stays in place and only fresh consent submits the displayed offer`, async t => {
+        const { bookingTermsOpen, acceptedBookingTerms, openBookingTerms, validateAndCheckout, calls, location, displayed } = bookingFixture(t, detail)
+        const originalPath = location.href
+        acceptedBookingTerms.value = true
+        await validateAndCheckout()
+        openBookingTerms()
+        assert.equal(location.href, originalPath)
+        assert.equal(bookingTermsOpen.value, true)
+        assert.equal(acceptedBookingTerms.value, false)
+        await validateAndCheckout()
+        assert.deepEqual(calls, [])
+        acceptedBookingTerms.value = true
+        await Promise.all([validateAndCheckout(), validateAndCheckout()])
+        assert.deepEqual(calls, [detail ? ['/api/tickets/details', { id: 9, edition: 3 }] : 'refresh', ['/api/stripe/checkout', {
+            priceId: displayed.value.priceId, email: 'test@example.invalid',
+            eventEditionId: displayed.value.event_edition_id, acceptedBookingTerms: true,
+        }]])
+        assert.equal(location.href, '/mock-stripe')
+        bookingTermsOpen.value = false
+        openBookingTerms()
+        assert.equal(acceptedBookingTerms.value, false)
+    })
+
+    test(`${label}: changed tickets, editions, prices, and exhausted stock cannot reach checkout`, async t => {
+        for (const change of [{ id: 88 }, { event_edition_id: 4 }, { priceId: 'price_changed' }, { price: 2500 }, { stock_quantity: 0 }, null]) {
+            const flow = bookingFixture(t, detail, async ticket => change && { ...ticket, ...change })
+            flow.openBookingTerms()
+            flow.acceptedBookingTerms.value = true
+            await flow.validateAndCheckout()
+            assert.equal(flow.bookingTermsOpen.value, false)
+            assert.equal(flow.notices.length, 1)
+            assert.equal(flow.calls.length, 1, 'only the offer revalidation is allowed')
+        }
+    })
+
+    test(`${label}: sign-in is prompted and a displayed price change resets consent`, async t => {
+        const flow = bookingFixture(t, detail)
+        flow.user.value = null
+        flow.openBookingTerms()
+        assert.equal(flow.notices[0].title, 'Please Login First')
+        assert.equal(flow.bookingTermsOpen.value, false)
+        assert.deepEqual(flow.calls, [])
+        flow.notices[0].onOk()
+        assert.equal(flow.location.href, '/login')
+        flow.user.value = { email: 'test@example.invalid' }
+        flow.openBookingTerms()
+        flow.acceptedBookingTerms.value = true
+        flow.displayed.value.price = 3000
+        assert.equal(flow.acceptedBookingTerms.value, false)
+        await flow.validateAndCheckout()
+        assert.deepEqual(flow.calls, [])
+    })
+}
+
+test('checkout requires policy acceptance and preserves the inventory and Stripe terms configuration', async () => {
     const calls = []
     const saved = [{ title: 'Dinner', description: 'One meal' }]
     const reservation = { id: 'fixture-hold', expiresAt: 1800000000 }
     let unavailable = false
     let createFails = false
     let createCalls = 0
+    let stripeInitializations = 0
     let released = 0
     const handler = load('server/api/stripe/checkout.post.ts', {
         createHash, requireAccount: async () => ({ id: 5, email: 'test@example.invalid' }),
         process: { env: { PUBLIC_SITE_URL: 'https://example.invalid' } },
         parseEventSnapshot: () => {}, parseTicketMetadata: () => ({ event_year: 2027 }),
-        releaseStaleUnattachedCheckouts: async () => {},
+        releaseStaleUnattachedCheckouts: async () => { calls.push('release-stale') },
         releaseUnattachedCheckout: async (_db, id) => { assert.equal(id, reservation.id); released++ },
         reserveCheckoutTicket: async (_db, selection) => {
             assert.deepEqual(selection, { id: 7, editionId: 1, priceId: 'price_fixture' })
@@ -333,22 +451,32 @@ test('checkout persists server-side inclusions before handing Stripe only the sn
             calls.push(values[0])
             return [{}]
         } },
-        useServerStripe: async () => ({ prices: { retrieve: async () => ({ id: 'price_fixture', active: true, type: 'one_time',
+        useServerStripe: async () => { stripeInitializations++; return { prices: { retrieve: async () => ({ id: 'price_fixture', active: true, type: 'one_time',
             currency: 'thb', unit_amount: 1200, product: { id: 'prod_fixture', active: true, name: 'Pass' } }) },
-        checkout: { sessions: { create: async ({ metadata, expires_at, after_expiration }, options) => {
+        checkout: { sessions: { create: async ({ metadata, expires_at, after_expiration, consent_collection, custom_text }, options) => {
             createCalls++
-            assert.deepEqual(calls, [metadata.inclusions_snapshot_key])
+            assert.deepEqual(calls, ['release-stale', metadata.inclusions_snapshot_key])
             assert.equal(metadata.checkout_reservation_id, reservation.id)
             assert.equal(expires_at, reservation.expiresAt)
             assert.equal(after_expiration.recovery.enabled, false)
+            assert.deepEqual(consent_collection, { terms_of_service: 'required' })
+            assert.equal(custom_text.terms_of_service_acceptance.message,
+                'All ticket sales are final and non-refundable for customer-initiated cancellations. A full refund will only be issued if the event is cancelled by the organizer. Tickets are valid for one-time entry only, and attendees must present their E-Ticket together with an original ID or passport at check-in.')
             assert.equal(options.idempotencyKey, `ticket-checkout-${reservation.id}`)
             assert.doesNotMatch(JSON.stringify(metadata), /One meal|Ignored client data/)
             if (createFails) throw new Error('Stripe request timed out')
             return { id: 'cs_test_fixture', url: 'https://example.invalid/checkout' }
-        } } } }),
+        } } } } },
     })
     const request = { body: { priceId: 'price_fixture', email: 'test@example.invalid', eventEditionId: 1,
         inclusions: [{ title: 'Ignored client data' }] } }
+    await assert.rejects(handler(request), { statusCode: 400 })
+    for (const invalid of [false, 'true', 1]) {
+        await assert.rejects(handler({ body: { ...request.body, acceptedBookingTerms: invalid } }), { statusCode: 400 })
+    }
+    assert.equal(stripeInitializations, 0)
+    assert.deepEqual(calls, [])
+    request.body.acceptedBookingTerms = true
     assert.deepEqual(await handler(request), { url: 'https://example.invalid/checkout' })
     assert.equal(calls.at(-1), 'attached')
     calls.length = 0

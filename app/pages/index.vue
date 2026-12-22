@@ -79,110 +79,25 @@
         console.error("Fetch error:", error.value)
     }
 
-    const isProcessing = ref(false)
-
-    const authStore = useAuthStore()
-    const sessionFetch = useSessionFetch()
-    const { user } = storeToRefs(authStore)
-
-    // ฟังก์ชันเรียก API ที่เราย้ายไปไว้ใน /api/stripe/checkout
-    const handleCheckout = async (priceId, eventEditionId) => {
-        if (isProcessing.value) return
-        isProcessing.value = true
-
-        try {
-            const response = await sessionFetch("/api/stripe/checkout", {
-                method: "POST",
-                headers: { Authorization: `Bearer ${authStore.token}` },
-                body: {
-                    priceId: priceId,
-                    email: user.value?.email,
-                    eventEditionId,
-                },
-            })
-
-            if (response.url) {
-                window.location.href = response.url
-            }
-        } catch (error) {
-            if (error?.statusCode === 409) {
-                message.warning("This ticket is currently unavailable. Please refresh or try again shortly.")
-            } else {
-                message.error("System error, cannot proceed to checkout.")
-            }
-            console.error(error)
-        } finally {
-            isProcessing.value = false
-        }
-    }
-
-    const validateAndCheckout = async () => {
-        if (bookingMismatch.value) return
-        const displayedEdition = activeTicket.value?.event_edition_id
-        const displayedTicketId = activeTicket.value?.id
-        const displayedPriceId = activeTicket.value?.priceId
-        // ดึงข้อมูลล่าสุดจาก Server ก่อน (กันคนค้างหน้าเว็บไว้นาน)
-        await refresh()
-        const ticket = activeTicket.value
-        if (
-            ticketError.value ||
-            bookingMismatch.value ||
-            !ticket ||
-            ticket.event_edition_id !== displayedEdition ||
-            ticket.id !== displayedTicketId ||
-            ticket.priceId !== displayedPriceId
-        ) {
-            message.warning(
-                "The ticket on sale has changed. Please review the current ticket before purchasing.",
-            )
-            return
-        }
-        // 1. ตรวจสอบสต๊อกตั๋ว
-        if (ticket.stock_quantity <= 0) {
-            Modal.info({
-                title: "Ticket Unavailble",
-                content: h("div", { class: "lanna-modal-content" }, [
-                    h(
-                        "p",
-                        "We apologize, but this ticket category is currently sold out.",
-                    ),
-                    h(
-                        "p",
-                        "Please check back later or contact our support team for further assistance.",
-                    ),
-                ]),
-                okText: "Understood",
-                centered: true,
-                maskClosable: true,
-                // เพิ่มสไตล์ให้เข้ากับธีม Gold & Night
-                wrapClassName: "lanna-soldout-modal",
-            })
-            return
-        }
-
-        // 2. ตรวจสอบสถานะ Login
-        if (!user.value || !user.value.email) {
-            showLoginWarning()
-            return
-        }
-
-        const priceId = ticket.priceId
-        handleCheckout(priceId, ticket.event_edition_id)
-    }
-
-    const showLoginWarning = () => {
-        Modal.warning({
-            title: "Please Login First",
-            content:
-                "You must be logged in to purchase a ticket. Please sign in to your account to continue.",
-            okText: "Go to Login",
-            centered: true,
-            maskClosable: true,
-            onOk() {
-                navigateTo("/login")
-            },
-        })
-    }
+    const bookingBlocked = computed(
+        () =>
+            ticketPending.value || bookingMismatch.value || !!ticketError.value,
+    )
+    const {
+        bookingTermsOpen,
+        acceptedBookingTerms,
+        isProcessing,
+        canOpenBooking,
+        openBookingTerms,
+        validateAndCheckout,
+    } = useTicketBooking(
+        () => activeTicket.value,
+        () => bookingBlocked.value,
+        async () => {
+            await refresh()
+            return ticketError.value ? null : activeTicket.value
+        },
+    )
 </script>
 
 <template>
@@ -417,13 +332,11 @@
                         :price="activeTicket.price"
                         :currency="activeTicket.currency"
                         :stock="activeTicket.stock_quantity"
-                        action-label="SECURE CHECKOUT"
+                        action-label="BUY TICKET"
                         :loading="isProcessing"
-                        :disabled="
-                            isProcessing || ticketPending || bookingMismatch
-                        "
+                        :disabled="isProcessing || !canOpenBooking"
                         secure
-                        @action="validateAndCheckout(activeTicket)">
+                        @action="openBookingTerms">
                         <a-alert
                             v-if="bookingMismatch"
                             type="warning"
@@ -438,6 +351,13 @@
                     </TicketOffer>
                 </div>
             </section>
+
+            <TicketBookingTerms
+                v-model:open="bookingTermsOpen"
+                v-model:accepted="acceptedBookingTerms"
+                :busy="isProcessing || ticketPending"
+                :blocked="bookingBlocked"
+                @confirm="validateAndCheckout" />
 
             <div class="lanna-divider"></div>
 

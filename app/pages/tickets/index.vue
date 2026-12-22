@@ -9,6 +9,7 @@ type TicketDetails = {
     description: string | null
     image: string | null
     price: number | string
+    priceId: string | null
     currency: string
     stock_quantity: number
     event_edition_id: number
@@ -65,6 +66,15 @@ const passDialog = ref<{ open: (ticket: PurchasedTicketDetails['ticket']) => voi
 const inclusions = computed(() => purchased ? ownedTicket.value?.inclusions : ticket.value?.inclusions)
 const unavailable = computed(() => (purchased && issuedId === undefined) || [400, 404].includes(error.value?.statusCode ?? 0))
 const loading = computed(() => !unavailable.value && (status.value === 'pending' || (purchased && status.value === 'idle')))
+const bookingBlocked = computed(() => purchased || loading.value || !!error.value)
+const { bookingTermsOpen, acceptedBookingTerms, isProcessing, canOpenBooking, openBookingTerms, validateAndCheckout } = useTicketBooking(
+    () => ticket.value,
+    () => bookingBlocked.value,
+    displayed => $fetch<TicketDetails | null>('/api/tickets/details', {
+        query: { id: displayed.id, edition: displayed.event_edition_id },
+        cache: 'no-store',
+    }),
+)
 useHead({ title: 'Book Tickets | Yi Peng Chiang Mai Fest',
     meta: purchased ? [{ name: 'robots', content: 'noindex' }] : [],
 })
@@ -91,8 +101,8 @@ useHead({ title: 'Book Tickets | Yi Peng Chiang Mai Fest',
             </div>
             <template v-else>
                 <TicketExample :key="ticket.id" :data="ticket" preview-only />
-                <TicketOffer :price="ticket.price" :currency="ticket.currency" :stock="ticket.stock_quantity" action-label="BOOK TICKET"
-                    @action="navigateTo({ path: '/', query: { bookTicket: String(ticket.id), bookEdition: String(ticket.event_edition_id) }, hash: '#ticket' })" />
+                <TicketOffer :price="ticket.price" :currency="ticket.currency" :stock="ticket.stock_quantity" action-label="BUY TICKET"
+                    :loading="isProcessing" :disabled="isProcessing || !canOpenBooking" secure @action="openBookingTerms" />
 
             </template>
             <section v-if="!loading && !error && !unavailable && inclusions !== undefined" class="inclusions" aria-labelledby="inclusions-heading">
@@ -108,6 +118,8 @@ useHead({ title: 'Book Tickets | Yi Peng Chiang Mai Fest',
                 </ul>
             </section>
             <TicketPassDialog v-if="purchased" ref="passDialog" @used="refresh()" />
+            <TicketBookingTerms v-if="!purchased" v-model:open="bookingTermsOpen" v-model:accepted="acceptedBookingTerms"
+                :busy="isProcessing" :blocked="bookingBlocked" @confirm="validateAndCheckout" />
         </div>
     </main>
 </template>

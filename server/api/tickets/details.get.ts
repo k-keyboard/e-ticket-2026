@@ -18,7 +18,7 @@ export default defineEventHandler(async (event) => {
     const [rows] = await db.query<(RowDataPacket & Parameters<typeof mapPackageInclusions>[0][number])[]>(`
         SELECT sale.*, i.title AS inclusion_title, i.description AS inclusion_description
         FROM (
-            SELECT t.id, t.name, t.description, t.image, t.price, t.currency, t.stock_quantity,
+            SELECT t.id, t.name, t.description, t.image, t.stripe_price_id AS priceId, t.price, t.currency, t.stock_quantity,
                    e.id AS event_edition_id, e.name AS event_name, e.event_code, e.event_year,
                    DATE_FORMAT(e.starts_on, '%Y-%m-%d') AS event_starts_on,
                    DATE_FORMAT(e.ends_on, '%Y-%m-%d') AS event_ends_on
