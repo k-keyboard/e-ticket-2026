@@ -1128,6 +1128,9 @@
         justify-content: center;
     }
     .btn-reserve {
+        position: relative;
+        overflow: hidden;
+        isolation: isolate;
         background: rgba($color-night-blue, 0.1) !important;
         border: 1px solid $color-gold !important;
         color: $color-gold !important;
@@ -1140,6 +1143,22 @@
         display: flex;
         align-items: center;
         justify-content: center;
+        @media (prefers-reduced-motion: no-preference) {
+            &::after {
+                content: "";
+                position: absolute;
+                inset: 0;
+                z-index: -1;
+                pointer-events: none;
+                background: linear-gradient(
+                    110deg,
+                    transparent 30%,
+                    $color-gold-op 50%,
+                    transparent 70%
+                );
+                animation: reserve-button-shine 5s ease-in-out infinite;
+            }
+        }
         &:hover {
             background: $color-gold !important;
             color: $color-night-blue !important;
@@ -1152,6 +1171,16 @@
             box-shadow:
                 0 0 0 3px $color-night-blue,
                 0 0 0 8px $color-night-blue;
+        }
+    }
+
+    @keyframes reserve-button-shine {
+        0% {
+            transform: translateX(-100%);
+        }
+        55%,
+        100% {
+            transform: translateX(100%);
         }
     }
 
