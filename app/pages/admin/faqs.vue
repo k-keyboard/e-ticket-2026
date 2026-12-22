@@ -1,6 +1,7 @@
 <script setup>
 import { PlusOutlined, EditOutlined, DeleteOutlined, EyeOutlined, QuestionCircleOutlined, SyncOutlined, GlobalOutlined } from "@ant-design/icons-vue"
 import { message, Modal } from "ant-design-vue"
+import { FAQ_ANSWER_LIMIT, faqAnswerText, hasFaqAnswerText } from "#shared/faqAnswer"
 definePageMeta({ layout: "admin" })
 useHead({ title: "จัดการคำถามที่พบบ่อย | Lanna Admin" })
 const auth = useAuthStore()
@@ -18,14 +19,19 @@ const formatDate = (value) => new Date(value).toLocaleDateString("th-TH", { year
 const open = ref(false)
 const saving = ref(false)
 const editingId = ref(null)
-const form = reactive({ question: "", answer: "", sort_order: 0, is_published: false })
+const editorInvalid = ref(false)
+const form = reactive({ question: "", answer: "", answer_format: "text", sort_order: 0, is_published: false })
+const answerPreview = (faq) => faqAnswerText(faq.answer, faq.answer_format)
+const updateAnswer = (answer, format) => Object.assign(form, { answer, answer_format: format })
 const edit = (faq = null) => {
  editingId.value = faq?.id ?? null
- Object.assign(form, { question: faq?.question ?? "", answer: faq?.answer ?? "", sort_order: faq?.sort_order ?? 0, is_published: faq?.is_published ?? false })
+ editorInvalid.value = false
+ Object.assign(form, { question: faq?.question ?? "", answer: faq?.answer ?? "", answer_format: faq?.answer_format ?? "text", sort_order: faq?.sort_order ?? 0, is_published: faq?.is_published ?? false })
  open.value = true
 }
 const save = async () => {
- if (!form.question.trim() || !form.answer.trim()) return message.warning("กรุณากรอกคำถามและคำตอบ")
+ if (saving.value || editorInvalid.value) return
+ if (!form.question.trim() || !hasFaqAnswerText(form.answer, form.answer_format)) return message.warning("กรุณากรอกคำถามและคำตอบ")
  saving.value = true
  try {
   await sessionFetch(editingId.value ? "/api/admin/faqs/" + editingId.value : "/api/admin/faqs", { method: editingId.value ? "PUT" : "POST", headers: headers.value, body: { ...form } })
@@ -64,7 +70,7 @@ const remove = (faq) => Modal.confirm({
                     <template v-if="column.key === 'question'">
                         <a-space align="start"><GlobalOutlined class="row-icon" /><a-flex vertical>
                             <a-typography-text strong class="question-text">{{ record.question }}</a-typography-text>
-                            <a-typography-text type="secondary" class="answer-preview">{{ record.answer }}</a-typography-text>
+                            <a-typography-text type="secondary" class="answer-preview">{{ answerPreview(record) }}</a-typography-text>
                         </a-flex></a-space>
                     </template>
                     <template v-else-if="column.key === 'status'"><a-tag :color="record.is_published ? 'green' : 'orange'">{{ record.is_published ? 'เผยแพร่แล้ว' : 'แบบร่าง' }}</a-tag></template>
@@ -82,7 +88,7 @@ const remove = (faq) => Modal.confirm({
                 <template #renderItem="{ item }">
                     <a-card class="mobile-faq-card">
                         <div class="faq-card-header"><a-tag :color="item.is_published ? 'green' : 'orange'">{{ item.is_published ? 'เผยแพร่แล้ว' : 'แบบร่าง' }}</a-tag><small class="text-muted">{{ formatDate(item.created_at) }}</small></div>
-                        <div class="faq-card-body"><a-typography-text strong class="faq-title">{{ item.question }}</a-typography-text><p class="answer-preview">{{ item.answer }}</p><div class="faq-order">ลำดับ: {{ item.sort_order }}</div></div>
+                        <div class="faq-card-body"><a-typography-text strong class="faq-title">{{ item.question }}</a-typography-text><p class="answer-preview">{{ answerPreview(item) }}</p><div class="faq-order">ลำดับ: {{ item.sort_order }}</div></div>
                         <div class="faq-card-actions"><a-button-group class="mobile-action-group">
                             <a-button href="/faq" target="_blank" aria-label="ดูหน้าคำถามที่พบบ่อย"><EyeOutlined /></a-button>
                             <a-button aria-label="แก้ไขคำถาม" @click="edit(item)"><EditOutlined /></a-button>
@@ -92,10 +98,14 @@ const remove = (faq) => Modal.confirm({
                 </template>
             </a-list>
         </div>
-  <a-modal v-model:open="open" :title="editingId ? 'แก้ไขคำถาม' : 'เพิ่มคำถามใหม่'" :confirm-loading="saving" :mask-closable="false" :closable="!saving" :cancel-button-props="{ disabled: saving }" ok-text="บันทึก" cancel-text="ยกเลิก" @ok="save">
-   <a-form layout="vertical" class="faq-form">
-    <a-form-item label="คำถาม" required><a-input v-model:value="form.question" :maxlength="500" show-count /></a-form-item>
-    <a-form-item label="คำตอบ" required><a-textarea v-model:value="form.answer" :rows="7" :maxlength="10000" show-count /></a-form-item>
+  <a-modal v-model:open="open" :title="editingId ? 'แก้ไขคำถาม' : 'เพิ่มคำถามใหม่'" :width="760" :confirm-loading="saving" :mask-closable="false" :closable="!saving" :cancel-button-props="{ disabled: saving }" :ok-button-props="{ disabled: editorInvalid }" ok-text="บันทึก" cancel-text="ยกเลิก" @ok="save">
+   <a-form v-if="open" layout="vertical" class="faq-form">
+    <a-form-item label="คำถาม" required><a-textarea v-model:value="form.question" :rows="2" :maxlength="500" show-count /></a-form-item>
+    <a-form-item label="คำตอบ" required>
+     <WebsitePolicyEditor :model-value="form.answer" :plain-text="form.answer_format === 'text'"
+        allow-plain-text active label="คำตอบ" :limit="FAQ_ANSWER_LIMIT" :disabled="saving"
+        @update:model-value="updateAnswer" @invalid="editorInvalid = $event" />
+    </a-form-item>
     <a-form-item label="ลำดับการแสดงผล"><a-input-number v-model:value="form.sort_order" :min="0" :max="1000000" :precision="0" /></a-form-item>
     <a-form-item label="เผยแพร่ให้ลูกค้าเห็น"><a-switch v-model:checked="form.is_published" /></a-form-item>
    </a-form>
@@ -201,7 +211,7 @@ const remove = (faq) => Modal.confirm({
 
 .error-alert { margin-bottom: 24px; }
 .row-icon { margin-top: 4px; color: #bfbfbf; }
-.question-text { overflow-wrap: anywhere; }
+.question-text, .faq-title { white-space: pre-wrap; overflow-wrap: anywhere; }
 .answer-preview { font-size: 12px; color: #8c8c8c; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 4px 0 0; }
 .faq-form { margin-top: 24px; }
 .mobile-action-group { display: flex; width: 100%; }

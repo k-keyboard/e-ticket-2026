@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { websiteDragonDocument, websiteDragonValue } from '../utils/websiteDragonContent'
+import { plainTextDragonDocument, websiteDragonDocument, websiteDragonValue } from '../utils/websiteDragonContent'
 
-const props = defineProps<{ modelValue: string, label: string, limit: number, disabled: boolean, active: boolean }>()
-const emit = defineEmits<{ 'update:modelValue': [value: string], invalid: [invalid: boolean], activate: [] }>()
+const props = defineProps<{ modelValue: string, label: string, limit: number, disabled: boolean, active: boolean, plainText?: boolean, allowPlainText?: boolean }>()
+const emit = defineEmits<{ 'update:modelValue': [value: string, format: 'text' | 'markdown'], invalid: [invalid: boolean], activate: [] }>()
 const root = ref<HTMLElement | null>(null)
-const data = ref(websiteDragonDocument(props.modelValue))
+const toDocument = (value: string) => props.plainText ? plainTextDragonDocument(value) : websiteDragonDocument(value)
+const data = ref(toDocument(props.modelValue))
 const editorKey = ref(0)
 const length = ref(props.modelValue.length)
 const invalidFormat = ref(false)
@@ -14,7 +15,7 @@ let currentValue = props.modelValue
 
 function receive(blocks: DEContentData) {
     indentNotice.value = false
-    const result = websiteDragonValue(blocks)
+    const result = websiteDragonValue(blocks, props.allowPlainText)
     rejected.value = result.kind === 'unsupported'
     if (rejected.value) {
         // Discard unsupported blocks/markup before Dragon can render the emitted HTML.
@@ -22,12 +23,12 @@ function receive(blocks: DEContentData) {
         return
     }
     data.value = blocks
-    invalidFormat.value = result.kind !== 'ok'
-    if (result.kind === 'ok') {
+    invalidFormat.value = result.kind === 'unrepresentable'
+    if ('value' in result) {
         length.value = result.value.length
         if (length.value <= props.limit) {
             currentValue = result.value
-            emit('update:modelValue', result.value)
+            emit('update:modelValue', result.value, result.kind === 'plain' ? 'text' : 'markdown')
         }
     }
     emit('invalid', invalidFormat.value || length.value > props.limit)
@@ -35,7 +36,7 @@ function receive(blocks: DEContentData) {
 
 function load(value: string) {
     currentValue = value
-    data.value = websiteDragonDocument(value)
+    data.value = toDocument(value)
     editorKey.value++
     length.value = value.length
     invalidFormat.value = false
@@ -148,7 +149,7 @@ function pasteText(event: ClipboardEvent) {
         <div class="editor-feedback" aria-live="polite">
             <span v-if="invalidFormat" class="editor-error">รูปแบบนี้แสดงบนเว็บไซต์ไม่ได้ กรุณาแก้ไขก่อนบันทึก</span>
             <span v-else-if="indentNotice" class="editor-error">เยื้องได้เฉพาะรายการหัวข้อย่อย และซ้อนได้หนึ่งระดับ</span>
-            <span v-else-if="rejected" class="editor-error">ยกเลิกคำสั่งจัดรูปแบบล่าสุด เพราะบันทึกลงหน้านโยบายไม่ได้ ข้อความก่อนหน้ายังอยู่</span>
+            <span v-else-if="rejected" class="editor-error">ยกเลิกคำสั่งจัดรูปแบบล่าสุด เพราะบันทึกรูปแบบนี้ไม่ได้ ข้อความก่อนหน้ายังอยู่</span>
             <span v-else :class="{ 'editor-error': length > limit }">{{ length > limit ? 'เกินจำนวนอักขระ: ' : '' }}{{ length }} / {{ limit }}</span>
             <a-button v-if="invalidFormat || length > limit" size="small" html-type="button"
                 @click="load(modelValue)">กลับไปใช้ข้อความล่าสุดในฟอร์ม</a-button>

@@ -1,5 +1,7 @@
 <script setup>
 import { ArrowLeftOutlined, SearchOutlined } from "@ant-design/icons-vue"
+import { faqAnswerText } from "#shared/faqAnswer"
+import WebsiteMarkdown from "../components/WebsiteMarkdown"
 const searchInput = ref(null)
 const goBack = () => useRouter().push("/")
 const handleSearch = () => searchInput.value?.focus()
@@ -9,7 +11,7 @@ const { data: faqs, pending, error, refresh } = await useFetch("/api/faqs")
 const search = ref("")
 const filtered = computed(() => {
  const term = search.value.trim().toLowerCase()
- return (faqs.value || []).filter(item => !term || (item.question + " " + item.answer).toLowerCase().includes(term))
+ return (faqs.value || []).filter(item => !term || (item.question + " " + faqAnswerText(item.answer, item.answer_format)).toLowerCase().includes(term))
 })
 </script>
 <template>
@@ -52,7 +54,11 @@ const filtered = computed(() => {
   <div v-else-if="error" class="state" role="alert"><p>Unable to load FAQs</p><a-button @click="refresh()">Try again</a-button></div>
   <p v-else-if="!filtered.length" class="state">{{ search.trim() ? "No matching questions" : "FAQs coming soon" }}</p>
   <section v-else aria-label="Questions and answers">
-   <details v-for="item in filtered" :key="item.id"><summary>{{ item.question }}</summary><p class="answer">{{ item.answer }}</p></details>
+   <details v-for="item in filtered" :key="item.id">
+    <summary>{{ item.question }}</summary>
+    <WebsiteMarkdown v-if="item.answer_format === 'markdown'" class="answer answer-rich" :body="item.answer" />
+    <p v-else class="answer answer-text">{{ item.answer }}</p>
+   </details>
   </section>
         </div>
  </main>
@@ -207,9 +213,13 @@ const filtered = computed(() => {
 }
 
 details { border: 1px solid rgba(212,175,55,.3); border-radius: 12px; margin-bottom: 16px; background: rgba(255,255,255,.03); }
-summary { cursor: pointer; padding: 20px; font-weight: 600; color: #f1e2b3; overflow-wrap: anywhere; }
+summary { cursor: pointer; padding: 20px; font-weight: 600; color: #f1e2b3; white-space: pre-wrap; overflow-wrap: anywhere; }
 summary:focus-visible { outline: 2px solid #d4af37; border-radius: 12px; }
-.answer { white-space: pre-wrap; overflow-wrap: anywhere; padding: 0 20px 20px; margin: 0; line-height: 1.85; }
+.answer { overflow-wrap: anywhere; padding: 0 20px 20px; margin: 0; line-height: 1.85; }
+.answer-text, .answer-rich :deep(p), .answer-rich :deep(li) { white-space: pre-wrap; }
+.answer-rich :deep(ul) { padding-inline-start: 1.4em; }
+.answer-rich :deep(code) { color: inherit; }
+.answer-rich :deep(> :last-child) { margin-bottom: 0; }
 .state { text-align: center; padding: 40px 0; }
 
 .input-inner { min-width: 0; }

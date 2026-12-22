@@ -106,9 +106,9 @@ Check out the [deployment documentation](https://nuxt.com/docs/getting-started/d
 
 ## FAQ setup
 
-Import database/migrations/20261128_create_faqs.sql into the existing application database before deploying. No migration is run automatically. Back up the database first.
+For a new installation, import `database/migrations/20261128_create_faqs.sql` first. Before deploying formatted FAQ answers, apply `database/migrations/20261223_faq_answer_format.sql` once, including on installations that already have the FAQ table. Existing answers default to plain text. Migrations do not run automatically. Back up the database first.
 
-Customers read published FAQs at /faq using the footer link. Active owner/staff accounts manage questions, plain-text answers, publication and display order at /admin/faqs. Answers are escaped text, not HTML. New FAQs default to drafts.
+Customers read published FAQs at /faq using the footer link. Active owner/staff accounts manage questions, answers, publication and display order at /admin/faqs. Dragon Editor supports paragraphs, bold, italic, inline code, and bullet lists. Formatted answers use a limited Markdown renderer, not raw HTML; legacy answers remain escaped plain text. New FAQs default to drafts.
 
 Configure JWT_SECRET in the server environment to match login. FAQ admin APIs verify signed tokens and check current account role/status in MySQL; customer accounts cannot manage FAQs.
 

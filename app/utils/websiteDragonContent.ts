@@ -8,6 +8,10 @@ type TextData = { id: string, classList: string[], textContent: string, depth?: 
 
 const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 
+export function plainTextDragonDocument(text: string): DEContentData {
+    return [{ type: 'text', id: 'plain-text-1', classList: [], textContent: escape(text).replace(/\r\n?|\n/g, '<br>') }]
+}
+
 function append(segments: Segment[], text: string, decorations: Mark[]) {
     if (!text) return
     const active = marks.filter(mark => decorations.includes(mark))
@@ -94,14 +98,14 @@ function serialize(segments: Segment[], order: readonly Mark[]) {
     return output + open.reverse().map(mark => delimiters[mark]).join('')
 }
 
-export function websiteDragonValue(data: DEContentData): { kind: 'ok', value: string } | { kind: 'unsupported' | 'unrepresentable' } {
+export function websiteDragonValue(data: DEContentData, allowPlainText = false): { kind: 'ok' | 'plain', value: string } | { kind: 'unsupported' | 'unrepresentable' } {
     const source: Line[] = []
     function read(data: TextData, depth: number | null) {
         if (data.classList.length || (depth === null && data.depth)) return false
         const parts = readText(data.textContent)
         if (!parts) return false
         for (const segments of parts) {
-            if (depth !== null || segments.some(segment => segment.text.trim())) source.push({ depth, segments })
+            source.push({ depth, segments })
         }
         return true
     }
@@ -114,8 +118,12 @@ export function websiteDragonValue(data: DEContentData): { kind: 'ok', value: st
             }
         } else return { kind: 'unsupported' }
     }
-    const visible = source.filter(({ depth, segments }, index) => segments.some(segment => segment.text.trim())
-        || (depth !== null && (source[index + 1]?.depth ?? 0) > depth))
+    if (allowPlainText && source.every(line => line.depth === null && line.segments.every(segment => !segment.marks.length))) {
+        return { kind: 'plain', value: source.map(line => line.segments.map(segment => segment.text).join('')).join('\n').trim() }
+    }
+    const linesWithContent = source.filter(({ depth, segments }) => depth !== null || segments.some(segment => segment.text.trim()))
+    const visible = linesWithContent.filter(({ depth, segments }, index) => segments.some(segment => segment.text.trim())
+        || (depth !== null && (linesWithContent[index + 1]?.depth ?? 0) > depth))
     for (const order of [marks, ['italic', 'bold', 'code'] as const]) {
         const candidate = visible.map(({ depth, segments }) => (depth === null ? '' : depth === 0 ? '* ' : '  * ')
             + serialize(segments, order)).join('\n')
