@@ -13,14 +13,37 @@ const form = ref(null)
 const revision = ref(0)
 const busy = ref(false)
 const preview = ref(false)
+const activeEditor = ref(null)
+const sectionEditorKeys = new WeakMap()
+const invalidEditors = reactive(new Set())
+let nextEditorKey = 0
+const editorKey = section => {
+    if (!sectionEditorKeys.has(section)) sectionEditorKeys.set(section, ++nextEditorKey)
+    return sectionEditorKeys.get(section)
+}
+const setEditorInvalid = (key, invalid) => {
+    if (invalid) invalidEditors.add(key)
+    else invalidEditors.delete(key)
+}
+const replaceForm = content => {
+    invalidEditors.clear()
+    activeEditor.value = null
+    form.value = content
+}
 const canPublish = computed(() => auth.user?.role === 'owner')
 watch(data, value => {
-    if (!value) { form.value = null; return }
-    form.value = structuredClone(toRaw(value.content))
+    replaceForm(value ? structuredClone(toRaw(value.content)) : null)
+    if (!value) return
     revision.value = value.revision
 }, { immediate: true })
-watch(slug, () => { form.value = null; preview.value = false })
+watch(slug, () => { replaceForm(null); preview.value = false })
 const addSection = () => form.value.sections.push({ id: `section-${Date.now()}`, title: '', body: '' })
+const removeSection = index => {
+    const key = editorKey(form.value.sections[index])
+    invalidEditors.delete(key)
+    if (activeEditor.value === key) activeEditor.value = null
+    form.value.sections.splice(index, 1)
+}
 const loadDefaults = () => {
     const selectedSlug = slug.value
     Modal.confirm({
@@ -29,7 +52,7 @@ const loadDefaults = () => {
         okText: 'โหลดค่าเริ่มต้น', cancelText: 'ยกเลิก',
         onOk: () => {
             if (slug.value !== selectedSlug || busy.value || pending.value) return
-            form.value = cloneWebsiteDefault(selectedSlug)
+            replaceForm(cloneWebsiteDefault(selectedSlug))
             message.info('โหลดเข้าฟอร์มแล้ว กรุณาตรวจและบันทึกร่างเมื่อพร้อม')
         },
     })
@@ -41,6 +64,7 @@ const confirmPublication = () => new Promise(resolve => Modal.confirm({
     onOk: () => { resolve(true) }, onCancel: () => { resolve(false) },
 }))
 const save = async (action) => {
+    if (invalidEditors.size) return message.warning('กรุณาตรวจช่องคำอธิบายหรือเนื้อหาที่แจ้งข้อผิดพลาดก่อนบันทึก')
     try { validateWebsiteContent(form.value, action === 'publish', slug.value) }
     catch (error) { return message.warning(error.message) }
     if (action === 'publish' && !await confirmPublication()) return
@@ -76,15 +100,23 @@ const save = async (action) => {
                 <a-tag :color="data?.publishedVersion ? 'green' : 'orange'">{{ data?.publishedVersion ? `เผยแพร่แล้ว Version ${data.publishedVersion}` : 'ยังไม่เผยแพร่' }}</a-tag>
                 <a-form layout="vertical" :disabled="busy">
                     <a-form-item label="หัวข้อ"><a-input v-model:value="form.title" placeholder="กรอกหัวข้อหน้า" :maxlength="200" /></a-form-item>
-                    <a-form-item label="คำอธิบาย"><a-textarea v-model:value="form.subtitle" placeholder="กรอกคำอธิบายหน้า" :maxlength="1000" /></a-form-item>
+                    <a-form-item label="คำอธิบาย">
+                        <a-textarea v-model:value="form.subtitle" aria-label="คำอธิบายหน้า" :maxlength="1000"
+                            :auto-size="{ minRows: 2 }" :disabled="busy" show-count />
+                    </a-form-item>
                     <a-form-item label="วันที่เริ่มมีผล"><a-date-picker :value="form.effectiveDate || null" format="DD/MM/YYYY" value-format="YYYY-MM-DD" placeholder="เลือกวันที่เริ่มมีผล" class="date-picker" @update:value="form.effectiveDate = $event || ''" /></a-form-item>
                     <a-form-item label="อีเมลติดต่อจริง (จำเป็นต้องมีอีเมลหรือโทรศัพท์ก่อนเผยแพร่ Support)"><a-input v-model:value="form.contactEmail" type="email" placeholder="กรอกอีเมลที่พร้อมให้บริการจริง" /></a-form-item>
                     <a-form-item label="เบอร์โทรจริง"><a-input v-model:value="form.contactPhone" placeholder="กรอกเบอร์โทรที่พร้อมให้บริการจริง" /></a-form-item>
-                    <a-card v-for="(section, index) in form.sections" :key="index" :title="`ส่วนที่ ${index + 1}`">
+                    <a-card v-for="(section, index) in form.sections" :key="editorKey(section)" :title="`ส่วนที่ ${index + 1}`">
                         <a-form-item label="Anchor (a-z, 0-9, ขีดกลาง) — คง refund-policy ไว้สำหรับลิงก์คืนเงิน"><a-input v-model:value="section.id" placeholder="เช่น refund-policy" /></a-form-item>
                         <a-form-item label="หัวข้อส่วน"><a-input v-model:value="section.title" placeholder="กรอกหัวข้อส่วน" :maxlength="200" /></a-form-item>
-                        <a-form-item label="เนื้อหา (รองรับรายการ ตัวหนา/เอียง และข้อความโค้ดแบบ Markdown ไม่ใช้ HTML)"><a-textarea v-model:value="section.body" placeholder="กรอกเนื้อหา" :rows="8" :maxlength="12000" /></a-form-item>
-                        <a-button danger :disabled="busy || form.sections.length === 1" @click="form.sections.splice(index, 1)">ลบส่วนนี้</a-button>
+                        <a-form-item label="เนื้อหา">
+                            <WebsitePolicyEditor :active="activeEditor === editorKey(section)"
+                                v-model="section.body" :label="`เนื้อหาส่วนที่ ${index + 1}`" :limit="12000"
+                                :disabled="busy" @activate="activeEditor = editorKey(section)"
+                                @invalid="setEditorInvalid(editorKey(section), $event)" />
+                        </a-form-item>
+                        <a-button danger :disabled="busy || form.sections.length === 1" @click="removeSection(index)">ลบส่วนนี้</a-button>
                     </a-card>
                 </a-form>
                 <div class="actions">
@@ -95,7 +127,8 @@ const save = async (action) => {
                     <a-button v-if="canPublish" type="primary" class="gold-btn" :loading="busy" @click="save('publish')">เผยแพร่ฉบับใหม่</a-button>
                     <span v-else>เฉพาะ Owner สามารถเผยแพร่ได้</span>
                 </div>
-                <div v-if="preview" class="preview"><WebsiteDocument :content="form" preview /></div>
+                <a-alert v-if="preview && invalidEditors.size" type="warning" message="แก้ไขช่องที่แจ้งข้อผิดพลาดก่อนดูตัวอย่างร่าง" />
+                <div v-else-if="preview" class="preview"><WebsiteDocument :content="form" preview /></div>
                 <a-typography-title :level="3">ประวัติฉบับเผยแพร่</a-typography-title>
                 <p v-if="!data?.versions.length">ยังไม่มีฉบับเผยแพร่</p>
                 <a-collapse>

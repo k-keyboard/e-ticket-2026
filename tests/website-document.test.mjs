@@ -6,6 +6,47 @@ import { parse, compileScript, compileStyle } from '@vue/compiler-sfc'
 import { createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { compileString } from 'sass-embedded'
+import { websiteDefaults } from '../shared/websiteDefaults.ts'
+const editorAdapterSource = stripTypeScriptTypes(readFileSync(new URL('../app/utils/websiteDragonContent.ts', import.meta.url), 'utf8'))
+    .replace("from '#shared/websiteMarkdown'", `from '${new URL('../shared/websiteMarkdown.ts', import.meta.url).href}'`)
+const { websiteDragonDocument, websiteDragonValue } = await import('data:text/javascript;base64,' + Buffer.from(editorAdapterSource).toString('base64'))
+
+test('Dragon Editor round-trips existing policy content, including the nested Support FAQ', () => {
+    for (const [slug, page] of Object.entries(websiteDefaults)) {
+        for (const section of page.sections) {
+            assert.deepEqual(websiteDragonValue(websiteDragonDocument(section.body)), { kind: 'ok', value: section.body }, `${slug}#${section.id}`)
+        }
+    }
+    const body = '* **Question?**\n  * *Note: includes **Stripe** safely.*\n* `example`'
+    const doc = websiteDragonDocument(body)
+    const [, answer, example] = doc[0].child
+    assert.equal(answer.depth, 1)
+    assert.match(answer.textContent, /<span class="de-bold de-italic">Stripe<\/span>/)
+    assert.equal(example.textContent, '<span class="de-code">example</span>')
+    answer.textContent = answer.textContent.replace(' safely.', ' safely in your account.')
+    assert.deepEqual(websiteDragonValue(doc), { kind: 'ok', value: body.replace(' safely.', ' safely in your account.') })
+    const nestedCode = '**Use `example` here**'
+    assert.deepEqual(websiteDragonValue(websiteDragonDocument(nestedCode)), { kind: 'ok', value: nestedCode })
+})
+
+test('Dragon Editor escapes literal HTML and refuses markup and structures the public parser cannot display', () => {
+    const text = 'ภาษาไทย & <example> &lt;'
+    const doc = websiteDragonDocument(text)
+    assert.equal(doc[0].textContent, 'ภาษาไทย &amp; &lt;example&gt; &amp;lt;')
+    assert.deepEqual(websiteDragonValue(doc), { kind: 'ok', value: text })
+    assert.deepEqual(websiteDragonValue(websiteDragonDocument('')), { kind: 'ok', value: '' })
+    assert.deepEqual(websiteDragonValue(websiteDragonDocument('* Parent\n* \n  * Child')), { kind: 'ok', value: '* Parent\n* \n  * Child' })
+    doc[0].textContent = '<span class="de-underline">Example</span>'
+    assert.deepEqual(websiteDragonValue(doc), { kind: 'unsupported' })
+    doc[0].textContent = '<a href="https://example.test">Example</a>'
+    assert.deepEqual(websiteDragonValue(doc), { kind: 'unsupported' })
+
+    const list = websiteDragonDocument('* Parent\n  * Child')
+    list[0].child.push({ id: 'extra', textContent: 'Grandchild', classList: [], depth: 2 })
+    assert.deepEqual(websiteDragonValue(list), { kind: 'unrepresentable' })
+    list[0].element = 'ol'
+    assert.deepEqual(websiteDragonValue(list), { kind: 'unsupported' })
+})
 
 test('actual Vue SSR escapes policy text and renders accessible contact and anchor links', async () => {
     const filename = new URL('../app/components/WebsiteDocument.vue', import.meta.url).pathname

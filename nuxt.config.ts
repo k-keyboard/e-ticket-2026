@@ -40,6 +40,7 @@ export default defineNuxtConfig({
         'pinia-plugin-persistedstate/nuxt',
         '@unlok-co/nuxt-stripe',
         'nuxt-tiptap-editor',
+        'dragon-editor',
         [
             '@vite-pwa/nuxt',
             {
@@ -107,6 +108,10 @@ export default defineNuxtConfig({
     },
 
     vite: {
+        optimizeDeps: {
+            // Highlight.js's ESM core wraps CommonJS; bundle it before Dragon loads in dev.
+            include: ['dragon-editor > highlight.js/lib/core'],
+        },
         css: {
             preprocessorOptions: {
                 scss: {
