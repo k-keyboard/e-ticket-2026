@@ -130,7 +130,7 @@ const select = async (id) => {
             </div>
         </a-card>
         <a-card :bordered="false" class="shadow-sm desktop-only section-spacing">
-            <a-table :columns="columns" :data-source="editions" :loading="pending" row-key="id">
+            <a-table :columns="columns" :data-source="editions" :loading="pending" :scroll="{ x: 900 }" row-key="id">
                 <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'name'">
                         <a-space align="start"><ScheduleOutlined class="row-icon" /><a-flex vertical>
@@ -192,7 +192,7 @@ const select = async (id) => {
             <a-divider>การผูกตั๋วปัจจุบัน</a-divider>
             <a-alert type="info" show-icon message="ผูกกับงานแล้ว ไม่ได้หมายถึงกำลังเปิดขาย ต้องเลือกงานที่เปิดขายและเปิดสถานะตั๋วด้วย" class="section-spacing" />
             <div class="desktop-only">
-                <a-table :columns="bindingColumns" :data-source="ticketBindings" :loading="pending" row-key="id">
+                <a-table :columns="bindingColumns" :data-source="ticketBindings" :loading="pending" :scroll="{ x: 680 }" row-key="id">
                     <template #bodyCell="{ column, record }">
                         <template v-if="column.key === 'edition'"><div v-if="record.edition">{{ record.edition.name }} — {{ record.edition.event_year }}<p class="text-muted">{{ formatEventDates(record.edition.starts_on, record.edition.ends_on) }}</p></div><span v-else>{{ record.event_edition_id ? 'ไม่พบข้อมูลงานที่ผูก' : 'ยังไม่ได้ผูก' }}</span></template>
                         <template v-else-if="column.key === 'type'">{{ record.ticket_type || 'ยังไม่ระบุ' }}</template>
@@ -255,8 +255,8 @@ const select = async (id) => {
 .mobile-edition-card { margin-bottom: 16px; border-radius: 12px; overflow: hidden; width: 100%; }
 .edition-card-header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 .edition-title { font-size: 16px; display: block; line-height: 1.4; }
-.edition-card-actions { display: flex; gap: 8px; margin-top: 12px; border-top: 1px solid #f0f0f0; padding-top: 12px; }
-.edition-card-actions > * { flex: 1; }
+.edition-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; border-top: 1px solid #f0f0f0; padding-top: 12px; }
+.edition-card-actions > * { flex: 1 1 auto; }
 @media (max-width: 768px) {
     .admin-container { padding: 16px; }
     .header-wrapper, .sales-summary { flex-direction: column; align-items: stretch; }

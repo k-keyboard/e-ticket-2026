@@ -59,7 +59,7 @@ const remove = (faq) => Modal.confirm({
         </div>
         <a-alert v-if="error" class="error-alert" type="error" show-icon message="โหลดข้อมูลไม่สำเร็จ กรุณาตรวจสิทธิ์และการติดตั้งตาราง FAQ"><template #action><a-button size="small" @click="refresh()">ลองใหม่</a-button></template></a-alert>
         <a-card :bordered="false" class="shadow-sm desktop-only">
-            <a-table :columns="columns" :data-source="faqs || []" :loading="pending" row-key="id">
+            <a-table :columns="columns" :data-source="faqs || []" :loading="pending" :scroll="{ x: 780 }" row-key="id">
                 <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'question'">
                         <a-space align="start"><GlobalOutlined class="row-icon" /><a-flex vertical>

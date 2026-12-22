@@ -82,7 +82,7 @@ const formatDate = (dateStr) => {
         </div>
 
         <a-card :bordered="false" class="shadow-sm desktop-only">
-            <a-table :columns="columns" :data-source="articles" :loading="pending" row-key="id">
+            <a-table :columns="columns" :data-source="articles" :loading="pending" :scroll="{ x: 720 }" row-key="id">
                 <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'title'">
                         <a-space align="start">

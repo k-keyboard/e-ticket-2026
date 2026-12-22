@@ -129,6 +129,7 @@ const columns = [
                 :columns="columns"
                 :data-source="events"
                 :loading="pending"
+                :scroll="{ x: 780 }"
                 row-key="id"
                 :pagination="{ pageSize: 10, showTotal: (total) => `ทั้งหมด ${total} รายการ` }"
             >

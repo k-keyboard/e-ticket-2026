@@ -180,7 +180,7 @@ const columns = [
 
         <a-alert v-if="catalogError" type="error" show-icon message="โหลดรายการแพ็กเกจไม่สำเร็จ" />
         <a-card :bordered="false" class="shadow-sm desktop-only">
-            <a-table :columns="columns" :data-source="tickets" :loading="pending" row-key="id">
+            <a-table :columns="columns" :data-source="tickets" :loading="pending" :scroll="{ x: 760 }" row-key="id">
                 <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'name'">
                         <a-space>

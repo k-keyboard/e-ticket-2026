@@ -190,7 +190,7 @@ const getRoleColor = (role) => {
 
         <a-alert v-if="usersError" type="error" show-icon :message="describeProtectedApiError(usersError, 'โหลดผู้ใช้ไม่สำเร็จ กรุณาลองใหม่')" />
         <a-card :bordered="false" class="shadow-sm desktop-only">
-            <a-table :columns="columns" :data-source="userList" :loading="pending" row-key="id">
+            <a-table :columns="columns" :data-source="userList" :loading="pending" :scroll="{ x: 660 }" row-key="id">
                 <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'user'">
                         <a-space direction="vertical" :size="0">
@@ -255,7 +255,7 @@ const getRoleColor = (role) => {
                         </div>
 
                         <div class="card-footer">
-                            <a-space v-if="canManage(item)">
+                            <a-space v-if="canManage(item)" wrap>
                                 <a-button size="small" @click="openEditModal(item)"> <EditOutlined /> แก้ไข </a-button>
                                 <a-button size="small" @click="sendResetPassword(item.email)">
                                     <MailOutlined /> รีเซ็ต
@@ -396,6 +396,7 @@ const getRoleColor = (role) => {
 
 .card-header {
     display: flex;
+    gap: 8px;
     justify-content: space-between;
     align-items: flex-start;
     margin-bottom: 16px;
@@ -403,6 +404,7 @@ const getRoleColor = (role) => {
 
 .user-info {
     display: flex;
+    min-width: 0;
     flex-direction: column;
     gap: 4px;
 }

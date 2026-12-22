@@ -103,6 +103,7 @@ const onSearch = (val) => {
                 :columns="columns"
                 :data-source="filteredOrders"
                 :loading="pending"
+                :scroll="{ x: 980 }"
                 row-key="id"
                 :pagination="{
                     pageSize: 10,
@@ -285,6 +286,8 @@ const onSearch = (val) => {
 }
 .order-card-header {
     display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
     justify-content: space-between;
     align-items: center;
     border-bottom: 1px solid #f0f0f0;
