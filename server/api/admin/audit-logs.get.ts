@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
     const query = getQuery(event)
     const conditions: string[] = []
     const params: string[] = []
-    const invalid = () => createError({ statusCode: 400, message: 'Invalid audit log filters' })
+    const invalid = () => createError({ statusCode: 400, message: 'Invalid audit log filters or pagination' })
     const add = (condition: string, value: string | null) => {
         if (value === null) throw invalid()
         conditions.push(condition)
@@ -40,12 +40,36 @@ export default defineEventHandler(async (event) => {
         const email = typeof query.actor === 'string' ? query.actor.trim() : ''
         add('actor_email = ?', email.length > 0 && email.length <= 255 ? email : null)
     }
-    if (query.before !== undefined) add('id < ?', typeof query.before === 'string' && /^[1-9]\d{0,19}$/.test(query.before) ? query.before : null)
-    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
-    const [rows] = await db.query<RowDataPacket[]>(`SELECT CAST(id AS CHAR) AS id,
+    const select = `SELECT CAST(id AS CHAR) AS id,
         actor_email, actor_role, action, CAST(target_id AS CHAR) AS target_id, details, editor_open_seconds,
-        DATE_FORMAT(occurred_at, '%Y-%m-%dT%H:%i:%sZ') AS occurred_at
-        FROM admin_audit_logs ${where} ORDER BY id DESC LIMIT 51`, params)
-    const items = rows.slice(0, 50).map(row => ({ ...row, details: normalizeDetails(row.details) }))
-    return { items, next: rows.length > 50 ? items[49].id : null }
+        DATE_FORMAT(occurred_at, '%Y-%m-%dT%H:%i:%sZ') AS occurred_at FROM admin_audit_logs`
+    const where = () => conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
+
+    // Preserve the cursor contract for clients that don't request numbered pages.
+    if (query.page === undefined && query.pageSize === undefined) {
+        if (query.before !== undefined) add('id < ?', typeof query.before === 'string' && /^[1-9]\d{0,19}$/.test(query.before) ? query.before : null)
+        const [rows] = await db.query<RowDataPacket[]>(`${select} ${where()} ORDER BY admin_audit_logs.id DESC LIMIT 51`, params)
+        const items = rows.slice(0, 50).map(row => ({ ...row, details: normalizeDetails(row.details) }))
+        return { items, next: rows.length > 50 ? items[49].id : null }
+    }
+
+    const positiveInteger = (value: unknown, fallback: number) => {
+        if (value === undefined) return fallback
+        if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) throw invalid()
+        return Number(value)
+    }
+    const requestedPage = positiveInteger(query.page, 1)
+    const pageSize = positiveInteger(query.pageSize, 10)
+    if (![10, 20, 50, 100].includes(pageSize) || query.before !== undefined) throw invalid()
+
+    const filter = where()
+    const [counts] = await db.query<RowDataPacket[]>(`SELECT COUNT(*) AS total FROM admin_audit_logs ${filter}`, params)
+    const total = Number(counts[0]!.total)
+    const page = Math.min(requestedPage, Math.max(1, Math.ceil(total / pageSize)))
+    if (!total) return { items: [], total, page, pageSize }
+
+    const [rows] = await db.query<RowDataPacket[]>(`${select} ${filter}
+        ORDER BY admin_audit_logs.occurred_at DESC, admin_audit_logs.id DESC LIMIT ? OFFSET ?`,
+    [...params, pageSize, (page - 1) * pageSize])
+    return { items: rows.map(row => ({ ...row, details: normalizeDetails(row.details) })), total, page, pageSize }
 })

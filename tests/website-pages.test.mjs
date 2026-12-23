@@ -103,13 +103,29 @@ test('staff may save drafts but cannot publish; travelers are forbidden', async 
 
 test('owner publishing stores immutable version and current publication in one transaction', async () => {
     const { handler, calls } = mutation()
-    await handler(event())
+    const request = event()
+    const body = '[Support](/support) · [Refunds](#refund-policy)'
+    request.body.content.sections[0].body = body
+    await handler(request)
     const insert = calls.find(call => call.sql?.startsWith('INSERT'))
     assert.equal(insert.params[1], 3)
     assert.equal(insert.params[3], '1')
+    assert.equal(JSON.parse(insert.params[2]).sections[0].body, body)
     assert.ok(calls.some(call => call.sql?.includes('FOR UPDATE')))
     assert.ok(calls.some(call => call.sql?.includes('published_content =')))
     assert.deepEqual(calls.filter(call => typeof call === 'string'), ['begin', 'website_published', 'commit', 'release'])
+})
+
+test('draft and publish reject disallowed Markdown destinations before opening a transaction', async () => {
+    for (const action of ['draft', 'publish']) {
+        for (const target of ['javascript:alert(1)', '//outside.test', 'data:text/plain,hello', '/\\outside.test']) {
+            const { handler, calls } = mutation()
+            const request = event(action)
+            request.body.content.sections[0].body = `[Link](${target})`
+            await assert.rejects(handler(request), /https:\/\//)
+            assert.deepEqual(calls, [])
+        }
+    }
 })
 
 test('stale writes, missing support and failed history insertion roll back', async () => {

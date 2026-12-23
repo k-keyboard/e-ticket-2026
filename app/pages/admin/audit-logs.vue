@@ -21,11 +21,13 @@ const filters = reactive(empty())
 const applied = ref(empty())
 const rows = ref<Log[]>([])
 const selected = ref<Log | null>(null)
-const cursor = ref<string | null>(null)
+const page = ref(1)
+const pageSize = ref(10)
+const total = ref(0)
 const busy = ref(false)
 const error = ref('')
 const filterError = ref('')
-const retryMore = ref(false)
+const retryPage = ref({ page: 1, pageSize: 10 })
 const hasLoaded = ref(false)
 const labels: Record<AuditAction, string> = {
     ...auditMutationLabels,
@@ -41,23 +43,24 @@ const columns = [
 const date = new Intl.DateTimeFormat('th-TH-u-ca-gregory', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Asia/Bangkok' })
 const formatStatus = (status: string) => status === 'active' ? 'เปิดขาย' : status === 'suspended' ? 'ระงับขาย' : status
 
-async function load(more = false) {
-    if (busy.value || (more && !cursor.value)) return
+async function load(requestedPage = page.value, requestedSize = pageSize.value) {
+    if (busy.value) return
     busy.value = true
     error.value = ''
-    if (!more) { rows.value = []; cursor.value = null; hasLoaded.value = false }
     try {
         const { from, to, actor, action } = applied.value
-        const result = await sessionFetch<{ items: Log[], next: string | null }>('/api/admin/audit-logs', {
+        const result = await sessionFetch<{ items: Log[], total: number, page: number, pageSize: number }>('/api/admin/audit-logs', {
             headers: { Authorization: `Bearer ${auth.token}` },
             query: { from: from || undefined, to: to || undefined, actor: actor.trim() || undefined, action,
-                before: more ? cursor.value : undefined },
+                page: requestedPage, pageSize: requestedSize },
         })
-        rows.value = [...rows.value, ...result.items]
-        cursor.value = result.next
+        rows.value = result.items
+        total.value = result.total
+        page.value = result.page
+        pageSize.value = result.pageSize
         hasLoaded.value = true
     } catch (cause) {
-        retryMore.value = more
+        retryPage.value = { page: requestedPage, pageSize: requestedSize }
         const status = (cause as { statusCode?: number } | null)?.statusCode
         if (status === 400) error.value = 'ตัวกรองไม่ถูกต้อง กรุณาตรวจข้อมูลแล้วค้นหาอีกครั้ง'
         else if (status === 401) error.value = 'กรุณาเข้าสู่ระบบใหม่เพื่อดูประวัติกิจกรรม'
@@ -73,7 +76,13 @@ function search() {
         return
     }
     applied.value = { ...filters }
-    void load()
+    hasLoaded.value = false
+    page.value = 1
+    return load(1)
+}
+function changePage(pagination: { current?: number, pageSize?: number }) {
+    const size = pagination.pageSize ?? pageSize.value
+    return load(size === pageSize.value ? pagination.current ?? 1 : 1, size)
 }
 onMounted(() => { void load() })
 </script>
@@ -86,7 +95,7 @@ onMounted(() => { void load() })
                 <a-typography-text type="secondary" class="sub-title">ประวัติการเข้าสู่ระบบและการแก้ไขที่บันทึกสำเร็จ เวลาเปิดหน้าแก้ไขบทความอาจรวมช่วงที่เปิดแท็บทิ้งไว้</a-typography-text>
             </div>
             <a-space class="header-actions">
-                <a-button aria-label="รีเฟรชประวัติกิจกรรม" :loading="busy" @click="load()"><template #icon><SyncOutlined /></template></a-button>
+                <a-button aria-label="รีเฟรชประวัติกิจกรรม" :loading="busy" @click="load(1)"><template #icon><SyncOutlined /></template></a-button>
             </a-space>
         </div>
         <a-card :bordered="false" class="shadow-sm audit-card">
@@ -101,10 +110,13 @@ onMounted(() => { void load() })
         </a-form>
         <a-alert v-if="filterError" type="error" show-icon :message="filterError" class="audit-error" />
         <a-alert v-if="error" type="error" show-icon :message="error" class="audit-error">
-            <template #action><a-button size="small" :loading="busy" @click="load(retryMore)">ลองใหม่</a-button></template>
+            <template #action><a-button size="small" :loading="busy" @click="load(retryPage.page, retryPage.pageSize)">ลองใหม่</a-button></template>
         </a-alert>
         <div v-if="!hasLoaded && !error" class="audit-loading" role="status"><a-spin /> <span>กำลังโหลดประวัติกิจกรรม</span></div>
-        <a-table v-if="hasLoaded" :columns="columns" :data-source="rows" :loading="busy" :pagination="false" :scroll="{ x: 850 }" row-key="id">
+        <a-table v-if="hasLoaded" :columns="columns" :data-source="rows" :loading="busy"
+            :pagination="{ current: page, pageSize, total, showTotal: (count: number) => `ทั้งหมด ${count} รายการ`,
+                showSizeChanger: true, pageSizeOptions: ['10', '20', '50', '100'], disabled: busy }"
+            :scroll="{ x: 850 }" row-key="id" @change="changePage">
             <template #emptyText>ไม่พบกิจกรรม</template>
             <template #bodyCell="{ column, record }">
                 <template v-if="column.key === 'time'">{{ date.format(new Date(record.occurred_at)) }}</template>
@@ -121,7 +133,6 @@ onMounted(() => { void load() })
                 </template>
             </template>
         </a-table>
-        <a-button v-if="cursor && !error" class="audit-more" :loading="busy" @click="load(true)">โหลดเพิ่ม</a-button>
         </a-card>
         <a-modal :open="!!selected" title="รายละเอียดกิจกรรม" @cancel="selected = null">
             <template #footer><a-button @click="selected = null">ปิด</a-button></template>
@@ -177,7 +188,6 @@ onMounted(() => { void load() })
 .audit-filters :deep(.ant-select-single .ant-select-selector) { align-items: center; }
 .audit-loading { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 24px 0; }
 .audit-error { margin-bottom: 16px; }
-.audit-more { margin-top: 16px; }
 .audit-details { overflow-wrap: anywhere; }
 @media (max-width: 1100px) { .audit-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 768px) {

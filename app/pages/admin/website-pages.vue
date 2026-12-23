@@ -113,7 +113,7 @@ const save = async (action) => {
                         <a-form-item label="Anchor (a-z, 0-9, ขีดกลาง) — คง refund-policy ไว้สำหรับลิงก์คืนเงิน"><a-input v-model:value="section.id" placeholder="เช่น refund-policy" /></a-form-item>
                         <a-form-item label="หัวข้อส่วน"><a-input v-model:value="section.title" placeholder="กรอกหัวข้อส่วน" :maxlength="200" /></a-form-item>
                         <a-form-item label="เนื้อหา">
-                            <WebsitePolicyEditor :active="activeEditor === editorKey(section)"
+                            <WebsitePolicyEditor :active="activeEditor === editorKey(section)" allow-links
                                 v-model="section.body" :label="`เนื้อหาส่วนที่ ${index + 1}`" :limit="12000"
                                 :disabled="busy" @activate="activeEditor = editorKey(section)"
                                 @invalid="setEditorInvalid(editorKey(section), $event)" />

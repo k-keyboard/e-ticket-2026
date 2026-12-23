@@ -97,7 +97,6 @@
             :estimated-progress="customProgress"
             color="linear-gradient(to right, #0f172a, #d4af37)"
             error-color="#ef4444"
-            :throttle="200"
             :height="4" />
         <GlobalLoader />
         <NuxtLayout>

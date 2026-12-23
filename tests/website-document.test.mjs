@@ -11,6 +11,22 @@ const editorAdapterSource = stripTypeScriptTypes(readFileSync(new URL('../app/ut
     .replace("from '#shared/websiteMarkdown'", `from '${new URL('../shared/websiteMarkdown.ts', import.meta.url).href}'`)
 const { websiteDragonDocument, websiteDragonValue } = await import('data:text/javascript;base64,' + Buffer.from(editorAdapterSource).toString('base64'))
 
+test('policy editor round-trips links while the shared FAQ editor stays unchanged', () => {
+    const body = 'Visit [Support](/support)\n* [Refund terms](#refund-policy)\n  * [Guide](https://help.test/guide?a=1&b=2)'
+    const doc = websiteDragonDocument(body, true)
+    assert.deepEqual(websiteDragonValue(doc, false, true), { kind: 'ok', value: body })
+    assert.deepEqual(websiteDragonValue(doc), { kind: 'unsupported' })
+    assert.deepEqual(websiteDragonValue(websiteDragonDocument(body)), { kind: 'ok', value: body })
+    doc[0].textContent = 'Visit <a class="de-link" href="https://festival.test/support">Support</a>'
+    assert.deepEqual(websiteDragonValue(doc, false, true, 'https://festival.test'), { kind: 'ok', value: body })
+    doc[0].textContent = 'Visit Support'
+    assert.equal(websiteDragonValue(doc, false, true).value, body.replace('[Support](/support)', 'Support'))
+    for (const href of ['mailto:hello@help.test', '//help.test']) {
+        doc[0].textContent = `<a class="de-link" href="${href}">Support</a>`
+        assert.deepEqual(websiteDragonValue(doc, false, true), { kind: 'unsupported' })
+    }
+})
+
 test('Dragon Editor round-trips existing policy content, including the nested Support FAQ', () => {
     for (const [slug, page] of Object.entries(websiteDefaults)) {
         for (const section of page.sections) {
@@ -69,7 +85,7 @@ test('actual Vue SSR escapes policy text and renders accessible contact and anch
         content: {
             title: 'Support preview', subtitle: 'TAKRA CO., LTD.', effectiveDate: '2026-11-29',
             contactEmail: 'help@takra.test', contactPhone: '+66 (0) 80-679-4408',
-            sections: [{ id: 'refund-policy', title: 'Refund Policy', body: '<script>alert(1)</script>\nSecond line\n* **Important:** *Note: includes **Stripe** safely.*\n  * Child item' }],
+            sections: [{ id: 'refund-policy', title: 'Refund Policy', body: '<script>alert(1)</script>\nSecond line\n* **Important:** *Note: includes **Stripe** safely.*\n  * Child item\n[Support Page](/support) · [Guide](https://help.test/guide) · [Invalid destination](//help.test)' }],
         },
     })
     app.component('NuxtLink', { props: ['to'], setup: (props, { slots }) => () => h('a', { href: props.to }, slots.default?.()) })
@@ -82,6 +98,9 @@ test('actual Vue SSR escapes policy text and renders accessible contact and anch
     assert.ok(html.includes('<strong>Important:</strong>'))
     assert.ok(html.includes('<em>Note: includes <strong>Stripe</strong> safely.</em>'))
     assert.ok(html.includes('<ul><li>Child item</li></ul>'))
+    assert.ok(html.includes('<a href="/support">Support Page</a>'))
+    assert.ok(html.includes('<a href="https://help.test/guide">Guide</a>'))
+    assert.ok(html.includes('[Invalid destination](//help.test)'))
     assert.ok(html.includes('href="#refund-policy"'))
     assert.ok(html.includes('DRAFT PREVIEW'))
     const variables = readFileSync(new URL('../app/assets/scss/_variables.scss', import.meta.url), 'utf8')

@@ -65,8 +65,13 @@ input {
     }
 
     .ant-modal-header { background: transparent; }
-    .ant-modal-title, .ant-modal-confirm-title { color: $color-gold; }
-    .ant-modal-body, .ant-modal-confirm-content { color: var(--lanna-modal-text); }
+    .ant-modal-header .ant-modal-title { color: $color-soft-amber; }
+    .ant-modal-body { color: var(--lanna-modal-text); }
+    // Ant injects its confirmation colors at runtime, so win on specificity, not order.
+    &.ant-modal-confirm .ant-modal-confirm-body {
+        .ant-modal-confirm-title { color: $color-soft-amber; }
+        .ant-modal-confirm-content { color: var(--lanna-modal-text); }
+    }
     .ant-modal-close { color: $color-gold; }
     .ant-modal-close:hover { color: $color-soft-amber; background: rgba($color-gold, .12); }
 

@@ -1,21 +1,23 @@
 <script setup lang="ts">
 import { plainTextDragonDocument, websiteDragonDocument, websiteDragonValue } from '../utils/websiteDragonContent'
+import { websiteLinkHref } from '#shared/websiteMarkdown'
 
-const props = defineProps<{ modelValue: string, label: string, limit: number, disabled: boolean, active: boolean, plainText?: boolean, allowPlainText?: boolean }>()
+const props = defineProps<{ modelValue: string, label: string, limit: number, disabled: boolean, active: boolean, plainText?: boolean, allowPlainText?: boolean, allowLinks?: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string, format: 'text' | 'markdown'], invalid: [invalid: boolean], activate: [] }>()
 const root = ref<HTMLElement | null>(null)
-const toDocument = (value: string) => props.plainText ? plainTextDragonDocument(value) : websiteDragonDocument(value)
+const toDocument = (value: string) => props.plainText ? plainTextDragonDocument(value) : websiteDragonDocument(value, props.allowLinks)
 const data = ref(toDocument(props.modelValue))
 const editorKey = ref(0)
 const length = ref(props.modelValue.length)
 const invalidFormat = ref(false)
 const rejected = ref(false)
 const indentNotice = ref(false)
+const linkNotice = ref(false)
 let currentValue = props.modelValue
 
 function receive(blocks: DEContentData) {
     indentNotice.value = false
-    const result = websiteDragonValue(blocks, props.allowPlainText)
+    const result = websiteDragonValue(blocks, props.allowPlainText, props.allowLinks, window.location.origin)
     rejected.value = result.kind === 'unsupported'
     if (rejected.value) {
         // Discard unsupported blocks/markup before Dragon can render the emitted HTML.
@@ -42,6 +44,7 @@ function load(value: string) {
     invalidFormat.value = false
     rejected.value = false
     indentNotice.value = false
+    linkNotice.value = false
     emit('invalid', length.value > props.limit)
 }
 watch(() => props.modelValue, value => { if (value !== currentValue) load(value) })
@@ -124,6 +127,32 @@ function guardIndent(event: MouseEvent) {
     indentNotice.value = true
 }
 
+function guardLink(event: MouseEvent) {
+    if (!(event.target instanceof Element)) return
+    const button = event.target.closest('.de-link-text-area > button')
+    const input = button?.parentElement?.querySelector<HTMLInputElement>('input')
+    if (!props.allowLinks || !input) return
+    const href = websiteLinkHref(input.value.trim())
+    linkNotice.value = !href
+    if (!href) {
+        event.preventDefault()
+        event.stopPropagation()
+        input.focus()
+        return
+    }
+    // Dragon accepts absolute URLs and fragments; preserve same-site paths on serialization.
+    const nativeHref = href.startsWith('/') ? `${window.location.origin}${href}` : href.replace(/^https?:/i, scheme => scheme.toLowerCase())
+    if (input.value !== nativeHref) {
+        input.value = nativeHref
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+}
+
+function guardClick(event: MouseEvent) {
+    guardIndent(event)
+    guardLink(event)
+}
+
 function pasteText(event: ClipboardEvent) {
     if (!(event.target instanceof HTMLElement) || !event.target.isContentEditable) return
     event.preventDefault()
@@ -137,10 +166,10 @@ function pasteText(event: ClipboardEvent) {
 </script>
 
 <template>
-    <div ref="root" class="website-policy-editor" role="group" :aria-label="label" :inert="disabled"
-        @paste.capture="pasteText" @drop.prevent.stop @keydown.capture="guardTab" @click.capture="guardIndent">
+    <div ref="root" class="website-policy-editor" :class="{ 'allows-links': allowLinks }" role="group" :aria-label="label" :inert="disabled"
+        @paste.capture="pasteText" @drop.prevent.stop @keydown.capture="guardTab" @click.capture="guardClick">
         <ClientOnly>
-            <DragonEditor v-if="active" :key="editorKey" :model-value="data" @update:model-value="receive" />
+            <DragonEditor v-if="active" :key="editorKey" :model-value="data" :anchor-tag-target="allowLinks ? '' : '_blank'" @update:model-value="receive" />
             <div v-else class="policy-editor-preview" tabindex="0" @focus.self="activate()"
                 @mousedown="activatePointer" @mouseup.capture.stop @click="activate($event)">
                 <DragonEditorViewer :content="data" />
@@ -149,6 +178,7 @@ function pasteText(event: ClipboardEvent) {
         <div class="editor-feedback" aria-live="polite">
             <span v-if="invalidFormat" class="editor-error">รูปแบบนี้แสดงบนเว็บไซต์ไม่ได้ กรุณาแก้ไขก่อนบันทึก</span>
             <span v-else-if="indentNotice" class="editor-error">เยื้องได้เฉพาะรายการหัวข้อย่อย และซ้อนได้หนึ่งระดับ</span>
+            <span v-else-if="linkNotice" class="editor-error" role="status">ใช้ลิงก์ http://, https://, เส้นทาง เช่น /support หรือจุดหมาย เช่น #refund-policy</span>
             <span v-else-if="rejected" class="editor-error">ยกเลิกคำสั่งจัดรูปแบบล่าสุด เพราะบันทึกรูปแบบนี้ไม่ได้ ข้อความก่อนหน้ายังอยู่</span>
             <span v-else :class="{ 'editor-error': length > limit }">{{ length > limit ? 'เกินจำนวนอักขระ: ' : '' }}{{ length }} / {{ limit }}</span>
             <a-button v-if="invalidFormat || length > limit" size="small" html-type="button"
@@ -165,9 +195,11 @@ function pasteText(event: ClipboardEvent) {
 .policy-editor-preview :deep(.dragon-editor-viewer) { background: var(--editor-background); border: 1px solid var(--editor-border); border-radius: var(--editor-radius-default); }
 .policy-editor-preview :deep(.de-body) { padding: 16px 20px; line-height: 1.6; }
 /* Dragon 4.1.3 has no per-command configuration. Hide tools the policy renderer can't store. */
-.website-policy-editor :deep(.de-menu-wrap > .de-col:nth-child(n+3):nth-child(-n+5)),
+.website-policy-editor:not(.allows-links) :deep(.de-menu-wrap > .de-col:nth-child(3)),
+.website-policy-editor :deep(.de-menu-wrap > .de-col:nth-child(n+4):nth-child(-n+5)),
 .website-policy-editor :deep(.de-menu-wrap > .de-col:nth-child(2) > .de-menu:nth-child(n+3):nth-child(-n+4)),
 .website-policy-editor :deep(.de-add-block:not(:first-child):not(:nth-child(5))) { display: none; }
+.allows-links :deep(.de-link-exit-area input[name='url']) { min-width: 0; }
 .editor-feedback { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; padding-top: 4px; font-size: 12px; color: #595959; }
 .editor-error { color: #a8071a; }
 </style>

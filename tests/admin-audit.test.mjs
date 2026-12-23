@@ -167,6 +167,77 @@ test('audit history returns details as objects for both JSON text and decoded da
     assert.equal(next, null)
 })
 
+test('numbered audit pages count filtered records and sort by timestamp with an ID tie-breaker', async () => {
+    const calls = []
+    let total = 23
+    const handler = route('admin/audit-logs.get', {
+        requireAccountAdmin: async () => ({ ...staff, role: 'owner' }), auditActions, setResponseHeader() {},
+        getQuery: event => event,
+        db: { query: async (sql, params) => {
+            calls.push({ sql, params })
+            return [sql.startsWith('SELECT COUNT') ? [{ total: String(total) }] : [{ id: '9', details: '{"title":"Page result"}' }]]
+        } },
+    })
+    for (const query of [{ page: '0' }, { page: '9007199254740992' }, { pageSize: '500' }, { page: ['1', '2'] }, { page: '1', before: '50' }]) {
+        await assert.rejects(handler(query), { statusCode: 400 })
+    }
+    assert.equal(calls.length, 0)
+    const result = await handler({ page: '2', pageSize: '10', actor: staff.email, from: '2026-12-10', to: '2026-12-10' })
+    const filter = 'WHERE occurred_at >= ? AND occurred_at < ? AND actor_email = ?'
+    const params = ['2026-12-09 17:00:00', '2026-12-10 17:00:00', staff.email]
+    assert.ok(calls[0].sql.includes(`COUNT(*) AS total FROM admin_audit_logs ${filter}`))
+    assert.deepEqual(calls[0].params, params)
+    assert.ok(calls[1].sql.includes(filter))
+    assert.match(calls[1].sql, /ORDER BY admin_audit_logs\.occurred_at DESC, admin_audit_logs\.id DESC LIMIT \? OFFSET \?/)
+    assert.deepEqual(calls[1].params, [...params, 10, 10])
+    assert.deepEqual(result, { items: [{ id: '9', details: { title: 'Page result' } }], total: 23, page: 2, pageSize: 10 })
+
+    const clamped = await handler({ page: '9999', pageSize: '20' })
+    assert.equal(clamped.page, 2)
+    assert.deepEqual(calls.at(-1).params, [20, 20])
+    total = 0
+    calls.length = 0
+    assert.deepEqual(await handler({ page: '3' }), { items: [], total: 0, page: 1, pageSize: 10 })
+    assert.equal(calls.length, 1)
+})
+
+test('audit table loads numbered pages, resets on search or size change, and retries a failed page', async () => {
+    const source = readFileSync(new URL('../app/pages/admin/audit-logs.vue', import.meta.url), 'utf8')
+    const setup = stripTypeScriptTypes(source.match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1]).replace(/^import .*$/gm, '')
+    const requests = []
+    let fail = false
+    const ref = value => ({ value })
+    const ui = new Function('definePageMeta', 'useHead', 'useAuthStore', 'useSessionFetch', 'reactive', 'ref', 'onMounted', 'auditMutationLabels',
+        `${setup}\nreturn { load, changePage, search, filters, page, pageSize, rows, total, retryPage, error }`)(
+        () => {}, () => {}, () => ({ token: 'test-only' }), () => async (_path, { query }) => {
+            requests.push(query)
+            if (fail) throw new Error('test failure')
+            return { items: [{ id: String(query.page) }], total: 60, page: query.page, pageSize: query.pageSize }
+        }, value => value, ref, () => {}, {},
+    )
+    await ui.load()
+    assert.deepEqual([ui.page.value, ui.pageSize.value, ui.total.value], [1, 10, 60])
+    await ui.changePage({ current: 2, pageSize: 10 })
+    assert.deepEqual(ui.rows.value, [{ id: '2' }])
+    fail = true
+    await ui.changePage({ current: 3, pageSize: 10 })
+    assert.ok(ui.error.value)
+    assert.equal(ui.page.value, 2)
+    fail = false
+    await ui.load(ui.retryPage.value.page, ui.retryPage.value.pageSize)
+    assert.equal(ui.page.value, 3)
+    await ui.changePage({ current: 3, pageSize: 20 })
+    assert.deepEqual([ui.page.value, ui.pageSize.value], [1, 20])
+    await ui.load(2)
+    ui.filters.actor = ' owner@example.test '
+    await ui.search()
+    assert.equal(ui.page.value, 1)
+    assert.equal(requests.at(-1).actor, 'owner@example.test')
+    assert.equal(requests.at(-1).pageSize, 20)
+    assert.match(source, /showSizeChanger: true/)
+    assert.doesNotMatch(source, /โหลดเพิ่ม/)
+})
+
 test('ticket changes log previous and new stock in the same transaction', async () => {
     for (const fail of [false, true]) {
         const steps = []

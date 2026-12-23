@@ -27,7 +27,7 @@ defineProps<{ content: WebsiteContent, version?: number, preview?: boolean }>()
         </aside>
         <section v-for="section in content.sections" :id="section.id" :key="section.id">
             <h2>{{ section.title }}</h2>
-            <WebsiteMarkdown :body="section.body" />
+            <WebsiteMarkdown :body="section.body" allow-links />
         </section>
         <nav class="related-links" aria-label="Help and policies">
             <NuxtLink to="/support">Contact support</NuxtLink>
@@ -58,6 +58,8 @@ section { scroll-margin-top: 110px; padding: 24px; margin: 20px 0; border: 1px s
 .section-body :deep(ul) { padding-left: 24px; }
 .section-body :deep(li) { margin: 8px 0; }
 .section-body :deep(strong) { color: #f8fafc; }
+.section-body :deep(a) { color: #f4d478; text-decoration: underline; }
+.section-body :deep(a:focus-visible) { outline: 2px solid #e5c46b; outline-offset: 4px; }
 .related-links { margin-top: 32px; }
 a:hover { text-decoration: underline; }
 a:focus-visible { outline: 2px solid #e5c46b; outline-offset: 4px; }

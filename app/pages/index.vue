@@ -45,6 +45,10 @@
         refresh,
     } = await useFetch("/api/tickets/active", {
         key: "active-ticket-with-event-v1",
+        onResponse({ response }) {
+            // H3 sends 204 (no response body) when there is no active ticket.
+            if (response.status === 204) response._data = null
+        },
         transform: requireActiveTicketEvent,
     })
     const route = useRoute()
@@ -131,7 +135,8 @@
 
                 <div class="hero-actions">
                     <a-button type="primary" class="btn-reserve" href="#ticket">
-                        RESERVE NOW <ArrowRightOutlined />
+                        {{ activeTicket && !ticketError && activeTicket.stock_quantity > 0 ? "RESERVE NOW" : "TICKET INFO" }}
+                        <ArrowRightOutlined />
                     </a-button>
                 </div>
             </div>
@@ -219,10 +224,10 @@
                                     galleryYear
                                 }}</span>
                             </h2>
-                            <NuxtLink :to="galleryLink" class="view-all-link">
-                                VIEW ALL <AppstoreOutlined />
-                            </NuxtLink>
                         </div>
+                        <NuxtLink :to="galleryLink" class="view-all-link">
+                            VIEW ALL <AppstoreOutlined />
+                        </NuxtLink>
                     </div>
 
                     <div v-if="galleryPending" class="text-center py-20">
@@ -280,37 +285,7 @@
 
             <div v-if="activeTicket" class="lanna-divider"></div>
             <section
-                v-if="ticketError"
-                id="ticket"
-                class="section-v2"
-                tabindex="-1"
-                aria-label="Tickets">
-                <a-alert
-                    type="warning"
-                    show-icon
-                    message="Ticket information is temporarily unavailable"
-                    description="We could not verify this ticket’s event year and dates. Please reload or contact support before purchasing.">
-                    <template #action
-                        ><a-button @click="refresh()" :loading="ticketPending"
-                            >Try again</a-button
-                        ></template
-                    >
-                </a-alert>
-            </section>
-
-            <section
-                v-else-if="!activeTicket && hasBookingTarget && !ticketPending"
-                id="ticket"
-                class="section-v2"
-                tabindex="-1"
-                aria-label="Tickets">
-                <a-alert
-                    type="info"
-                    show-icon
-                    message="The requested ticket is no longer available for booking." />
-            </section>
-            <section
-                v-else-if="activeTicket"
+                v-if="activeTicket && !ticketError"
                 id="ticket"
                 class="section-v2"
                 tabindex="-1"
@@ -319,20 +294,18 @@
                     <div>
                         <span class="sub-label">ADMISSION</span>
                         <h2 class="title-v2">Your Golden Passage</h2>
-                        <NuxtLink
-                            :to="{
-                                path: '/tickets',
-                                query: {
-                                    id: String(activeTicket.id),
-                                    edition: String(
-                                        activeTicket.event_edition_id,
-                                    ),
-                                },
-                            }"
-                            class="view-all-link"
-                            >VIEW DETAIL <EyeOutlined
-                        /></NuxtLink>
                     </div>
+                    <NuxtLink
+                        :to="{
+                            path: '/tickets',
+                            query: {
+                                id: String(activeTicket.id),
+                                edition: String(activeTicket.event_edition_id),
+                            },
+                        }"
+                        class="view-all-link">
+                        VIEW DETAIL <EyeOutlined />
+                    </NuxtLink>
                 </div>
 
                 <div class="ticket-artistic-wrap">
@@ -373,16 +346,20 @@
                 class="section-v2"
                 tabindex="-1"
                 aria-labelledby="home-tickets-title">
-                <div class="section-header text-center">
+                <div class="ticket-status-card">
                     <span class="sub-label">ADMISSION</span>
-                    <h2 id="home-tickets-title" class="title-v2">Tickets</h2>
-                    <p class="section-status">
-                        {{
-                            ticketPending
-                                ? "Loading ticket information…"
-                                : "No tickets are available to book right now."
-                        }}
-                    </p>
+                    <div role="status">
+                        <h2 id="home-tickets-title">
+                            <template v-if="ticketError">We couldn’t load ticket information</template>
+                            <template v-else-if="ticketPending">Loading ticket information…</template>
+                            <template v-else-if="hasBookingTarget">The requested ticket is no longer available for booking</template>
+                            <template v-else>Tickets are not on sale yet</template>
+                        </h2>
+                        <p v-if="ticketError">Please try again or contact support if the problem continues.</p>
+                        <p v-else-if="!ticketPending && !hasBookingTarget">Check back here for ticket updates.</p>
+                    </div>
+                    <a-button v-if="ticketError" class="home-outline-button"
+                        :loading="ticketPending" @click="refresh()">Try again</a-button>
                 </div>
             </section>
 
@@ -437,7 +414,7 @@
                                 The embedded Google map is off. You can still
                                 use the venue address above.
                             </p>
-                            <a-button @click="openCookieSettings"
+                            <a-button class="home-outline-button" @click="openCookieSettings"
                                 >Cookie settings</a-button
                             >
                         </div>
@@ -667,6 +644,45 @@
                 text-align: center;
                 color: #e2e8f0;
             }
+        }
+    }
+
+    .ticket-status-card {
+        padding: clamp(24px, 5vw, 48px);
+        text-align: center;
+        background: $color-deep-bg;
+        border: 1px solid rgba($color-gold, 0.3);
+        border-radius: 24px;
+
+        h2 {
+            color: $color-soft-amber;
+            font-size: clamp(1.35rem, 3vw, 2rem);
+            margin: 8px 0 0;
+        }
+
+        p {
+            color: #e2e8f0;
+            margin: 8px 0 0;
+        }
+
+        .home-outline-button { margin-top: 16px; }
+    }
+
+    .home-outline-button.ant-btn {
+        min-height: 44px;
+        background: $color-night-blue;
+        border-color: $color-gold;
+        color: $color-soft-amber;
+
+        &:not(:disabled):is(:hover, :active) {
+            background: $color-gold;
+            border-color: $color-gold;
+            color: $color-deep-bg;
+        }
+
+        &:focus-visible {
+            outline: 2px solid $color-gold;
+            outline-offset: 3px;
         }
     }
 
