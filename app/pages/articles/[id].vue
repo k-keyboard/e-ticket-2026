@@ -101,10 +101,12 @@ const shareToFacebook = () => {
                         <div class="share-box">
                             <span class="share-title">SHARE THIS CHRONICLE</span>
                             <div class="share-buttons">
-                                <a-button @click="shareToFacebook" type="primary" ghost shape="round">
+                                <a-button @click="shareToFacebook" shape="round" style="background-color: #1877F2; border-color: #1877F2; color: #fff;">
                                     <FacebookOutlined /> Facebook
                                 </a-button>
-                                <a-button @click="copyLink" shape="round"> <LinkOutlined /> Copy Link </a-button>
+                                <a-button @click="copyLink" shape="round" style="background-color: #fff; border-color: #fff; color: #000;">
+                                    <LinkOutlined /> Copy Link
+                                </a-button>
                             </div>
                         </div>
                     </footer>
@@ -277,10 +279,7 @@ const shareToFacebook = () => {
 // Footer Share
 .article-footer {
     margin-top: 100px;
-    padding: 50px;
-    background: rgba(255, 255, 255, 0.03);
-    border-radius: 30px;
-    border: 1px solid rgba($color-gold, 0.1);
+    padding: 24px;
     text-align: center;
     .share-title {
         color: $color-gold;

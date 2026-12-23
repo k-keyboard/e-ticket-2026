@@ -6,6 +6,11 @@
     font-style: normal;
 }
 
+html {
+    scroll-behavior: smooth;
+    background-color: $color-deep-bg;
+}
+
 .auth-container {
     display: flex;
     justify-content: center;

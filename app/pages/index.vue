@@ -128,7 +128,7 @@
                     }}
                 </p>
                 <p class="main-subtitle">“ The Light of Spiritual Heritage ”</p>
-                
+
                 <div class="hero-actions">
                     <a-button type="primary" class="btn-reserve" href="#ticket">
                         RESERVE NOW <ArrowRightOutlined />
@@ -136,11 +136,8 @@
                 </div>
             </div>
 
-            <div class="lantern-stream">
-                <div
-                    v-for="i in 12"
-                    :key="'l' + i"
-                    class="floating-lantern"></div>
+            <div class="lantern-stream" aria-hidden="true">
+                <SkyLantern v-for="i in 12" :key="i" class="floating-lantern" />
             </div>
         </section>
 
@@ -207,21 +204,25 @@
 
             <div class="lanna-divider"></div>
 
-            <section id="atmosphere" class="section-v2">
+            <section
+                id="atmosphere"
+                class="section-v2"
+                tabindex="-1"
+                aria-labelledby="home-gallery-title">
                 <div class="container">
-                    <div class="section-header text-center flex-header">
+                    <div class="section-header text-center flex-header section-header--with-action">
                         <div>
                             <span class="sub-label">ATMOSPHERE</span>
-                            <h2 class="title-v2">
+                            <h2 id="home-gallery-title" class="title-v2">
                                 Event Gallery
                                 <span v-if="galleryYear">{{
                                     galleryYear
                                 }}</span>
                             </h2>
+                            <NuxtLink :to="galleryLink" class="view-all-link">
+                                VIEW ALL <AppstoreOutlined />
+                            </NuxtLink>
                         </div>
-                        <NuxtLink :to="galleryLink" class="view-all-link">
-                            VIEW ALL <AppstoreOutlined />
-                        </NuxtLink>
                     </div>
 
                     <div v-if="galleryPending" class="text-center py-20">
@@ -241,10 +242,16 @@
 
             <div class="lanna-divider"></div>
 
-            <section id="schedule" class="section-v2">
+            <section
+                id="schedule"
+                class="section-v2"
+                tabindex="-1"
+                aria-labelledby="home-schedule-title">
                 <div class="section-header text-center">
                     <span class="sub-label">EVENT PROGRAM</span>
-                    <h2 class="title-v2">Evening Itinerary</h2>
+                    <h2 id="home-schedule-title" class="title-v2">
+                        Evening Itinerary
+                    </h2>
                 </div>
 
                 <div v-if="pending" class="text-center">
@@ -272,7 +279,12 @@
             </section>
 
             <div v-if="activeTicket" class="lanna-divider"></div>
-            <section v-if="ticketError" id="ticket" class="section-v2">
+            <section
+                v-if="ticketError"
+                id="ticket"
+                class="section-v2"
+                tabindex="-1"
+                aria-label="Tickets">
                 <a-alert
                     type="warning"
                     show-icon
@@ -289,29 +301,38 @@
             <section
                 v-else-if="!activeTicket && hasBookingTarget && !ticketPending"
                 id="ticket"
-                class="section-v2">
+                class="section-v2"
+                tabindex="-1"
+                aria-label="Tickets">
                 <a-alert
                     type="info"
                     show-icon
                     message="The requested ticket is no longer available for booking." />
             </section>
-            <section v-else-if="activeTicket" id="ticket" class="section-v2">
-                <div class="section-header flex-header ticket-section-header">
+            <section
+                v-else-if="activeTicket"
+                id="ticket"
+                class="section-v2"
+                tabindex="-1"
+                aria-label="Tickets">
+                <div class="section-header flex-header ticket-section-header section-header--with-action">
                     <div>
                         <span class="sub-label">ADMISSION</span>
                         <h2 class="title-v2">Your Golden Passage</h2>
+                        <NuxtLink
+                            :to="{
+                                path: '/tickets',
+                                query: {
+                                    id: String(activeTicket.id),
+                                    edition: String(
+                                        activeTicket.event_edition_id,
+                                    ),
+                                },
+                            }"
+                            class="view-all-link"
+                            >VIEW DETAIL <EyeOutlined
+                        /></NuxtLink>
                     </div>
-                    <NuxtLink
-                        :to="{
-                            path: '/tickets',
-                            query: {
-                                id: String(activeTicket.id),
-                                edition: String(activeTicket.event_edition_id),
-                            },
-                        }"
-                        class="view-all-link"
-                        >VIEW DETAIL <EyeOutlined
-                    /></NuxtLink>
                 </div>
 
                 <div class="ticket-artistic-wrap">
@@ -346,6 +367,24 @@
                     </TicketOffer>
                 </div>
             </section>
+            <section
+                v-else
+                id="ticket"
+                class="section-v2"
+                tabindex="-1"
+                aria-labelledby="home-tickets-title">
+                <div class="section-header text-center">
+                    <span class="sub-label">ADMISSION</span>
+                    <h2 id="home-tickets-title" class="title-v2">Tickets</h2>
+                    <p class="section-status">
+                        {{
+                            ticketPending
+                                ? "Loading ticket information…"
+                                : "No tickets are available to book right now."
+                        }}
+                    </p>
+                </div>
+            </section>
 
             <TicketBookingTerms
                 v-model:open="bookingTermsOpen"
@@ -359,10 +398,14 @@
             <section
                 v-if="selectedVenue && !venueError"
                 id="venue"
-                class="section-v2">
+                class="section-v2"
+                tabindex="-1"
+                aria-labelledby="home-venue-title">
                 <div class="section-header text-center">
                     <span class="sub-label">THE VENUE</span>
-                    <h2 class="title-v2">{{ selectedVenue.name }}</h2>
+                    <h2 id="home-venue-title" class="title-v2">
+                        {{ selectedVenue.name }}
+                    </h2>
                 </div>
 
                 <div class="venue-container">
@@ -418,17 +461,41 @@
                         square />
                 </div>
             </section>
+            <section
+                v-else
+                id="venue"
+                class="section-v2"
+                tabindex="-1"
+                aria-labelledby="home-venue-title">
+                <div class="section-header text-center">
+                    <span class="sub-label">THE VENUE</span>
+                    <h2 id="home-venue-title" class="title-v2">Location</h2>
+                    <p class="section-status">
+                        {{
+                            venueError
+                                ? "Venue information is temporarily unavailable."
+                                : "Venue details are not available yet."
+                        }}
+                    </p>
+                </div>
+            </section>
 
             <div class="lanna-divider"></div>
 
-            <section id="articles" class="section-v2">
+            <section
+                id="articles"
+                class="section-v2"
+                tabindex="-1"
+                aria-labelledby="home-articles-title">
                 <div class="container">
                     <div
-                        class="section-header text-center flex-header"
+                        class="section-header text-center flex-header section-header--with-action"
                         style="margin-bottom: 40px">
                         <div>
                             <span class="sub-label">INSIGHTS</span>
-                            <h2 class="title-v2">Lanna Chronicles</h2>
+                            <h2 id="home-articles-title" class="title-v2">
+                                Lanna Chronicles
+                            </h2>
                         </div>
                         <NuxtLink to="/articles" class="view-all-link">
                             VIEW ALL <AppstoreOutlined />
@@ -659,6 +726,9 @@
             border-color: $color-gold;
             gap: 15px;
         }
+        @media (max-width: 768px) {
+            margin-bottom: 16px;
+        }
     }
 
     .layout-wrapper {
@@ -795,43 +865,22 @@
     .floating-lantern {
         position: absolute;
         bottom: -100px;
-        width: 35px;
-        height: 50px;
-        background: radial-gradient(
-            circle at 50% 85%,
-            #fffdf0 0%,
-            #ffdf6d 20%,
-            #ff9224 55%,
-            #d94100 100%
-        );
-        border-radius: 35% 35% 20% 20% / 40% 40% 15% 15%;
-        box-shadow:
-            0 0 15px rgba(255, 146, 36, 0.6),
-            0 0 30px rgba(255, 223, 109, 0.4),
-            inset 0 -6px 12px rgba(255, 255, 255, 0.3);
+        width: clamp(1.625rem, 6vw, 3.125rem);
         opacity: 0;
         animation: lanternFloat 22s linear infinite;
 
-        &::after {
-            content: "";
-            position: absolute;
-            bottom: -3px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 6px;
-            height: 6px;
-            background: $color-soft-amber;
-            border-radius: 50%;
-            box-shadow:
-                0 0 8px #fff,
-                0 0 16px $color-soft-amber;
+        @media (prefers-reduced-motion: reduce) {
+            bottom: var(--lantern-rest-height);
+            opacity: 0.65;
+            animation: none;
         }
 
-        @for $i from 1 through 15 {
+        @for $i from 1 through 12 {
             &:nth-child(#{$i}) {
+                --lantern-glow-delay: #{-100s * ($i - 1)};
+                --lantern-rest-height: #{15% + math.random(65) * 1%};
                 left: math.random(95) * 1%;
                 animation-delay: math.random(25) * 1s;
-                transform: scale(0.4 + math.div(math.random(8), 10));
                 animation-duration: 18s + math.random(10) * 1s;
             }
         }
@@ -840,12 +889,16 @@
     .section-v2 {
         padding: 120px 0;
     }
-    #ticket {
-        scroll-margin-top: 70px;
+    .section-v2[tabindex="-1"] {
+        scroll-margin-top: 82px;
 
         @media (min-width: 768px) {
-            scroll-margin-top: 80px;
+            scroll-margin-top: 92px;
         }
+    }
+    .section-status {
+        color: #cbd5e1;
+        margin-bottom: 0;
     }
     .sub-label {
         color: $color-gold;
@@ -866,6 +919,9 @@
         font-size: clamp(2.5rem, 5vw, 3.5rem);
         color: #fff;
         margin: 15px 0 60px;
+        @media (max-width: 768px) {
+            margin-bottom: 16px;
+        }
     }
 
     .history-grid {
@@ -1430,6 +1486,7 @@
         font-weight: 600;
         text-decoration: none;
         transition: color 0.3s;
+        align-self: flex-end;
     }
 
     .view-all-link:hover {
@@ -1445,6 +1502,48 @@
         outline-offset: 4px;
     }
 
+    @media (max-width: 768px) {
+        .section-header--with-action {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            column-gap: 8px;
+            row-gap: 0;
+            align-items: center;
+            text-align: start;
+
+            > div {
+                display: contents;
+            }
+
+            .sub-label {
+                grid-area: 1 / 1;
+                font-size: clamp(0.7rem, 3vw, 0.85rem);
+                letter-spacing: clamp(1px, 0.6vw, 4px);
+            }
+
+            .title-v2 {
+                grid-area: 2 / 1 / 3 / -1;
+            }
+
+            .view-all-link {
+                grid-area: 1 / 2;
+                align-self: center;
+                justify-self: end;
+                min-height: 44px;
+                margin-bottom: 0;
+                gap: 6px;
+                font-size: clamp(0.7rem, 3vw, 0.85rem);
+                letter-spacing: 1px;
+                white-space: nowrap;
+
+                &:focus-visible {
+                    outline: 2px solid $color-gold;
+                    outline-offset: 4px;
+                }
+            }
+        }
+    }
+
     .ticket-artistic-wrap {
         width: 100%;
         max-width: 800px;
@@ -1454,6 +1553,9 @@
         flex-direction: column;
         align-items: center;
         gap: 20px;
+        @media (max-width: 768px) {
+            padding-top: 24px;
+        }
     }
 </style>
 
