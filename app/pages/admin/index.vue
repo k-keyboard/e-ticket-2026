@@ -9,10 +9,42 @@ import {
     CheckCircleOutlined,
     QrcodeOutlined, // เพิ่มไอคอน QR
 } from '@ant-design/icons-vue'
+import { message } from 'ant-design-vue'
+import { orderPaymentMethodLabel } from '~/utils/orderPaymentMethod'
 
 definePageMeta({ layout: 'admin' })
 
-const { data: dashboardData, pending, refresh } = await useFetch('/api/admin/stats')
+const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
+const headers = computed(() => ({ Authorization: auth.token ? `Bearer ${auth.token}` : '' }))
+const requestedYear = ref('latest')
+const { data: dashboardData, pending, error, refresh } = await useFetch('/api/admin/stats', {
+    headers, $fetch: sessionFetch, query: { year: requestedYear },
+})
+const reportingReady = computed(() => typeof dashboardData.value?.summary?.unsyncedOrders === 'number')
+const yearOptions = computed(() => [
+    ...(dashboardData.value?.years ?? []).map(year => ({ value: String(year), label: String(year) })),
+    { value: 'all', label: 'ทั้งหมด' },
+])
+const selectedYear = computed(() => requestedYear.value === 'latest'
+    ? String(dashboardData.value?.year ?? 'all') : requestedYear.value)
+const syncing = ref(false)
+const syncPayments = async () => {
+    if (syncing.value || pending.value || error.value || !Array.isArray(dashboardData.value?.years)) return
+    syncing.value = true
+    try {
+        const result = await sessionFetch('/api/admin/stripe-payments/sync', {
+            method: 'POST', headers: headers.value, query: { year: selectedYear.value },
+        })
+        if (!result.checked) message.info('ยังไม่มีรายการที่พร้อมซิงก์ในขณะนี้ ลองใหม่ในอีกสักครู่')
+        else if (result.failed) message.warning(`ซิงก์สำเร็จ ${result.ready} รายการ · รอข้อมูล ${result.pending} · ตรวจสอบไม่สำเร็จ ${result.failed}`)
+        else message.success(`ซิงก์สำเร็จ ${result.ready} รายการ · รอข้อมูล ${result.pending}`)
+    } catch {
+        message.error('ซิงก์ข้อมูลการชำระเงินไม่สำเร็จ กรุณาลองใหม่')
+    } finally {
+        try { await refresh() } finally { syncing.value = false }
+    }
+}
 
 const summary = computed(
     () =>
@@ -25,7 +57,10 @@ const summary = computed(
 )
 
 const recentOrders = computed(() => dashboardData.value?.recentOrders || [])
-const formatCurrency = (val) => `฿${Number(val).toLocaleString()}`
+const formatCurrency = (val, currency = 'thb') => new Intl.NumberFormat('th-TH', {
+    style: 'currency', currency: /^[a-z]{3}$/i.test(currency || '') ? currency.toUpperCase() : 'THB',
+}).format(Number(val))
+const formatMinor = val => val == null ? '—' : formatCurrency(Number(val) / 100)
 const formatDate = (date) =>
     date
         ? new Date(date).toLocaleDateString('th-TH', {
@@ -54,12 +89,37 @@ const formatDate = (date) =>
             </div>
         </header>
 
+        <div v-if="Array.isArray(dashboardData?.years)" class="dashboard-year-filter">
+            <label for="dashboard-event-year">ปีจัดงาน (ค.ศ.)</label>
+            <a-select id="dashboard-event-year" :value="selectedYear" :options="yearOptions"
+                :loading="pending" :disabled="pending || syncing" aria-label="ปีจัดงาน"
+                @change="requestedYear = $event" />
+        </div>
+
+        <a-alert v-if="error" class="payment-notice" type="error" show-icon message="โหลดข้อมูล Dashboard ไม่สำเร็จ" />
+        <a-alert v-else-if="dashboardData && (!reportingReady || !Array.isArray(dashboardData.years))" class="payment-notice" type="warning" show-icon
+            message="API ที่เชื่อมต่อยังไม่รองรับรายงาน Stripe พร้อมตัวกรองปีจัดงาน" />
+
         <section class="stats-grid">
             <div class="stat-card">
                 <div class="icon-box rev"><DollarCircleOutlined /></div>
                 <div class="info">
-                    <label>รายได้สุทธิ</label>
-                    <h2>{{ formatCurrency(summary.totalRevenue) }}</h2>
+                    <label>ยอดชำระรวม (THB)</label>
+                    <h2>{{ dashboardData ? formatCurrency(summary.totalRevenue) : '—' }}</h2>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="icon-box rev"><DollarCircleOutlined /></div>
+                <div class="info">
+                    <label>ค่าธรรมเนียมตามรายการ Stripe</label>
+                    <h2>{{ formatMinor(summary.feeMinor) }}</h2>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="icon-box rev"><DollarCircleOutlined /></div>
+                <div class="info">
+                    <label>ยอดสุทธิหลังค่าธรรมเนียม</label>
+                    <h2>{{ formatMinor(summary.netMinor) }}</h2>
                 </div>
             </div>
             <div class="stat-card">
@@ -72,7 +132,7 @@ const formatDate = (date) =>
             <div class="stat-card">
                 <div class="icon-box usr"><TeamOutlined /></div>
                 <div class="info">
-                    <label>จำนวนสมาชิก</label>
+                    <label>จำนวนสมาชิก (ทั้งระบบ)</label>
                     <h2>{{ summary.totalUsers.toLocaleString() }} <small>คน</small></h2>
                 </div>
             </div>
@@ -83,6 +143,17 @@ const formatDate = (date) =>
                     <h2>{{ summary.redeemedTotal }} <small>ใบ</small></h2>
                 </div>
             </div>
+        </section>
+
+        <section v-if="reportingReady" class="payment-notice">
+            <p>อ้างอิงค่าธรรมเนียมใน Balance Transaction ของรายการชำระ THB ที่มีข้อมูลแล้ว ไม่รวมค่าธรรมเนียมที่คิดแยก คืนเงิน ข้อพิพาท หรือยอดโอนเข้าธนาคาร</p>
+            <a-alert v-if="summary.unsyncedOrders" type="warning" show-icon
+                :message="`มี ${summary.unsyncedOrders.toLocaleString()} รายการที่ยังไม่รวมในค่าธรรมเนียมและยอดสุทธิ`"
+                :description="summary.syncableOrders ? 'กดซิงก์เพื่อขอข้อมูลจาก Stripe ครั้งละไม่เกิน 10 รายการ' : 'ไม่มี Checkout Session ที่ใช้ซิงก์สำหรับรายการที่เหลือ'">
+                <template v-if="summary.syncableOrders && Array.isArray(dashboardData?.years)" #action>
+                    <a-button :loading="syncing" :disabled="pending" @click="syncPayments">ซิงก์ Stripe</a-button>
+                </template>
+            </a-alert>
         </section>
 
         <div class="data-panel">
@@ -97,7 +168,7 @@ const formatDate = (date) =>
                 :loading="pending"
                 rowKey="id"
                 size="middle"
-                :scroll="{ x: 600 }"
+                :scroll="{ x: 850 }"
             >
                 <a-table-column title="Order" dataIndex="id" key="id" :width="100">
                     <template #default="{ text }"
@@ -106,9 +177,12 @@ const formatDate = (date) =>
                 </a-table-column>
                 <a-table-column title="อีเมล" dataIndex="customer_email" key="customer_email" />
                 <a-table-column title="ยอดชำระ" dataIndex="total_amount" key="total_amount" :width="120">
-                    <template #default="{ text }"
-                        ><strong>{{ formatCurrency(text) }}</strong></template
+                    <template #default="{ text, record }"
+                        ><strong>{{ formatCurrency(text, record.currency) }}</strong></template
                     >
+                </a-table-column>
+                <a-table-column title="ช่องทางชำระ" key="payment_method_type" :width="160">
+                    <template #default="{ record }">{{ orderPaymentMethodLabel(record) }}</template>
                 </a-table-column>
                 <a-table-column title="สถานะ" dataIndex="payment_status" key="payment_status" :width="100">
                     <template #default="{ text }">
@@ -124,6 +198,17 @@ const formatDate = (date) =>
 </template>
 
 <style lang="scss" scoped>
+.dashboard-year-filter {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+
+    .ant-select { min-width: 125px; }
+}
+
+.payment-notice { margin-bottom: 20px; }
+
 /* เพิ่มสไตล์สำหรับปุ่มสแกน */
 .header-actions {
     display: flex;
