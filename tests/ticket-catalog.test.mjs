@@ -63,8 +63,8 @@ test('admin can enter a final stock quantity, step it, and save zero but not inv
     editor.stepStock(-1)
     await editor.handleSaveStock()
     assert.deepEqual(calls.map(([url, { method, body }]) => [url, method, body]), [
-        ['/api/tickets/7', 'PATCH', { stock_quantity: 300, is_active: 'active' }],
-        ['/api/tickets/7', 'PATCH', { stock_quantity: 0, is_active: 'active' }],
+        ['/api/tickets/7', 'PATCH', { stock_quantity: 300 }],
+        ['/api/tickets/7', 'PATCH', { stock_quantity: 0 }],
     ])
     assert.match(page, /v-model:value="stockInput"[\s\S]*?inputmode="numeric"/)
 })

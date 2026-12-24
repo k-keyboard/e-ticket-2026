@@ -30,14 +30,6 @@ const {
 } = await useFetch('/api/tickets', {
     headers: adminHeaders,
     $fetch: sessionFetch,
-    onResponse({ response }) {
-        if (response._data) {
-            response._data.forEach((item) => {
-                item.checkedStatus = !isArchived(item) && item.is_active === 'active'
-                item.loading = false
-            })
-        }
-    },
 })
 
 // 3. States
@@ -115,7 +107,6 @@ const handleSaveStock = async () => {
             headers: adminHeaders.value,
             body: {
                 stock_quantity: finalStock.value,
-                is_active: selectedTicket.value.is_active,
             },
         })
         message.success(`อัปเดตสต็อกเรียบร้อย`)
@@ -128,22 +119,23 @@ const handleSaveStock = async () => {
     }
 }
 
+const statusSaving = ref(false)
 const toggleStatus = async (record, checked) => {
-    record.loading = true
+    statusSaving.value = true
     const newStatus = checked ? 'active' : 'suspended'
     try {
         await sessionFetch(`/api/tickets/${record.id}`, {
             method: 'PATCH',
             headers: adminHeaders.value,
-            body: { stock_quantity: record.stock_quantity, is_active: newStatus },
+            body: { is_active: newStatus },
         })
-        message.success(checked ? 'เปิดขายแล้ว' : 'ปิดการขายแล้ว')
+        record.is_active = newStatus
+        if (checked) for (const ticket of tickets.value || []) {
+            if (ticket.id !== record.id && ticket.is_active === 'active') ticket.is_active = 'suspended'
+        }
         await refresh()
-    } catch (e) {
-        record.checkedStatus = !checked
-        message.error('เปลี่ยนสถานะไม่ได้')
     } finally {
-        record.loading = false
+        statusSaving.value = false
     }
 }
 
@@ -219,12 +211,10 @@ const columns = [
                     </template>
 
                     <template v-else-if="column.key === 'status'">
-                        <a-switch
-                            v-model:checked="record.checkedStatus"
-                            :disabled="isArchived(record)"
-                            :loading="record.loading"
-                            @change="(val) => toggleStatus(record, val)"
-                        />
+                        <AdminStatusSwitch :checked="!isArchived(record) && record.is_active === 'active'"
+                            :name="record.name" on-label="เปิดขาย" off-label="ปิดขาย"
+                            :note="record.is_active !== 'active' ? 'แพ็กเกจที่เปิดขายอยู่จะถูกปิดขายอัตโนมัติ' : undefined"
+                            :disabled="isArchived(record) || statusSaving" :save="checked => toggleStatus(record, checked)" />
                     </template>
 
                     <template v-else-if="column.key === 'action'">
@@ -242,13 +232,10 @@ const columns = [
                     <a-card class="mobile-ticket-card" :class="{ 'mismatch-card': isArchived(item) }">
                         <div class="card-header">
                             <a-typography-text strong>{{ item.name }}</a-typography-text>
-                            <a-switch
-                                v-model:checked="item.checkedStatus"
-                                size="small"
-                                :disabled="isArchived(item)"
-                                :loading="item.loading"
-                                @change="(val) => toggleStatus(item, val)"
-                            />
+                            <AdminStatusSwitch :checked="!isArchived(item) && item.is_active === 'active'"
+                                :name="item.name" on-label="เปิดขาย" off-label="ปิดขาย"
+                                :note="item.is_active !== 'active' ? 'แพ็กเกจที่เปิดขายอยู่จะถูกปิดขายอัตโนมัติ' : undefined"
+                                :disabled="isArchived(item) || statusSaving" :save="checked => toggleStatus(item, checked)" />
                         </div>
 
                         <div class="card-body">

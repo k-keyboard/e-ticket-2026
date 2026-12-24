@@ -30,7 +30,6 @@ watch(
         if (newData) {
             userList.value = newData.map((user) => ({
                 ...user,
-                statusLoading: false,
             }))
         }
     },
@@ -101,20 +100,11 @@ const handleSwitchStatus = async (record, checked) => {
     if (!canManage(record) || record.id === auth.user?.id) return
     const index = userList.value.findIndex((u) => u.id === record.id)
     if (index === -1) return
-    const oldStatus = userList.value[index].status
     const newStatus = checked ? 'active' : 'suspended'
 
-    userList.value[index].status = newStatus
-    userList.value[index].statusLoading = true
-    try {
-        await sessionFetch(`/api/users/${record.id}/status`, { method: 'PATCH', headers: headers.value, body: { status: newStatus } })
-        message.success(`สถานะผู้ใช้: ${checked ? 'เปิดใช้งาน' : 'ระงับ'}`)
-    } catch (err) {
-        userList.value[index].status = oldStatus
-        message.error('ไม่สามารถเปลี่ยนสถานะได้')
-    } finally {
-        userList.value[index].statusLoading = false
-    }
+    await sessionFetch(`/api/users/${record.id}/status`, { method: 'PATCH', headers: headers.value, body: { status: newStatus } })
+    const current = userList.value.find(user => user.id === record.id)
+    if (current) current.status = newStatus
 }
 
 // 7. Actions
@@ -206,12 +196,11 @@ const getRoleColor = (role) => {
                     </template>
 
                     <template v-else-if="column.key === 'status'">
-                        <a-switch
+                        <AdminStatusSwitch
                             :checked="record.status === 'active'"
-                            :loading="record.statusLoading"
+                            :name="record.email" on-label="เปิดใช้งาน" off-label="ระงับ"
                             :disabled="!canManage(record) || record.id === auth.user?.id"
-                            size="small"
-                            @change="(checked) => handleSwitchStatus(record, checked)"
+                            :save="checked => handleSwitchStatus(record, checked)"
                         />
                     </template>
 
@@ -245,12 +234,11 @@ const getRoleColor = (role) => {
                                     </a-tag>
                                 </div>
                             </div>
-                            <a-switch
+                            <AdminStatusSwitch
                                 :checked="item.status === 'active'"
-                                :loading="item.statusLoading"
+                                :name="item.email" on-label="เปิดใช้งาน" off-label="ระงับ"
                                 :disabled="!canManage(item) || item.id === auth.user?.id"
-                                size="small"
-                                @change="(checked) => handleSwitchStatus(item, checked)"
+                                :save="checked => handleSwitchStatus(item, checked)"
                             />
                         </div>
 

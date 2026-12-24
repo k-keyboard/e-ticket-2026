@@ -44,10 +44,10 @@ const statusBusyId = ref(null)
 const togglePublished = async (edition, published) => {
     statusBusyId.value = edition.id
     try {
-        await sessionFetch(`/api/admin/event-editions/${edition.id}/status`, { method: 'PATCH', headers: headers.value, body: { published } })
+        const result = await sessionFetch(`/api/admin/event-editions/${edition.id}/status`, { method: 'PATCH', headers: headers.value, body: { published } })
+        edition.status = result.status
         await refresh()
-        message.success(published ? 'เผยแพร่งานแล้ว' : 'ปิดเผยแพร่งานแล้ว')
-    } catch (err) { message.error(err.data?.message || 'เปลี่ยนสถานะไม่สำเร็จ') } finally { statusBusyId.value = null }
+    } finally { statusBusyId.value = null }
 }
 const selectionOpen = ref(false)
 const selectionTarget = ref(null)
@@ -142,7 +142,7 @@ const select = async (id) => {
                     <template v-else-if="column.key === 'status'">
                         <a-space direction="vertical" :size="4">
                             <a-tooltip :title="data?.selected_id === record.id ? 'กรุณาหยุดขายหรือเลือกงานอื่นก่อนปิดเผยแพร่' : !record.starts_on || !record.ends_on ? 'กรุณาระบุวันจัดงานก่อนเผยแพร่' : statusLabel(record.status)">
-                                <span><a-switch :checked="record.status === 'published'" checked-children="เผยแพร่" un-checked-children="ไม่เผยแพร่" :loading="statusBusyId === record.id" :disabled="statusBusyId !== null || data?.selected_id === record.id || !record.starts_on || !record.ends_on" @change="checked => togglePublished(record, checked)" /></span>
+                                <span><AdminStatusSwitch :checked="record.status === 'published'" :name="`${record.name} — ${record.event_year}`" :disabled="statusBusyId !== null || selecting || data?.selected_id === record.id || !record.starts_on || !record.ends_on" :save="checked => togglePublished(record, checked)" /></span>
                             </a-tooltip>
                             <a-tag v-if="record.status === 'closed'">ปิดงาน</a-tag>
                             <a-tag v-if="data?.selected_id === record.id" color="blue">งานที่เปิดขาย</a-tag>
@@ -163,7 +163,7 @@ const select = async (id) => {
                     <a-card class="mobile-edition-card">
                         <div class="edition-card-header">
                             <a-tooltip :title="data?.selected_id === item.id ? 'กรุณาหยุดขายหรือเลือกงานอื่นก่อนปิดเผยแพร่' : !item.starts_on || !item.ends_on ? 'กรุณาระบุวันจัดงานก่อนเผยแพร่' : statusLabel(item.status)">
-                                <span><a-switch :checked="item.status === 'published'" checked-children="เผยแพร่" un-checked-children="ไม่เผยแพร่" :loading="statusBusyId === item.id" :disabled="statusBusyId !== null || data?.selected_id === item.id || !item.starts_on || !item.ends_on" @change="checked => togglePublished(item, checked)" /></span>
+                                <span><AdminStatusSwitch :checked="item.status === 'published'" :name="`${item.name} — ${item.event_year}`" :disabled="statusBusyId !== null || selecting || data?.selected_id === item.id || !item.starts_on || !item.ends_on" :save="checked => togglePublished(item, checked)" /></span>
                             </a-tooltip>
                             <a-tag v-if="item.status === 'closed'">ปิดงาน</a-tag>
                             <a-tag v-if="data?.selected_id === item.id" color="blue">งานที่เปิดขาย</a-tag>
