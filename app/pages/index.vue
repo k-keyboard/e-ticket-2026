@@ -31,7 +31,7 @@
     )
 
     // 2. Fetch Articles (4 รายการล่าสุด)
-    const { data: articles, pending: articlesPending } = await useFetch(
+    const { data: articles, pending: articlesPending, error: articlesError } = await useFetch(
         "/api/articles",
         {
             query: { limit: 4, status: "published" },
@@ -483,7 +483,11 @@
                         <a-spin size="large" />
                     </div>
 
-                    <div v-else class="article-grid">
+                    <div v-else-if="articlesError" class="text-center py-10" role="alert">
+                        <a-empty description="Couldn’t load articles." />
+                    </div>
+
+                    <div v-else-if="articles?.length" class="article-grid">
                         <a-row :gutter="[24, 24]">
                             <a-col
                                 v-for="article in articles"
@@ -538,6 +542,9 @@
                                 </NuxtLink>
                             </a-col>
                         </a-row>
+                    </div>
+                    <div v-else class="text-center py-10">
+                        <a-empty description="No articles published yet." />
                     </div>
                 </div>
             </section>
@@ -1405,7 +1412,7 @@
                 margin-bottom: 15px;
                 line-height: 1.4;
                 display: -webkit-box;
-                line-clamp: 2;
+                -webkit-line-clamp: 3;
                 -webkit-box-orient: vertical;
                 overflow: hidden;
             }

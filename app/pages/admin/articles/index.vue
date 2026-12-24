@@ -15,9 +15,17 @@ definePageMeta({ layout: 'admin' })
 useHead({ title: 'จัดการบทความ | Lanna Admin' })
 
 // 2. Data Fetching
-const { data: articles, pending, refresh } = await useFetch('/api/articles')
 const auth = useAuthStore()
 const sessionFetch = useSessionFetch()
+const headers = computed(() => ({ Authorization: `Bearer ${auth.token || ''}` }))
+const { data: articles, pending, error, refresh } = await useFetch('/api/admin/articles', { headers, $fetch: sessionFetch })
+const setPublished = async (article, checked) => {
+    const result = await sessionFetch(`/api/admin/articles/${article.id}/status`, {
+        method: 'PATCH', headers: headers.value, body: { status: checked ? 'published' : 'draft' },
+    })
+    if (articles.value) articles.value = articles.value.map(item => item.id === article.id ? { ...item, status: result.status } : item)
+}
+const previewUrl = article => article.status === 'published' ? `/articles/${article.id}` : `/admin/articles/preview/${article.id}`
 
 // 3. Delete Logic
 const handleDelete = (id) => {
@@ -81,6 +89,7 @@ const formatDate = (dateStr) => {
             </a-space>
         </div>
 
+        <a-alert v-if="error" type="error" show-icon message="โหลดรายการบทความไม่สำเร็จ" />
         <a-card :bordered="false" class="shadow-sm desktop-only">
             <a-table :columns="columns" :data-source="articles" :loading="pending" :scroll="{ x: 720 }" row-key="id">
                 <template #bodyCell="{ column, record }">
@@ -97,9 +106,7 @@ const formatDate = (dateStr) => {
                     </template>
 
                     <template v-else-if="column.key === 'status'">
-                        <a-tag :color="record.status === 'published' ? 'green' : 'orange'">
-                            {{ record.status === 'published' ? 'เผยแพร่แล้ว' : 'แบบร่าง' }}
-                        </a-tag>
+                        <AdminStatusSwitch :checked="record.status === 'published'" :name="record.title" :save="checked => setPublished(record, checked)" />
                     </template>
 
                     <template v-if="column.key === 'date'">
@@ -111,7 +118,7 @@ const formatDate = (dateStr) => {
                     <template v-else-if="column.key === 'action'">
                         <a-space>
                             <a-tooltip title="ดูหน้าเว็บจริง">
-                                <a-button size="small" :href="`/articles/${record.id}`" target="_blank">
+                                <a-button size="small" :href="previewUrl(record)" target="_blank">
                                     <template #icon><EyeOutlined /></template>
                                 </a-button>
                             </a-tooltip>
@@ -136,9 +143,7 @@ const formatDate = (dateStr) => {
                 <template #renderItem="{ item }">
                     <a-card class="mobile-article-card">
                         <div class="article-card-header">
-                            <a-tag :color="item.status === 'published' ? 'green' : 'orange'">
-                                {{ item.status === 'published' ? 'เผยแพร่แล้ว' : 'แบบร่าง' }}
-                            </a-tag>
+                            <AdminStatusSwitch :checked="item.status === 'published'" :name="item.title" :save="checked => setPublished(item, checked)" />
                             <small class="text-muted">{{ formatDate(item.created_at) }}</small>
                         </div>
 
@@ -146,12 +151,12 @@ const formatDate = (dateStr) => {
                             <a-typography-text strong class="article-title">
                                 {{ item.title }}
                             </a-typography-text>
-                            <div class="article-slug"><GlobalOutlined /> /blog/{{ item.slug }}</div>
+                            <div class="article-slug"><GlobalOutlined /> /articles/{{ item.id }}</div>
                         </div>
 
                         <div class="article-card-actions">
                             <a-button-group block>
-                                <a-button :href="`/blog/${item.slug}`" target="_blank" style="width: 33.33%">
+                                <a-button :href="previewUrl(item)" target="_blank" style="width: 33.33%">
                                     <EyeOutlined />
                                 </a-button>
                                 <a-button style="width: 33.33%">

@@ -31,7 +31,7 @@ const fetching = ref(true)
 const fetchArticle = async () => {
     fetching.value = true
     try {
-        const response = await $fetch(`/api/articles/${articleId}`)
+        const response = await sessionFetch(`/api/admin/articles/${articleId}`, { headers: { Authorization: `Bearer ${auth.token}` } })
         if (response.success) {
             const item = response.data
             formState.title = item.title
