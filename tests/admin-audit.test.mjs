@@ -27,6 +27,8 @@ test('each supported admin mutation declares a filterable audit action at its wr
         'api/admin/event-editions/bind-ticket.put': ['edition_ticket_bound'], 'api/admin/venues/[id].put': ['venue_updated'],
         'api/events/index.post': ['event_created'], 'api/events/[id].put': ['event_updated'], 'api/events/[id].delete': ['event_deleted'],
         'api/admin/faqs/index.post': ['faq_created'], 'api/admin/faqs/[id].put': ['faq_updated'], 'api/admin/faqs/[id].delete': ['faq_deleted'],
+        'api/admin/faqs/[id]/status.patch': ['faq_updated'], 'api/admin/articles/[id]/status.patch': ['article_updated'],
+        'api/admin/venues/[id]/status.patch': ['venue_updated'],
         'api/gallery/upload.post': ['gallery_uploaded'], 'api/gallery/[id].put': ['gallery_updated'], 'api/gallery/[id].delete': ['gallery_deleted'],
         'api/admin/gallery/year.put': ['gallery_updated'], 'api/admin/gallery/bulk-delete.post': ['gallery_deleted'],
         'api/admin/gallery/years/index.post': ['gallery_year_created'], 'api/admin/gallery/years/[year].delete': ['gallery_year_deleted'],
@@ -318,7 +320,10 @@ test('article edit sends browser timing as multipart and Owner history returns t
             'performance', '$fetch', 'message', 'navigateTo', `const useSessionFetch = () => $fetch\n${source}\nreturn { formState, handleUpdate }`)(
             () => {}, () => ({ params: { id: 5 } }), () => ({ token: 'test-only' }), value => value, unref,
             callback => { mount = callback }, { now: () => now }, async (path, options) => {
-                if (!options) return { success: true, data: { title: 'Title', content: 'Old body', status: 'draft', meta_title: '', meta_description: '' } }
+                if (path === '/api/admin/articles/5') {
+                    assert.equal(options.headers.Authorization, 'Bearer test-only')
+                    return { success: true, data: { title: 'Title', content: 'Old body', status: 'draft', meta_title: '', meta_description: '' } }
+                }
                 const response = await fetch(`${base}${path}`, options)
                 if (!response.ok) throw new Error(await response.text())
                 return response.json()
