@@ -56,7 +56,7 @@ const filtered = computed(() => {
   <section v-else aria-label="Questions and answers">
    <details v-for="item in filtered" :key="item.id">
     <summary>{{ item.question }}</summary>
-    <WebsiteMarkdown v-if="item.answer_format === 'markdown'" class="answer answer-rich" :body="item.answer" />
+    <WebsiteMarkdown v-if="item.answer_format === 'markdown'" class="answer answer-rich" :body="item.answer" allow-links />
     <p v-else class="answer answer-text">{{ item.answer }}</p>
    </details>
   </section>
@@ -219,6 +219,7 @@ summary:focus-visible { outline: 2px solid #d4af37; border-radius: 12px; }
 .answer-text, .answer-rich :deep(p), .answer-rich :deep(li) { white-space: pre-wrap; }
 .answer-rich :deep(ul) { padding-inline-start: 1.4em; }
 .answer-rich :deep(code) { color: inherit; }
+.answer-rich :deep(a) { color: inherit; text-decoration: underline; }
 .answer-rich :deep(> :last-child) { margin-bottom: 0; }
 .state { text-align: center; padding: 40px 0; }
 

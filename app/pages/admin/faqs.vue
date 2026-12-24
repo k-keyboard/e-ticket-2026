@@ -1,7 +1,7 @@
 <script setup>
 import { PlusOutlined, EditOutlined, DeleteOutlined, EyeOutlined, QuestionCircleOutlined, SyncOutlined, GlobalOutlined } from "@ant-design/icons-vue"
 import { message, Modal } from "ant-design-vue"
-import { FAQ_ANSWER_LIMIT, faqAnswerText, hasFaqAnswerText } from "#shared/faqAnswer"
+import { FAQ_ANSWER_LIMIT, FAQ_ORDER_LIMIT, faqAnswerText, hasFaqAnswerText, nextFaqOrder } from "#shared/faqAnswer"
 definePageMeta({ layout: "admin" })
 useHead({ title: "จัดการคำถามที่พบบ่อย | Lanna Admin" })
 const auth = useAuthStore()
@@ -20,13 +20,16 @@ const open = ref(false)
 const saving = ref(false)
 const editingId = ref(null)
 const editorInvalid = ref(false)
+const autoOrder = ref(false)
+const suggestedOrder = computed(() => nextFaqOrder((faqs.value || []).reduce((max, faq) => Math.max(max, faq.sort_order), 0)))
 const form = reactive({ question: "", answer: "", answer_format: "text", sort_order: 0, is_published: false })
 const answerPreview = (faq) => faqAnswerText(faq.answer, faq.answer_format)
 const updateAnswer = (answer, format) => Object.assign(form, { answer, answer_format: format })
 const edit = (faq = null) => {
  editingId.value = faq?.id ?? null
  editorInvalid.value = false
- Object.assign(form, { question: faq?.question ?? "", answer: faq?.answer ?? "", answer_format: faq?.answer_format ?? "text", sort_order: faq?.sort_order ?? 0, is_published: faq?.is_published ?? false })
+ autoOrder.value = !faq
+ Object.assign(form, { question: faq?.question ?? "", answer: faq?.answer ?? "", answer_format: faq?.answer_format ?? "text", sort_order: faq?.sort_order ?? null, is_published: faq?.is_published ?? false })
  open.value = true
 }
 const save = async () => {
@@ -34,11 +37,15 @@ const save = async () => {
  if (!form.question.trim() || !hasFaqAnswerText(form.answer, form.answer_format)) return message.warning("กรุณากรอกคำถามและคำตอบ")
  saving.value = true
  try {
-  await sessionFetch(editingId.value ? "/api/admin/faqs/" + editingId.value : "/api/admin/faqs", { method: editingId.value ? "PUT" : "POST", headers: headers.value, body: { ...form } })
+  await sessionFetch(editingId.value ? "/api/admin/faqs/" + editingId.value : "/api/admin/faqs", { method: editingId.value ? "PUT" : "POST", headers: headers.value, body: { ...form, sort_order: autoOrder.value ? undefined : form.sort_order } })
   message.success("บันทึกเรียบร้อยแล้ว")
   open.value = false
   await refresh()
  } catch (err) { message.error(err.data?.message || "บันทึกไม่สำเร็จ") } finally { saving.value = false }
+}
+const setPublished = async (faq, is_published) => {
+ const result = await sessionFetch(`/api/admin/faqs/${faq.id}/status`, { method: "PATCH", headers: headers.value, body: { is_published } })
+ if (faqs.value) faqs.value = faqs.value.map(item => item.id === faq.id ? { ...item, is_published: result.is_published } : item)
 }
 const remove = (faq) => Modal.confirm({
  title: "ยืนยันการลบคำถาม?", content: faq.question, okText: "ลบ", okType: "danger", cancelText: "ยกเลิก", centered: true,
@@ -73,7 +80,7 @@ const remove = (faq) => Modal.confirm({
                             <a-typography-text type="secondary" class="answer-preview">{{ answerPreview(record) }}</a-typography-text>
                         </a-flex></a-space>
                     </template>
-                    <template v-else-if="column.key === 'status'"><a-tag :color="record.is_published ? 'green' : 'orange'">{{ record.is_published ? 'เผยแพร่แล้ว' : 'แบบร่าง' }}</a-tag></template>
+                    <template v-else-if="column.key === 'status'"><AdminStatusSwitch :checked="record.is_published" :name="record.question" :save="checked => setPublished(record, checked)" /></template>
                     <template v-else-if="column.key === 'date'"><a-typography-text type="secondary">{{ formatDate(record.created_at) }}</a-typography-text></template>
                     <template v-else-if="column.key === 'action'"><a-space>
                         <a-tooltip title="ดูหน้าเว็บจริง (เฉพาะรายการเผยแพร่)"><a-button size="small" href="/faq" target="_blank" aria-label="ดูหน้าคำถามที่พบบ่อย"><template #icon><EyeOutlined /></template></a-button></a-tooltip>
@@ -87,7 +94,7 @@ const remove = (faq) => Modal.confirm({
             <a-list :loading="pending" :data-source="faqs || []">
                 <template #renderItem="{ item }">
                     <a-card class="mobile-faq-card">
-                        <div class="faq-card-header"><a-tag :color="item.is_published ? 'green' : 'orange'">{{ item.is_published ? 'เผยแพร่แล้ว' : 'แบบร่าง' }}</a-tag><small class="text-muted">{{ formatDate(item.created_at) }}</small></div>
+                        <div class="faq-card-header"><AdminStatusSwitch :checked="item.is_published" :name="item.question" :save="checked => setPublished(item, checked)" /><small class="text-muted">{{ formatDate(item.created_at) }}</small></div>
                         <div class="faq-card-body"><a-typography-text strong class="faq-title">{{ item.question }}</a-typography-text><p class="answer-preview">{{ answerPreview(item) }}</p><div class="faq-order">ลำดับ: {{ item.sort_order }}</div></div>
                         <div class="faq-card-actions"><a-button-group class="mobile-action-group">
                             <a-button href="/faq" target="_blank" aria-label="ดูหน้าคำถามที่พบบ่อย"><EyeOutlined /></a-button>
@@ -103,11 +110,13 @@ const remove = (faq) => Modal.confirm({
     <a-form-item label="คำถาม" required><a-textarea v-model:value="form.question" :rows="2" :maxlength="500" show-count /></a-form-item>
     <a-form-item label="คำตอบ" required>
      <WebsitePolicyEditor :model-value="form.answer" :plain-text="form.answer_format === 'text'"
-        allow-plain-text active label="คำตอบ" :limit="FAQ_ANSWER_LIMIT" :disabled="saving"
+        allow-plain-text allow-links active label="คำตอบ" :limit="FAQ_ANSWER_LIMIT" :disabled="saving"
         @update:model-value="updateAnswer" @invalid="editorInvalid = $event" />
     </a-form-item>
-    <a-form-item label="ลำดับการแสดงผล"><a-input-number v-model:value="form.sort_order" :min="0" :max="1000000" :precision="0" /></a-form-item>
-    <a-form-item label="เผยแพร่ให้ลูกค้าเห็น"><a-switch v-model:checked="form.is_published" /></a-form-item>
+    <a-form-item label="ลำดับการแสดงผล" :extra="autoOrder ? `อัตโนมัติเมื่อบันทึก (ลำดับถัดไป: ${suggestedOrder})` : undefined">
+     <a-input-number :value="form.sort_order" :placeholder="autoOrder ? String(suggestedOrder) : undefined" :min="0" :max="FAQ_ORDER_LIMIT" :precision="0" @update:value="value => { form.sort_order = value; autoOrder = !editingId && value == null }" />
+    </a-form-item>
+    <a-form-item label="เผยแพร่ให้ลูกค้าเห็น"><a-switch v-model:checked="form.is_published" checked-children="เผยแพร่" un-checked-children="แบบร่าง" /></a-form-item>
    </a-form>
   </a-modal>
     </div>

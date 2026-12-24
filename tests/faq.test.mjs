@@ -8,7 +8,7 @@ import { renderToString } from "vue/server-renderer"
 import jwt from "jsonwebtoken"
 import { validateFaq, validateFaqId } from "../server/utils/faqValidation.ts"
 import { verifyFaqToken } from "../server/utils/faqToken.ts"
-import { faqAnswerText } from "../shared/faqAnswer.ts"
+import { faqAnswerText, nextFaqOrder } from "../shared/faqAnswer.ts"
 
 const url = path => new URL(`../${path}`, import.meta.url)
 const moduleUrl = source => `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`
@@ -19,6 +19,24 @@ const { plainTextDragonDocument, websiteDragonDocument, websiteDragonValue } = a
 ))
 
 const valid = { question: "  Question?  ", answer: "  Answer\nSecond line  ", sort_order: 0, is_published: false }
+test("FAQ assigns the next order only for new items without a manual order", () => {
+ const { sort_order, ...withoutOrder } = valid
+ assert.equal(validateFaq(withoutOrder, nextFaqOrder(null)).sort_order, 1)
+ assert.equal(validateFaq(withoutOrder, nextFaqOrder(19)).sort_order, 20)
+ assert.equal(validateFaq(valid, nextFaqOrder(19)).sort_order, 0)
+ assert.throws(() => validateFaq(withoutOrder), e => e.statusCode === 400)
+ assert.throws(() => validateFaq(withoutOrder, nextFaqOrder(1000000)), e => e.statusCode === 400)
+})
+test("FAQ links round-trip through Dragon and previews use the label, not the URL", () => {
+ const answer = "Visit [Support](/support) or [Info](https://example.test/info)."
+ const doc = websiteDragonDocument(answer, true)
+ assert.deepEqual(websiteDragonValue(doc, true, true), { kind: "ok", value: answer })
+ assert.equal(validateFaq({ ...valid, answer, answer_format: "markdown" }).answer, answer)
+ assert.equal(faqAnswerText(answer, "markdown"), "Visit Support or Info.")
+ for (const href of ["javascript:example", "data:text/plain,no", "//example.test"]) {
+  assert.throws(() => validateFaq({ ...valid, answer_format: "markdown", answer: `Visit [Info](${href})` }), e => e.statusCode === 400)
+ }
+})
 test("FAQ defaults to text and preserves line breaks and draft state", () => { assert.deepEqual(validateFaq(valid), { question: "Question?", answer: "Answer\nSecond line", answer_format: "text", sort_order: 0, is_published: false }) })
 test("legacy text loads literally in Dragon and remains text when saved", () => {
  const answer = "* Literal bullet\n\n**Not bold** & <example>\nLast line"
@@ -63,7 +81,7 @@ test("the public FAQ page renders rich answers and escapes legacy text and liter
  const module = moduleUrl(`import { ref, computed } from ${JSON.stringify(import.meta.resolve("vue"))};
   const useHead = () => {}; const useFetch = () => ({ data: { value: [
    { id: 1, question: "Legacy?", answer: "**Literal**\\n<example>" },
-   { id: 2, question: "Formatted?", answer_format: "markdown", answer: "**Important**\\n* Bring ID\\n  * Copy accepted\\n<example>" },
+   { id: 2, question: "Formatted?", answer_format: "markdown", answer: "**Important**\\n* Bring ID\\n  * Copy accepted\\n<example>\\n[Support](/support) [Unsafe](javascript:example)" },
   ] } });\n${compiled}`)
  const { default: Page } = await import(module)
  const app = createSSRApp(Page)
@@ -73,6 +91,8 @@ test("the public FAQ page renders rich answers and escapes legacy text and liter
  assert.match(html, /<strong>Important<\/strong>/)
  assert.match(html, /<ul><li>Bring ID<ul><li>Copy accepted<\/li>/)
  assert.doesNotMatch(html, /<example>/)
+ assert.match(html, /<a href="\/support">Support<\/a>/)
+ assert.doesNotMatch(html, /href="javascript:/)
 })
 test("FAQ rejects invalid data and limits", () => {
  for (const body of [null, [], {}, { ...valid, question: " " }, { ...valid, question: "x".repeat(501) }, { ...valid, answer: "" }, { ...valid, answer: "x".repeat(10001) }, { ...valid, sort_order: -1 }, { ...valid, sort_order: 0.5 }, { ...valid, sort_order: "0" }, { ...valid, is_published: 1 }]) assert.throws(() => validateFaq(body), e => e.statusCode === 400)
