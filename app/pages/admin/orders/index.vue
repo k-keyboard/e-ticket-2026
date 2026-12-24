@@ -8,6 +8,8 @@ import {
 } from '@ant-design/icons-vue'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'
+import { orderPaymentMethodLabel } from '~/utils/orderPaymentMethod'
+import { orderPaymentAmountLabel } from '~/utils/orderPaymentAmount'
 
 // 1. Setup Meta & Layout
 definePageMeta({ layout: 'admin' })
@@ -56,11 +58,15 @@ const handleResend = async (orderId) => {
 // 6. Table Columns Config
 const columns = [
     { title: 'วันที่สั่งซื้อ', key: 'date', width: 180 },
-    { title: 'รหัสตั๋ว', key: 'code', width: 150 },
+    { title: 'รหัสตั๋ว', key: 'code' },
     { title: 'ข้อมูลลูกค้า', key: 'customer' },
     { title: 'ประเภทตั๋ว', dataIndex: 'ticket_type', key: 'type' },
+    { title: 'ช่องทางชำระเงิน', key: 'payment', width: 160 },
+    { title: 'ยอดชำระ', key: 'total_amount', width: 136, align: 'right' },
+    { title: 'ค่าธรรมเนียม Stripe', key: 'fee_minor', width: 176, align: 'right' },
+    { title: 'ยอดสุทธิหลังค่าธรรมเนียม', key: 'net_minor', width: 208, align: 'right' },
     { title: 'สถานะ', key: 'status', width: 150, align: 'center' },
-    { title: 'จัดการ', key: 'action', width: 100, align: 'center' },
+    { title: 'จัดการ', key: 'action', width: 84, align: 'center', fixed: 'right' },
 ]
 
 const onSearch = (val) => {
@@ -98,13 +104,17 @@ const onSearch = (val) => {
             </a-col>
         </a-row>
 
-        <a-card :bordered="false" class="shadow-sm desktop-only">
+        <a-card :bordered="false" class="shadow-sm orders-table-card">
+            <p class="payment-note">
+                ยอดเงินแสดงต่อคำสั่งซื้อ หากมีหลายใบ ยอดเดียวกันจะแสดงซ้ำในแต่ละแถว
+                เครื่องหมาย — หมายถึงยังไม่ชำระหรือไม่มีข้อมูล
+            </p>
             <a-table
                 :columns="columns"
                 :data-source="filteredOrders"
                 :loading="pending"
-                :scroll="{ x: 980 }"
-                row-key="id"
+                :scroll="{ x: 'max-content' }"
+                row-key="ticket_code"
                 :pagination="{
                     pageSize: 10,
                     showTotal: (total) => `ทั้งหมด ${total} รายการ`,
@@ -137,6 +147,16 @@ const onSearch = (val) => {
                         </a-space>
                     </template>
 
+                    <template v-else-if="column.key === 'payment'">
+                        {{ orderPaymentMethodLabel(record) }}
+                    </template>
+
+                    <template v-else-if="['total_amount', 'fee_minor', 'net_minor'].includes(column.key)">
+                        <span class="payment-amount" :class="{ 'payment-net': column.key === 'net_minor' }">
+                            {{ orderPaymentAmountLabel(record, column.key) }}
+                        </span>
+                    </template>
+
                     <template v-else-if="column.key === 'status'">
                         <a-badge v-if="record.is_used" status="error" text="ใช้งานแล้ว" />
                         <a-badge v-else status="success" text="ยังไม่ใช้งาน" />
@@ -148,6 +168,7 @@ const onSearch = (val) => {
                                 type="primary"
                                 shape="circle"
                                 class="gold-btn"
+                                aria-label="ส่งอีเมลตั๋วซ้ำ"
                                 :loading="loadingIds.has(record.id)"
                                 @click="handleResend(record.id)"
                             >
@@ -158,46 +179,6 @@ const onSearch = (val) => {
                 </template>
             </a-table>
         </a-card>
-
-        <div class="mobile-only">
-            <a-list :loading="pending" :data-source="filteredOrders" :pagination="{ size: 'small', pageSize: 10 }">
-                <template #renderItem="{ item }">
-                    <a-card class="mobile-order-card">
-                        <div class="order-card-header">
-                            <a-tag color="gold" class="code-tag">{{ item.ticket_code }}</a-tag>
-                            <a-badge v-if="item.is_used" status="error" text="ใช้งานแล้ว" />
-                            <a-badge v-else status="success" text="ยังไม่ใช้งาน" />
-                        </div>
-
-                        <div class="order-card-content">
-                            <div class="customer-info">
-                                <a-typography-text strong>{{ item.customer_name }}</a-typography-text>
-                                <a-typography-text type="secondary" class="email-small">{{
-                                    item.customer_email
-                                }}</a-typography-text>
-                            </div>
-                            <div class="ticket-type">
-                                <a-typography-text type="secondary">ตั๋ว: {{ item.ticket_type }}</a-typography-text>
-                            </div>
-                            <div class="order-date">
-                                <small>{{ dayjs(item.created_at).format('DD/MM/YYYY HH:mm') }}</small>
-                            </div>
-                        </div>
-
-                        <div class="order-card-footer">
-                            <a-button
-                                block
-                                class="gold-btn-mobile"
-                                :loading="loadingIds.has(item.id)"
-                                @click="handleResend(item.id)"
-                            >
-                                <MailOutlined /> ส่งอีเมลตั๋วซ้ำ
-                            </a-button>
-                        </div>
-                    </a-card>
-                </template>
-            </a-list>
-        </div>
     </div>
 </template>
 
@@ -205,6 +186,7 @@ const onSearch = (val) => {
 /* Common Layout */
 .admin-container {
     padding: 24px;
+    min-width: 0;
 }
 .header-wrapper {
     display: flex;
@@ -227,10 +209,23 @@ const onSearch = (val) => {
     font-family: monospace;
     font-weight: bold;
     padding: 0 8px;
+    white-space: nowrap;
 }
 .email-text {
     font-size: 12px;
     margin-left: 20px;
+}
+.payment-note {
+    color: #595959;
+    font-size: 13px;
+    margin: 0 0 12px;
+}
+.payment-amount {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.payment-net {
+    font-weight: 600;
 }
 
 /* Buttons */
@@ -242,22 +237,7 @@ const onSearch = (val) => {
     background-color: #b8962d !important;
 }
 
-.gold-btn-mobile {
-    background-color: #001529;
-    color: white;
-    border: none;
-    height: 40px;
-    border-radius: 6px;
-}
-.gold-btn-mobile:active {
-    background-color: #d4af37;
-}
-
 /* Responsive Logic */
-.mobile-only {
-    display: none;
-}
-
 @media (max-width: 768px) {
     .admin-container {
         padding: 16px;
@@ -265,52 +245,14 @@ const onSearch = (val) => {
     .header-wrapper {
         flex-direction: column;
     }
-    .desktop-only {
-        display: none;
-    }
-    .mobile-only {
-        display: block;
+    .orders-table-card :deep(.ant-card-body) {
+        padding: 8px;
     }
     .sub-title {
         display: block;
         margin-bottom: 8px;
         font-size: 12px;
     }
-}
-
-/* Mobile Card Styles */
-.mobile-order-card {
-    margin-bottom: 16px;
-    border-radius: 12px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-}
-.order-card-header {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 1px solid #f0f0f0;
-    padding-bottom: 10px;
-    margin-bottom: 12px;
-}
-.customer-info {
-    display: flex;
-    flex-direction: column;
-    margin-bottom: 8px;
-}
-.email-small {
-    font-size: 11px;
-}
-.ticket-type {
-    margin-bottom: 4px;
-}
-.order-date {
-    color: #bfbfbf;
-    margin-bottom: 12px;
-}
-.order-card-footer {
-    margin-top: 12px;
 }
 
 /* Search Customization (Theme) */
