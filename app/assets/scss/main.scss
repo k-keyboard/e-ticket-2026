@@ -77,6 +77,11 @@ input {
     .ant-modal-header { background: transparent; }
     .ant-modal-header .ant-modal-title { color: $color-soft-amber; }
     .ant-modal-body { color: var(--lanna-modal-text); }
+
+    // Descriptions sets its own text colors instead of inheriting the modal body color.
+    .ant-descriptions .ant-descriptions-item-label { color: var(--lanna-modal-muted); }
+    .ant-descriptions .ant-descriptions-item-content { color: var(--lanna-modal-text); }
+
     // Ant injects its confirmation colors at runtime, so win on specificity, not order.
     &.ant-modal-confirm .ant-modal-confirm-body {
         .ant-modal-confirm-title { color: $color-soft-amber; }
