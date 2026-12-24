@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Ellipsis, Redo2, Undo2 } from 'lucide-vue-next'
-import { articleBlockClasses, articleCodeText, articleDocument, articleEscape, articleHtml, articleId, articleInline, articleQuote, articleText, type ArticleBlock } from '../utils/articleDragonContent'
+import { articleBlockClasses, articleCodeText, articleDocument, articleEscape, articleHtml, articleId, articleInline, articleMarkdownPaste, articleQuote, articleText, type ArticleBlock } from '../utils/articleDragonContent'
 
 const props = defineProps<{ modelValue: string }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
@@ -81,10 +81,11 @@ function position() {
     const index = [...body.children].findIndex(child => child.contains(target))
     return index < 0 ? undefined : { index, target }
 }
-async function focusBlock(index: number) {
+async function focusBlock(index: number, last = false) {
     await nextTick()
     const block = root.value?.querySelector('.de-body')?.children[index]
-    const field = block?.matches('[contenteditable="true"]') ? block : block?.querySelector('[contenteditable="true"]:not(.de-filename)')
+    const fields = block?.querySelectorAll('[contenteditable="true"]:not(.de-filename)')
+    const field = block?.matches('[contenteditable="true"]') ? block : fields?.[last ? fields.length - 1 : 0]
     if (!(field instanceof HTMLElement)) return
     field.focus({ preventScroll: true })
     const selection = window.getSelection()
@@ -139,11 +140,45 @@ function clearFormatting() {
 }
 
 function paste(event: ClipboardEvent) {
-    if (!position()) return
+    const current = position()
+    if (!current) return
     event.preventDefault()
     event.stopPropagation()
     const text = event.clipboardData?.getData('text/plain')
-    if (text) document.execCommand('insertHTML', false, articleEscape(text).replace(/\r\n?|\n/g, '<br>'))
+    if (!text) return
+    const block = blocks.value[current.index]
+    const selection = window.getSelection()
+    const range = selection?.rangeCount ? selection.getRangeAt(0) : undefined
+    const markdown = block?.type === 'code' ? null : articleMarkdownPaste(text)
+    lastEdit = 0
+    if (markdown && !markdown.inline && range && current.target.contains(range.commonAncestorContainer)
+        && (block?.type === 'text' || block?.type === 'heading')) {
+        const fragment = (before: boolean) => {
+            const slice = document.createRange()
+            slice.selectNodeContents(current.target)
+            if (before) slice.setEnd(range.startContainer, range.startOffset)
+            else slice.setStart(range.endContainer, range.endOffset)
+            const container = document.createElement('div')
+            container.append(slice.cloneContents())
+            const html = articleInline(container.innerHTML, true)
+            return html === '<br>' ? '' : html
+        }
+        const before = fragment(true)
+        const after = fragment(false)
+        const next = [...blocks.value]
+        next.splice(current.index, 1, ...(before ? [{ ...block, textContent: before }] : []), ...markdown.blocks,
+            ...(after ? [{ ...block, id: articleId(), textContent: after }] : []))
+        const end = current.index + Number(Boolean(before)) + markdown.blocks.length - 1
+        const focus = markdown.blocks.at(-1)?.type === 'divider' ? end + 1 : end
+        if (!next[focus] || next[focus]?.type === 'divider') next.splice(focus, 0, articleText())
+        record(next)
+        revision.value++
+        void focusBlock(focus, true)
+        return
+    }
+    const inline = markdown?.inline && markdown.blocks[0]?.type === 'text' ? markdown.blocks[0].textContent : null
+    document.execCommand('insertHTML', false, inline ?? articleEscape(text).replace(/\r\n?|\n/g, '<br>'))
+    lastEdit = 0
 }
 
 function hardBreak() {

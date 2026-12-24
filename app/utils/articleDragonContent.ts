@@ -1,3 +1,5 @@
+import { websiteInline, type WebsiteInline } from '../../shared/websiteMarkdown.ts'
+
 type Text = { id: string, classList: string[], textContent: string, depth?: number }
 export type ArticleBlock = (Text & { type: 'text' }) | (Text & { type: 'heading', level: number })
     | { type: 'list', id: string, element: 'ul' | 'ol', child: Text[], start?: number }
@@ -17,6 +19,81 @@ const blockStyle = (block: Text) => {
 export const articleEscape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 export const articleId = () => `article-${crypto.randomUUID()}`
 export const articleText = (textContent = ''): Text & { type: 'text' } => ({ type: 'text', id: articleId(), classList: [], textContent })
+
+/** Parse the supported clipboard Markdown subset without interpreting raw HTML. */
+export function articleMarkdownPaste(source: string): { blocks: ArticleBlock[], inline: boolean } | null {
+    const lines = source.replace(/\r\n?/g, '\n').split('\n')
+    const blocks: ArticleBlock[] = []
+    let formatted = false
+    const render = (tokens: WebsiteInline[]): string => tokens.map(token => {
+        const text = articleEscape(token.text)
+        if (token.kind === 'text') return text
+        formatted = true
+        if (token.kind === 'link') return `<a class="de-link" href="${articleEscape(token.href)}">${text}</a>`
+        const mark = token.kind === 'strong' ? 'bold' : token.kind === 'em' ? 'italic' : 'code'
+        return `<span class="de-${mark}">${token.children ? render(token.children) : text}</span>`
+    }).join('')
+    const markup = (line: string) => render(websiteInline(line, true))
+    const heading = /^(#{1,6})[ \t]+(.+)$/
+    const bullet = /^([ \t]*)(?:(\d{1,9})[.)]|[-*+])[ \t]+(.+)$/
+    const divider = /^ {0,3}(?:---+|\*\*\*+|___+)\s*$/
+    const fence = /^ {0,3}```([a-z0-9-]*)\s*$/i
+    const quote = /^ {0,3}> ?(.*)$/
+    let paragraph: string[] = []
+    let list: Extract<ArticleBlock, { type: 'list' }> | undefined
+    let indents: number[] = []
+    let structured = false
+    const flush = () => {
+        if (paragraph.length) blocks.push(articleText(paragraph.join('<br>')))
+        paragraph = []
+        list = undefined
+        indents = []
+    }
+    for (let index = 0; index < lines.length; index++) {
+        const line = lines[index]!
+        const code = line.match(fence)
+        const title = line.match(heading)
+        const item = line.match(bullet)
+        const quoted = line.match(quote)
+        if (!line.trim()) { flush(); continue }
+        if (code) {
+            const end = lines.findIndex((value, i) => i > index && /^ {0,3}```\s*$/.test(value))
+            if (end >= 0) {
+                flush()
+                blocks.push({ type: 'code', id: articleId(), language: code[1] || 'text', filename: '',
+                    textContent: articleEscape(lines.slice(index + 1, end).join('\n')) })
+                structured = true
+                index = end
+                continue
+            }
+        }
+        if (title || divider.test(line) || quoted) {
+            flush()
+            structured = true
+            if (title) blocks.push({ ...articleText(markup(title[2]!)), type: 'heading', level: title[1]!.length })
+            else if (quoted) blocks.push({ ...articleText(markup(quoted[1]!)), classList: [articleQuote] })
+            else blocks.push({ type: 'divider', id: articleId() })
+        } else if (item) {
+            const element = item[2] ? 'ol' : 'ul'
+            const indent = item[1]!.replaceAll('\t', '    ').length
+            structured = true
+            if (!list || list.element !== element || indent < indents[0]!) {
+                flush()
+                list = { type: 'list', id: articleId(), element, child: [], ...(item[2] ? { start: Number(item[2]) } : {}) }
+                indents = [indent]
+                blocks.push(list)
+            }
+            while (indents.length > 1 && indent < indents.at(-1)!) indents.pop()
+            if (indent > indents.at(-1)! && indents.length < 6) indents.push(indent)
+            list.child.push({ id: articleId(), classList: [], depth: indents.length - 1, textContent: markup(item[3]!) })
+        } else {
+            if (list) flush()
+            paragraph.push(markup(line))
+        }
+    }
+    flush()
+    return structured || formatted ? { blocks, inline: !structured && lines.length === 1 } : null
+}
 function parse(html: string) {
     const template = document.createElement('template')
     template.innerHTML = html
