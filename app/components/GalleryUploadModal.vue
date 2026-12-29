@@ -6,6 +6,7 @@ import { galleryUploadFileError, releaseGalleryPreviews } from '~/utils/galleryU
 const props = defineProps({ open: Boolean, years: { type: Array, default: () => [] }, initialYear: Number, initialUnassigned: Boolean })
 const emit = defineEmits(['update:open', 'uploaded', 'changed', 'removed', 'upload-failed'])
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 const fileInput = ref(null)
 const items = ref([])
 const year = ref()
@@ -88,7 +89,7 @@ const upload = async () => {
     items.value.forEach(item => body.append('images', item.file, item.file.name))
     uploading.value = true
     try {
-        await $fetch('/api/gallery/upload', { method: 'POST', headers: { Authorization: `Bearer ${auth.token}` }, body, retry: 0 })
+        await sessionFetch('/api/gallery/upload', { method: 'POST', headers: { Authorization: `Bearer ${auth.token}` }, body, retry: 0 })
         close()
         message.success('อัปโหลดรูปภาพสำเร็จ')
         emit('uploaded', selectedYear)

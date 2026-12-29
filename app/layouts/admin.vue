@@ -199,6 +199,12 @@ const handleLogout = useAccountLogout()
     min-height: 100vh;
     background: #f8fafc;
 
+    .main-container,
+    .main-content,
+    .content-body {
+        min-width: 0;
+    }
+
     .main-sider {
         height: 100vh;
         position: sticky;
@@ -268,6 +274,7 @@ const handleLogout = useAccountLogout()
             display: flex;
             align-items: center;
             gap: 8px;
+            min-width: 0;
 
             .website-link {
                 display: inline-flex;
@@ -307,6 +314,7 @@ const handleLogout = useAccountLogout()
             .user-account-box {
                 display: flex;
                 align-items: center;
+                min-width: 0;
                 gap: 12px;
                 padding: 6px 12px;
                 padding-right: 4px;
@@ -353,12 +361,16 @@ const handleLogout = useAccountLogout()
                 .user-meta {
                     display: flex;
                     flex-direction: column;
+                    min-width: 0;
                     line-height: 1.4;
 
                     .user-name {
                         font-size: 14px;
                         font-weight: 700;
                         color: $color-night;
+                        overflow: hidden;
+                        text-overflow: ellipsis;
+                        white-space: nowrap;
                     }
                     .user-role {
                         font-size: 11px;
@@ -434,6 +446,43 @@ const handleLogout = useAccountLogout()
             box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
             @media (min-width: 768px) {
                 padding: 24px;
+            }
+
+            :deep(.ant-table-wrapper) {
+                min-width: 0;
+                max-width: 100%;
+            }
+
+            :deep(.ant-table-cell) {
+                overflow-wrap: anywhere;
+            }
+
+            :deep(.ant-table-cell .ant-space-item) {
+                min-width: 0;
+            }
+
+            :deep(.ant-table-cell .ant-tag),
+            :deep(.mobile-only .ant-tag) {
+                max-width: 100%;
+                white-space: normal;
+                overflow-wrap: anywhere;
+            }
+
+            :deep(.mobile-only .ant-card) {
+                min-width: 0;
+                max-width: 100%;
+                overflow-wrap: anywhere;
+            }
+
+            :deep(.mobile-only .ant-card-body) {
+                padding: 16px;
+            }
+
+            :deep(.ant-table-pagination),
+            :deep(.mobile-only .ant-pagination) {
+                display: flex;
+                flex-wrap: wrap;
+                row-gap: 8px;
             }
         }
     }

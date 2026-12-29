@@ -8,8 +8,11 @@ import { attachCheckoutSession, releaseStaleUnattachedCheckouts, releaseUnattach
 
 export default defineEventHandler(async (event) => {
     const user = await requireAccount(event)
-    const stripe = await useServerStripe(event)
     const body = await readBody(event)
+    if (body?.acceptedBookingTerms !== true) {
+        throw createError({ statusCode: 400, message: 'Accept the ticket booking terms before proceeding to checkout.' })
+    }
+    const stripe = await useServerStripe(event)
 
     const siteUrl = process.env.PUBLIC_SITE_URL
 
@@ -59,6 +62,12 @@ export default defineEventHandler(async (event) => {
             customer_email: user.email,
             expires_at: reservation.expiresAt,
             after_expiration: { recovery: { enabled: false } },
+            consent_collection: { terms_of_service: 'required' },
+            custom_text: {
+                terms_of_service_acceptance: {
+                    message: 'All ticket sales are final and non-refundable for customer-initiated cancellations. A full refund will only be issued if the event is cancelled by the organizer. Tickets are valid for one-time entry only, and attendees must present their E-Ticket together with an original ID or passport at check-in.',
+                },
+            },
             metadata: {
                 ...metadata,
                 ...snapshot,

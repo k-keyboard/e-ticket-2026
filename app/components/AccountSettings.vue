@@ -1,23 +1,25 @@
 <script setup>
 import { message } from 'ant-design-vue'
+import { describeProtectedApiError } from '#shared/protectedApiError'
 import { normalizeAccountEmail, validateAccountPassword } from '#shared/accountPolicy'
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 const headers = computed(() => ({ Authorization: `Bearer ${auth.token}` }))
-const { data: account, error, pending, refresh } = await useFetch('/api/account', { headers })
+const { data: account, error, pending, refresh } = await useFetch('/api/account', { headers, $fetch: sessionFetch })
 const email = ref('')
 const emailPassword = ref('')
 const currentPassword = ref('')
 const newPassword = ref('')
 const confirmation = ref('')
 const busy = ref(false)
-const failure = error => message.error(error.data?.message || 'ไม่สำเร็จ กรุณาตรวจ session และการติดตั้ง migration บัญชี')
+const failure = error => message.error(describeProtectedApiError(error, error.data?.message || 'ดำเนินการไม่สำเร็จ กรุณาลองใหม่'))
 const changeEmail = async () => {
     let normalized
     try { normalized = normalizeAccountEmail(email.value) } catch (error) { return message.warning(error.message) }
     if (!emailPassword.value) return message.warning('กรุณาระบุรหัสผ่านปัจจุบัน')
     busy.value = true
     try {
-        await $fetch('/api/account/email', { method: 'POST', headers: headers.value, body: { email: normalized, currentPassword: emailPassword.value } })
+        await sessionFetch('/api/account/email', { method: 'POST', headers: headers.value, body: { email: normalized, currentPassword: emailPassword.value } })
         emailPassword.value = ''
         message.success('ส่งลิงก์ยืนยันไปอีเมลใหม่แล้ว อีเมลเดิมยังใช้ได้จนกว่าจะยืนยัน')
     } catch (error) { failure(error) } finally { busy.value = false }
@@ -27,7 +29,7 @@ const changePassword = async () => {
     if (!currentPassword.value || confirmation.value !== newPassword.value) return message.warning('กรุณาระบุรหัสผ่านเดิมและยืนยันรหัสผ่านใหม่ให้ตรงกัน')
     busy.value = true
     try {
-        await $fetch('/api/account/password', { method: 'PUT', headers: headers.value, body: { currentPassword: currentPassword.value, newPassword: newPassword.value } })
+        await sessionFetch('/api/account/password', { method: 'PUT', headers: headers.value, body: { currentPassword: currentPassword.value, newPassword: newPassword.value } })
         currentPassword.value = ''; newPassword.value = ''; confirmation.value = ''
         auth.clearAuth()
         message.success('เปลี่ยนรหัสผ่านแล้ว กรุณาเข้าสู่ระบบใหม่')
@@ -38,7 +40,7 @@ const changePassword = async () => {
 <template>
     <div class="account-settings">
         <a-typography-title :level="2">ข้อมูลส่วนตัว</a-typography-title>
-        <a-alert v-if="error" type="error" show-icon message="โหลดบัญชีไม่ได้ กรุณาเข้าสู่ระบบใหม่ หรือตรวจ migration บัญชี"><template #action><a-button @click="refresh()">ลองใหม่</a-button></template></a-alert>
+        <a-alert v-if="error" type="error" show-icon :message="describeProtectedApiError(error, 'โหลดบัญชีไม่สำเร็จ กรุณาลองใหม่')"><template #action><a-button @click="refresh()">ลองใหม่</a-button></template></a-alert>
         <a-spin :spinning="pending">
             <template v-if="account && !error">
                 <a-card title="บัญชีของคุณ">

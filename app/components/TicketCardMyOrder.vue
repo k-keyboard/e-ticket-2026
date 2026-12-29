@@ -6,19 +6,18 @@ const props = defineProps({ ticket: { type: Object, required: true }, order: { t
 const emit = defineEmits(['onClick'])
 const eventDetails = computed(() => describePurchasedEvent(props.ticket))
 const purchase = computed(() => ({
-    id: props.order.id,
     date: new Date(props.order.created_at).toLocaleDateString('en-EN', { year: 'numeric', month: 'long', day: 'numeric' }),
 }))
 </script>
 
 <template>
     <FestivalTicketCard class="purchased-ticket" :title="ticket.ticket_name" :description="ticket.ticket_description"
-        :event-details="eventDetails" :background-image="ticket.image" :order="purchase"
+        :event-details="eventDetails" :background-image="ticket.image" :order="purchase" :attendee-name="ticket.attendee_name"
         :used="Number(ticket.is_used) === 1" interactive
         @use="emit('onClick', ticket)">
         <template v-if="!hideDetailsLink && ticket.issued_ticket_id" #details-action>
             <NuxtLink :to="{ path: '/tickets', query: { issued: String(ticket.issued_ticket_id) } }" class="ticket-details-link" :prefetch="false"
-                :aria-label="`View ticket details: ${ticket.ticket_name}, order ${order.id}`">
+                :aria-label="`View ticket details: ${ticket.ticket_name}${ticket.attendee_name?.trim() ? `, ${ticket.attendee_name.trim()}` : ''}`">
                 <EyeOutlined aria-hidden="true" />
             </NuxtLink>
         </template>

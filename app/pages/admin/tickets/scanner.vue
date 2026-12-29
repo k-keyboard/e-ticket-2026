@@ -18,6 +18,7 @@ import { message } from 'ant-design-vue'
 definePageMeta({ layout: false })
 useHead({ title: 'สแกนตรวจตั๋ว | Lanna Admin' })
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 const adminHeaders = computed(() => ({ Authorization: auth.token ? `Bearer ${auth.token}` : '' }))
 
 // --- State Management ---
@@ -93,7 +94,7 @@ const processScan = async (code) => {
     if (!code || paused.value) return
     paused.value = true
     try {
-        const data = await $fetch('/api/tickets/scan', {
+        const data = await sessionFetch('/api/tickets/scan', {
             method: 'POST',
             headers: adminHeaders.value,
             body: { ticket_code: code.trim(), action: 'info' },
@@ -109,7 +110,7 @@ const processScan = async (code) => {
 const handleConfirmUse = async () => {
     confirmLoading.value = true
     try {
-        await $fetch('/api/tickets/scan', {
+        await sessionFetch('/api/tickets/scan', {
             method: 'POST',
             headers: adminHeaders.value,
             body: { ticket_code: scannedTicket.value.ticket_code, action: 'confirm' },
@@ -240,7 +241,7 @@ const handleConfirmUse = async () => {
                         <span class="label">ประเภทตั๋ว</span><span class="val">{{ scannedTicket.ticket_name }}</span>
                     </div>
                     <div class="row">
-                        <span class="label">ชื่อลูกค้า</span><span class="val">{{ scannedTicket.customer_name }}</span>
+                        <span class="label">ชื่อผู้เข้าร่วม</span><span class="val">{{ scannedTicket.customer_name?.trim() || '—' }}</span>
                     </div>
                     <div class="row">
                         <span class="label">รหัสตั๋ว</span><span class="val">#{{ scannedTicket.ticket_code }}</span>

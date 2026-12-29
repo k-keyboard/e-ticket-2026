@@ -1,6 +1,7 @@
 <script setup>
 import { UserOutlined, LockOutlined, ArrowLeftOutlined } from '@ant-design/icons-vue'
 import { message } from 'ant-design-vue'
+import { sessionExpiredMessage } from '#shared/protectedApiError'
 
 definePageMeta({
     layout: 'blank',
@@ -15,6 +16,7 @@ const form = reactive({
 })
 
 const loading = ref(false)
+const route = useRoute()
 const api = useApi()
 const authStore = useAuthStore()
 
@@ -58,6 +60,7 @@ const handleLogin = async () => {
                 <p class="auth-subtitle">Sign in to your account</p>
             </div>
 
+            <a-alert v-if="route.query.reason === 'session-expired'" type="warning" show-icon :message="sessionExpiredMessage" />
             <a-form :model="form" layout="vertical" @finish="handleLogin">
                 <a-form-item label="Email Address" class="custom-item">
                     <a-input v-model:value="form.email" placeholder="your@email.com" size="large">

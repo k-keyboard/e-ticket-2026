@@ -1,6 +1,8 @@
 // nuxt.config.ts
 import { fileURLToPath } from 'node:url'
 
+const useHostedDevApi = process.env.NODE_ENV === 'development' && process.env.DEV_HOSTING_API === '1'
+
 export default defineNuxtConfig({
     compatibilityDate: '2025-12-28',
     app: {
@@ -40,6 +42,7 @@ export default defineNuxtConfig({
         'pinia-plugin-persistedstate/nuxt',
         '@unlok-co/nuxt-stripe',
         'nuxt-tiptap-editor',
+        'dragon-editor',
         [
             '@vite-pwa/nuxt',
             {
@@ -107,6 +110,10 @@ export default defineNuxtConfig({
     },
 
     vite: {
+        optimizeDeps: {
+            // Highlight.js's ESM core wraps CommonJS; bundle it before Dragon loads in dev.
+            include: ['dragon-editor > highlight.js/lib/core'],
+        },
         css: {
             preprocessorOptions: {
                 scss: {
@@ -122,7 +129,12 @@ export default defineNuxtConfig({
     },
 
     routeRules: {
-        '/api/**': {
+        '/api/**': useHostedDevApi ? {
+            proxy: {
+                to: 'https://dev.yipengchiangmaifest.com/api/**',
+                fetchOptions: { redirect: 'manual' },
+            },
+        } : {
             cors: true,
             headers: {
                 'Access-Control-Allow-Origin': process.env.PUBLIC_SITE_URL || '*',

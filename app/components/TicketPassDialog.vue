@@ -5,11 +5,13 @@ import { describePurchasedEvent } from '#shared/eventEdition'
 type Pass = NonNullable<Parameters<typeof describePurchasedEvent>[0]> & {
     issued_ticket_id: number
     ticket_name: string
+    attendee_name?: string | null
     is_used: number
 }
 
 const emit = defineEmits<{ used: [] }>()
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 const selected = ref<Pass | null>(null)
 const visible = ref(false)
 const pending = ref(false)
@@ -44,7 +46,7 @@ async function reveal() {
     pending.value = true
     error.value = ''
     try {
-        const { ticket_code } = await $fetch<{ ticket_code: string }>(`/api/tickets/my-ticket/${selected.value.issued_ticket_id}/reveal`, {
+        const { ticket_code } = await sessionFetch<{ ticket_code: string }>(`/api/tickets/my-ticket/${selected.value.issued_ticket_id}/reveal`, {
             method: 'POST', headers: { Authorization: `Bearer ${auth.token}` }, signal: controller.signal,
         })
         const { toDataURL } = await import('qrcode')
@@ -79,6 +81,7 @@ defineExpose({ open })
         <div v-if="selected" class="pass-content">
             <p class="pass-label"><SafetyCertificateOutlined aria-hidden="true" /> OFFICIAL ENTRY PASS</p>
             <h2>{{ selected.ticket_name }}</h2>
+            <p><strong>Attendee:</strong> {{ selected.attendee_name?.trim() || '—' }}</p>
             <p>{{ eventDetails.name }} · {{ eventDetails.dates }}</p>
             <a-alert v-if="error" type="error" show-icon :message="error" />
             <template v-if="qr">

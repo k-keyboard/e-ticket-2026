@@ -9,8 +9,9 @@ import { describeTicketBindings } from '#shared/ticketBindings'
 definePageMeta({ layout: 'admin' })
 useHead({ title: 'ปีงานและวันที่เปิดขาย | Lanna Admin' })
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 const headers = computed(() => ({ Authorization: auth.token ? `Bearer ${auth.token}` : '' }))
-const { data, pending, error, refresh } = await useFetch('/api/admin/event-editions', { headers })
+const { data, pending, error, refresh } = await useFetch('/api/admin/event-editions', { headers, $fetch: sessionFetch })
 const loadErrorDescription = computed(() => describeEventEditionError(error.value))
 const editions = computed(() => data.value?.editions || [])
 const selectedEdition = computed(() => editions.value.find(edition => edition.id === data.value?.selected_id))
@@ -43,10 +44,10 @@ const statusBusyId = ref(null)
 const togglePublished = async (edition, published) => {
     statusBusyId.value = edition.id
     try {
-        await $fetch(`/api/admin/event-editions/${edition.id}/status`, { method: 'PATCH', headers: headers.value, body: { published } })
+        const result = await sessionFetch(`/api/admin/event-editions/${edition.id}/status`, { method: 'PATCH', headers: headers.value, body: { published } })
+        edition.status = result.status
         await refresh()
-        message.success(published ? 'เผยแพร่งานแล้ว' : 'ปิดเผยแพร่งานแล้ว')
-    } catch (err) { message.error(err.data?.message || 'เปลี่ยนสถานะไม่สำเร็จ') } finally { statusBusyId.value = null }
+    } finally { statusBusyId.value = null }
 }
 const selectionOpen = ref(false)
 const selectionTarget = ref(null)
@@ -59,7 +60,7 @@ const requestSelection = id => {
 const bindTicket = async () => {
     bindingBusy.value = true
     try {
-        await $fetch('/api/admin/event-editions/bind-ticket', { method: 'PUT', headers: headers.value, body: { ...binding } })
+        await sessionFetch('/api/admin/event-editions/bind-ticket', { method: 'PUT', headers: headers.value, body: { ...binding } })
         await refresh()
         message.success('ผูกตั๋วกับงานแล้ว กรุณากำหนดสต็อกและเปิดตั๋วในหน้าจัดการตั๋ว')
     } catch (err) { message.error(err.data?.message || 'ผูกตั๋วไม่สำเร็จ') } finally { bindingBusy.value = false }
@@ -86,7 +87,7 @@ const edit = (edition = null) => {
 const save = async () => {
     saving.value = true
     try {
-        await $fetch(editingId.value ? `/api/admin/event-editions/${editingId.value}` : '/api/admin/event-editions', {
+        await sessionFetch(editingId.value ? `/api/admin/event-editions/${editingId.value}` : '/api/admin/event-editions', {
             method: editingId.value ? 'PUT' : 'POST', headers: headers.value, body: { ...form },
         })
         open.value = false
@@ -97,7 +98,7 @@ const save = async () => {
 const select = async (id) => {
     selecting.value = true
     try {
-        await $fetch('/api/admin/event-editions/selection', { method: 'PUT', headers: headers.value, body: { event_edition_id: id } })
+        await sessionFetch('/api/admin/event-editions/selection', { method: 'PUT', headers: headers.value, body: { event_edition_id: id } })
         await Promise.all([refresh(), refreshNuxtData('selected-sales-event')])
         message.success(id === null ? 'หยุดแสดงงานที่เปิดขายแล้ว' : 'เปลี่ยนงานที่แสดงและเปิดขายแล้ว')
         selectionOpen.value = false
@@ -129,7 +130,7 @@ const select = async (id) => {
             </div>
         </a-card>
         <a-card :bordered="false" class="shadow-sm desktop-only section-spacing">
-            <a-table :columns="columns" :data-source="editions" :loading="pending" row-key="id">
+            <a-table :columns="columns" :data-source="editions" :loading="pending" :scroll="{ x: 900 }" row-key="id">
                 <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'name'">
                         <a-space align="start"><ScheduleOutlined class="row-icon" /><a-flex vertical>
@@ -141,7 +142,7 @@ const select = async (id) => {
                     <template v-else-if="column.key === 'status'">
                         <a-space direction="vertical" :size="4">
                             <a-tooltip :title="data?.selected_id === record.id ? 'กรุณาหยุดขายหรือเลือกงานอื่นก่อนปิดเผยแพร่' : !record.starts_on || !record.ends_on ? 'กรุณาระบุวันจัดงานก่อนเผยแพร่' : statusLabel(record.status)">
-                                <span><a-switch :checked="record.status === 'published'" checked-children="เผยแพร่" un-checked-children="ไม่เผยแพร่" :loading="statusBusyId === record.id" :disabled="statusBusyId !== null || data?.selected_id === record.id || !record.starts_on || !record.ends_on" @change="checked => togglePublished(record, checked)" /></span>
+                                <span><AdminStatusSwitch :checked="record.status === 'published'" :name="`${record.name} — ${record.event_year}`" :disabled="statusBusyId !== null || selecting || data?.selected_id === record.id || !record.starts_on || !record.ends_on" :save="checked => togglePublished(record, checked)" /></span>
                             </a-tooltip>
                             <a-tag v-if="record.status === 'closed'">ปิดงาน</a-tag>
                             <a-tag v-if="data?.selected_id === record.id" color="blue">งานที่เปิดขาย</a-tag>
@@ -162,7 +163,7 @@ const select = async (id) => {
                     <a-card class="mobile-edition-card">
                         <div class="edition-card-header">
                             <a-tooltip :title="data?.selected_id === item.id ? 'กรุณาหยุดขายหรือเลือกงานอื่นก่อนปิดเผยแพร่' : !item.starts_on || !item.ends_on ? 'กรุณาระบุวันจัดงานก่อนเผยแพร่' : statusLabel(item.status)">
-                                <span><a-switch :checked="item.status === 'published'" checked-children="เผยแพร่" un-checked-children="ไม่เผยแพร่" :loading="statusBusyId === item.id" :disabled="statusBusyId !== null || data?.selected_id === item.id || !item.starts_on || !item.ends_on" @change="checked => togglePublished(item, checked)" /></span>
+                                <span><AdminStatusSwitch :checked="item.status === 'published'" :name="`${item.name} — ${item.event_year}`" :disabled="statusBusyId !== null || selecting || data?.selected_id === item.id || !item.starts_on || !item.ends_on" :save="checked => togglePublished(item, checked)" /></span>
                             </a-tooltip>
                             <a-tag v-if="item.status === 'closed'">ปิดงาน</a-tag>
                             <a-tag v-if="data?.selected_id === item.id" color="blue">งานที่เปิดขาย</a-tag>
@@ -191,7 +192,7 @@ const select = async (id) => {
             <a-divider>การผูกตั๋วปัจจุบัน</a-divider>
             <a-alert type="info" show-icon message="ผูกกับงานแล้ว ไม่ได้หมายถึงกำลังเปิดขาย ต้องเลือกงานที่เปิดขายและเปิดสถานะตั๋วด้วย" class="section-spacing" />
             <div class="desktop-only">
-                <a-table :columns="bindingColumns" :data-source="ticketBindings" :loading="pending" row-key="id">
+                <a-table :columns="bindingColumns" :data-source="ticketBindings" :loading="pending" :scroll="{ x: 680 }" row-key="id">
                     <template #bodyCell="{ column, record }">
                         <template v-if="column.key === 'edition'"><div v-if="record.edition">{{ record.edition.name }} — {{ record.edition.event_year }}<p class="text-muted">{{ formatEventDates(record.edition.starts_on, record.edition.ends_on) }}</p></div><span v-else>{{ record.event_edition_id ? 'ไม่พบข้อมูลงานที่ผูก' : 'ยังไม่ได้ผูก' }}</span></template>
                         <template v-else-if="column.key === 'type'">{{ record.ticket_type || 'ยังไม่ระบุ' }}</template>
@@ -254,8 +255,8 @@ const select = async (id) => {
 .mobile-edition-card { margin-bottom: 16px; border-radius: 12px; overflow: hidden; width: 100%; }
 .edition-card-header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 .edition-title { font-size: 16px; display: block; line-height: 1.4; }
-.edition-card-actions { display: flex; gap: 8px; margin-top: 12px; border-top: 1px solid #f0f0f0; padding-top: 12px; }
-.edition-card-actions > * { flex: 1; }
+.edition-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; border-top: 1px solid #f0f0f0; padding-top: 12px; }
+.edition-card-actions > * { flex: 1 1 auto; }
 @media (max-width: 768px) {
     .admin-container { padding: 16px; }
     .header-wrapper, .sales-summary { flex-direction: column; align-items: stretch; }

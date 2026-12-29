@@ -1,4 +1,5 @@
 <script setup>
+import { describeProtectedApiError } from '#shared/protectedApiError'
 import {
     UserAddOutlined,
     EditOutlined,
@@ -17,9 +18,10 @@ useHead({ title: 'จัดการผู้ใช้งาน | Lanna Admin' }
 
 // 2. Data Fetching
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 const headers = computed(() => ({ Authorization: `Bearer ${auth.token}` }))
 const canManage = record => !!auth.user && canManageAccount(auth.user, record)
-const { data, pending, error: usersError, refresh } = await useFetch('/api/users', { headers })
+const { data, pending, error: usersError, refresh } = await useFetch('/api/users', { headers, $fetch: sessionFetch })
 const userList = ref([])
 
 watch(
@@ -28,7 +30,6 @@ watch(
         if (newData) {
             userList.value = newData.map((user) => ({
                 ...user,
-                statusLoading: false,
             }))
         }
     },
@@ -78,7 +79,7 @@ const handleSave = async () => {
         submitting.value = true
         const method = isEditing.value ? 'PUT' : 'POST'
         const url = isEditing.value ? `/api/users/${formState.id}` : '/api/users'
-        await $fetch(url, { method, headers: headers.value, body: isEditing.value ? { role: formState.role } : formState })
+        await sessionFetch(url, { method, headers: headers.value, body: isEditing.value ? { role: formState.role } : formState })
         message.success(`${isEditing.value ? 'แก้ไข' : 'เพิ่ม'}ผู้ใช้งานสำเร็จ`)
         isModalOpen.value = false
         if (isEditing.value && formState.id === auth.user?.id) {
@@ -99,20 +100,11 @@ const handleSwitchStatus = async (record, checked) => {
     if (!canManage(record) || record.id === auth.user?.id) return
     const index = userList.value.findIndex((u) => u.id === record.id)
     if (index === -1) return
-    const oldStatus = userList.value[index].status
     const newStatus = checked ? 'active' : 'suspended'
 
-    userList.value[index].status = newStatus
-    userList.value[index].statusLoading = true
-    try {
-        await $fetch(`/api/users/${record.id}/status`, { method: 'PATCH', headers: headers.value, body: { status: newStatus } })
-        message.success(`สถานะผู้ใช้: ${checked ? 'เปิดใช้งาน' : 'ระงับ'}`)
-    } catch (err) {
-        userList.value[index].status = oldStatus
-        message.error('ไม่สามารถเปลี่ยนสถานะได้')
-    } finally {
-        userList.value[index].statusLoading = false
-    }
+    await sessionFetch(`/api/users/${record.id}/status`, { method: 'PATCH', headers: headers.value, body: { status: newStatus } })
+    const current = userList.value.find(user => user.id === record.id)
+    if (current) current.status = newStatus
 }
 
 // 7. Actions
@@ -123,7 +115,7 @@ const sendResetPassword = (email) => {
         centered: true,
         onOk: async () => {
             try {
-                await $fetch('/api/users/forgot-password', { method: 'POST', headers: headers.value, body: { email } })
+                await sessionFetch('/api/users/forgot-password', { method: 'POST', headers: headers.value, body: { email } })
                 message.success('ส่งอีเมลเรียบร้อยแล้ว')
             } catch (err) {
                 message.error('ส่งอีเมลไม่สำเร็จ')
@@ -140,7 +132,7 @@ const handleDelete = (id) => {
         centered: true,
         onOk: async () => {
             try {
-                await $fetch(`/api/users/${id}`, { method: 'DELETE', headers: headers.value })
+                await sessionFetch(`/api/users/${id}`, { method: 'DELETE', headers: headers.value })
                 message.success('ลบผู้ใช้งานเรียบร้อย')
                 refresh()
             } catch (err) {
@@ -186,9 +178,9 @@ const getRoleColor = (role) => {
             </a-space>
         </div>
 
-        <a-alert v-if="usersError" type="error" show-icon message="โหลดผู้ใช้ไม่สำเร็จ กรุณาเข้าสู่ระบบใหม่ หรือตรวจ migration บัญชี" />
+        <a-alert v-if="usersError" type="error" show-icon :message="describeProtectedApiError(usersError, 'โหลดผู้ใช้ไม่สำเร็จ กรุณาลองใหม่')" />
         <a-card :bordered="false" class="shadow-sm desktop-only">
-            <a-table :columns="columns" :data-source="userList" :loading="pending" row-key="id">
+            <a-table :columns="columns" :data-source="userList" :loading="pending" :scroll="{ x: 660 }" row-key="id">
                 <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'user'">
                         <a-space direction="vertical" :size="0">
@@ -204,12 +196,11 @@ const getRoleColor = (role) => {
                     </template>
 
                     <template v-else-if="column.key === 'status'">
-                        <a-switch
+                        <AdminStatusSwitch
                             :checked="record.status === 'active'"
-                            :loading="record.statusLoading"
+                            :name="record.email" on-label="เปิดใช้งาน" off-label="ระงับ"
                             :disabled="!canManage(record) || record.id === auth.user?.id"
-                            size="small"
-                            @change="(checked) => handleSwitchStatus(record, checked)"
+                            :save="checked => handleSwitchStatus(record, checked)"
                         />
                     </template>
 
@@ -243,17 +234,16 @@ const getRoleColor = (role) => {
                                     </a-tag>
                                 </div>
                             </div>
-                            <a-switch
+                            <AdminStatusSwitch
                                 :checked="item.status === 'active'"
-                                :loading="item.statusLoading"
+                                :name="item.email" on-label="เปิดใช้งาน" off-label="ระงับ"
                                 :disabled="!canManage(item) || item.id === auth.user?.id"
-                                size="small"
-                                @change="(checked) => handleSwitchStatus(item, checked)"
+                                :save="checked => handleSwitchStatus(item, checked)"
                             />
                         </div>
 
                         <div class="card-footer">
-                            <a-space v-if="canManage(item)">
+                            <a-space v-if="canManage(item)" wrap>
                                 <a-button size="small" @click="openEditModal(item)"> <EditOutlined /> แก้ไข </a-button>
                                 <a-button size="small" @click="sendResetPassword(item.email)">
                                     <MailOutlined /> รีเซ็ต
@@ -394,6 +384,7 @@ const getRoleColor = (role) => {
 
 .card-header {
     display: flex;
+    gap: 8px;
     justify-content: space-between;
     align-items: flex-start;
     margin-bottom: 16px;
@@ -401,6 +392,7 @@ const getRoleColor = (role) => {
 
 .user-info {
     display: flex;
+    min-width: 0;
     flex-direction: column;
     gap: 4px;
 }

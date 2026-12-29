@@ -12,7 +12,7 @@ const eventDetails = computed(() => ({ year: props.data.event_year, name: props.
 const isUsedMode = ref(false)
 const description = computed(() => props.data.description || (props.previewOnly ? null :
     'Experience the magic of the North with our premium sky lantern experience.'))
-const demoOrder = !props.previewOnly ? { id: 999, date: new Date(useState('ticket-demo-date', () => new Date().toISOString()).value)
+const demoOrder = !props.previewOnly ? { date: new Date(useState('ticket-demo-date', () => new Date().toISOString()).value)
     .toLocaleDateString('en', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }) } : undefined
 </script>
 

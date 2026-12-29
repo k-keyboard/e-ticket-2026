@@ -5,6 +5,7 @@ import { DeleteOutlined, PlusOutlined } from '@ant-design/icons-vue'
 const props = defineProps({ value: [Number, String], years: { type: Array, default: () => [] }, disabled: Boolean, includeUnassigned: Boolean })
 const emit = defineEmits(['update:value', 'changed', 'removed'])
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 const yearInput = ref('')
 const busy = ref(false)
 const open = ref(false)
@@ -17,7 +18,7 @@ const addYear = async () => {
     if (!/^\d{4}$/.test(yearInput.value) || Number(yearInput.value) < 1900) return message.warning('กรอกปี ค.ศ. ตั้งแต่ 1900 ถึง 9999')
     busy.value = true
     try {
-        const result = await $fetch('/api/admin/gallery/years', { method: 'POST', headers: headers.value, body: { year: yearInput.value } })
+        const result = await sessionFetch('/api/admin/gallery/years', { method: 'POST', headers: headers.value, body: { year: yearInput.value } })
         emit('changed')
         emit('update:value', result.year)
         yearInput.value = ''
@@ -33,7 +34,7 @@ const removeYear = (year) => {
         onOk: async () => {
             busy.value = true
             try {
-                await $fetch(`/api/admin/gallery/years/${year}`, { method: 'DELETE', headers: headers.value })
+                await sessionFetch(`/api/admin/gallery/years/${year}`, { method: 'DELETE', headers: headers.value })
                 if (props.value === year) emit('update:value', undefined)
                 emit('removed', year)
                 emit('changed')

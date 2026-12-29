@@ -6,6 +6,7 @@ definePageMeta({
 })
 
 const authStore = useAuthStore()
+const sessionFetch = useSessionFetch()
 
 const {
     data: myTickets,
@@ -13,6 +14,7 @@ const {
     error: ticketsError,
     refresh,
 } = await useFetch('/api/tickets/my-tickets', {
+    $fetch: sessionFetch,
     headers: computed(() => ({ Authorization: `Bearer ${authStore.token}` })),
     watch: [() => authStore.token],
     immediate: !!authStore.token,

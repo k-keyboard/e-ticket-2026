@@ -57,6 +57,7 @@ export const sendConfirmationEmail = async (data: {
                     
                     <div class="content">
                         <p>Dear ${escapeTicketHtml(data.customerName)},</p>
+                        <p><strong>Attendee:</strong> ${escapeTicketHtml(data.customerName)}</p>
                         ${eventDetails.map(detail => `<p>${escapeTicketHtml(detail)}</p>`).join('')}
                         <p>Your celestial journey is confirmed. Your order <strong>#${data.orderId}</strong> has been processed successfully.</p>
                     </div>
