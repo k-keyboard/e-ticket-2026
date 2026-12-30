@@ -16,8 +16,8 @@ export const validateAnnouncement = (body: unknown) => {
     }
     const input = body as Record<string, unknown>
     const title = typeof input.title === 'string' ? input.title.trim() : ''
-    if (!title || title.length > 200) {
-        throw createError({ statusCode: 400, message: 'Title must contain 1–200 characters' })
+    if (title.length > 200) {
+        throw createError({ statusCode: 400, message: 'Title must not exceed 200 characters' })
     }
     const body_format = input.body_format === undefined ? 'markdown' : input.body_format
     if (body_format !== 'text' && body_format !== 'markdown') {
@@ -25,10 +25,10 @@ export const validateAnnouncement = (body: unknown) => {
     }
     const rawBody = typeof input.body === 'string' ? input.body : ''
     const content = body_format === 'text' ? rawBody.trim() : rawBody
-    if (!content.trim() || content.length > ANNOUNCEMENT_BODY_LIMIT) {
-        throw createError({ statusCode: 400, message: 'Announcement body must contain 1–10000 characters' })
+    if (content.length > ANNOUNCEMENT_BODY_LIMIT) {
+        throw createError({ statusCode: 400, message: 'Announcement body must not exceed 10000 characters' })
     }
-    if (body_format === 'markdown') {
+    if (content.trim() && body_format === 'markdown') {
         const validateLinks = (blocks: WebsiteBlock[]) => blocks.forEach(block => {
             websiteInline(block.text, true, () => {
                 throw createError({ statusCode: 400, message: 'Invalid link inside announcement body' })
@@ -38,13 +38,10 @@ export const validateAnnouncement = (body: unknown) => {
         validateLinks(websiteBlocks(content))
     }
 
-    let image_filename: string | null = null
-    if (input.image_filename !== null && input.image_filename !== undefined && input.image_filename !== '') {
-        if (!isValidAnnouncementImageFilename(input.image_filename)) {
-            throw createError({ statusCode: 400, message: 'Invalid announcement image filename' })
-        }
-        image_filename = input.image_filename
+    if (!isValidAnnouncementImageFilename(input.image_filename)) {
+        throw createError({ statusCode: 400, message: 'Announcement image is required' })
     }
+    const image_filename = input.image_filename
 
     const cta_label = typeof input.cta_label === 'string' ? input.cta_label.trim() || null : null
     const cta_url = typeof input.cta_url === 'string' ? input.cta_url.trim() || null : null

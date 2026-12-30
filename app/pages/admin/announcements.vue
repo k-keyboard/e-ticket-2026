@@ -98,8 +98,8 @@ const removeImage = () => {
 
 const save = async () => {
     if (saving.value || uploading.value || editorInvalid.value) return
-    if (!form.title.trim() || !form.body.trim()) {
-        message.warning('กรุณากรอกหัวข้อและข้อความประกาศ')
+    if (!form.image_filename) {
+        message.warning('กรุณาอัปโหลดรูปภาพประกาศ')
         return
     }
     saving.value = true
@@ -219,7 +219,7 @@ const filteredAnnouncements = computed(() => {
                         <div class="announcement-row">
                             <img v-if="record.image_url" :src="record.image_url" :alt="record.title" class="row-thumb" />
                             <div>
-                                <a-typography-text strong>{{ record.title }}</a-typography-text>
+                                <a-typography-text strong>{{ record.title || '(ประกาศแบบรูปภาพ)' }}</a-typography-text>
                                 <div v-if="record.cta_label" class="cta-meta">ปุ่ม: {{ record.cta_label }} → {{ record.cta_url }}</div>
                             </div>
                         </div>
@@ -266,30 +266,48 @@ const filteredAnnouncements = computed(() => {
             @ok="save"
         >
             <a-form v-if="open" layout="vertical" class="announcement-form">
-                <a-form-item label="หัวข้อประกาศ" required>
-                    <a-input v-model:value="form.title" :maxlength="200" show-count placeholder="เช่น แจ้งเปลี่ยนแปลงเวลาเปิดประตู" />
-                </a-form-item>
-
-                <a-form-item label="รูปภาพประกอบ (ไม่บังคับ)">
-                    <div v-if="imagePreviewUrl" class="image-preview-box">
-                        <img :src="imagePreviewUrl" alt="Preview" class="image-preview" />
-                        <a-button danger size="small" class="remove-img-btn" @click="removeImage">
-                            <template #icon><X /></template> ลบรูป
-                        </a-button>
+                <a-form-item label="รูปภาพประกาศ" required>
+                    <div v-if="imagePreviewUrl" class="upload-preview-card">
+                        <div class="upload-preview-stage">
+                            <img :src="imagePreviewUrl" alt="Preview" class="image-preview" />
+                        </div>
+                        <div class="upload-preview-actions">
+                            <a-upload
+                                :show-upload-list="false"
+                                accept="image/jpeg,image/png,image/webp,image/gif"
+                                :custom-request="handleImageUpload"
+                            >
+                                <a-button :loading="uploading" class="upload-action-btn">
+                                    <template #icon><Upload /></template>
+                                    เปลี่ยนรูปภาพ
+                                </a-button>
+                            </a-upload>
+                            <a-button danger type="text" class="upload-remove-btn" @click="removeImage">
+                                <template #icon><Trash2 /></template>
+                                ลบรูป
+                            </a-button>
+                        </div>
                     </div>
-                    <a-upload
+                    <a-upload-dragger
+                        v-else
                         :show-upload-list="false"
                         accept="image/jpeg,image/png,image/webp,image/gif"
                         :custom-request="handleImageUpload"
+                        class="announcement-dragger"
                     >
-                        <a-button :loading="uploading">
-                            <template #icon><Upload /></template>
-                            {{ imagePreviewUrl ? 'เปลี่ยนรูปภาพ' : 'อัปโหลดรูปภาพ' }}
-                        </a-button>
-                    </a-upload>
+                        <div class="dragger-inner">
+                            <Upload class="dragger-icon" />
+                            <p class="dragger-title">คลิกหรือลากรูปภาพมาวางที่นี่</p>
+                            <p class="dragger-hint">รองรับ JPEG, PNG, WebP, GIF (ไม่เกิน 5 MB)</p>
+                        </div>
+                    </a-upload-dragger>
                 </a-form-item>
 
-                <a-form-item label="รายละเอียดประกาศ (รองรับการแนบลิงก์)" required>
+                <a-form-item label="หัวข้อประกาศ (ไม่บังคับ)">
+                    <a-input v-model:value="form.title" :maxlength="200" show-count placeholder="เช่น แจ้งเปลี่ยนแปลงเวลาเปิดประตู" />
+                </a-form-item>
+
+                <a-form-item label="รายละเอียดประกาศ (ไม่บังคับ — รองรับการแนบลิงก์)">
                     <WebsitePolicyEditor
                         :model-value="form.body"
                         :plain-text="form.body_format === 'text'"
@@ -367,6 +385,62 @@ const filteredAnnouncements = computed(() => {
 .announcement-row { display: flex; align-items: center; gap: 12px; }
 .row-thumb { width: 56px; height: 40px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
 .cta-meta, .window-meta { font-size: 12px; color: #64748b; }
-.image-preview-box { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
-.image-preview { max-width: 240px; max-height: 150px; border-radius: 8px; object-fit: cover; }
+.upload-preview-card {
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 12px;
+    overflow: hidden;
+    background: rgba(2, 6, 23, 0.6);
+}
+.upload-preview-stage {
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #020617;
+}
+.image-preview {
+    display: block;
+    max-width: 100%;
+    max-height: 280px;
+    border-radius: 8px;
+    object-fit: contain;
+}
+.upload-preview-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.upload-action-btn,
+.upload-remove-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.announcement-dragger :deep(.ant-upload-drag) {
+    background: rgba(255, 255, 255, 0.03);
+    border-color: rgba(212, 175, 55, 0.4);
+    border-radius: 12px;
+}
+.dragger-inner {
+    padding: 20px 12px;
+    text-align: center;
+}
+.dragger-icon {
+    font-size: 28px;
+    color: #d4af37;
+    margin-bottom: 8px;
+}
+.dragger-title {
+    margin: 0;
+    color: #f8fafc;
+    font-weight: 600;
+}
+.dragger-hint {
+    margin: 4px 0 0;
+    color: rgba(226, 232, 240, 0.6);
+    font-size: 12px;
+}
 </style>

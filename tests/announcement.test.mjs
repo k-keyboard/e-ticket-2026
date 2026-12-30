@@ -39,23 +39,37 @@ test('validates announcement payload including markdown links, CTA pair, and dat
     })
     assert.equal(valid.priority, 'urgent')
     assert.equal(valid.is_active, true)
+    const imageOnly = validateAnnouncement({
+        image_filename: '550e8400-e29b-41d4-a716-446655440000.png',
+        is_active: true,
+    })
+    assert.equal(imageOnly.title, '')
+    assert.equal(imageOnly.body, '')
     assert.equal(validateAnnouncementId('12'), 12)
     assert.throws(() => validateAnnouncementId('0'))
+    assert.throws(() => validateAnnouncement({
+        title: 'Missing image',
+        body: 'No image attached',
+        is_active: true,
+    }), { statusCode: 400 })
     assert.throws(() => validateAnnouncement({
         title: 'Bad link',
         body: 'Click [here](javascript:alert(1))',
         body_format: 'markdown',
+        image_filename: '550e8400-e29b-41d4-a716-446655440000.png',
         is_active: true,
     }), { statusCode: 400 })
     assert.throws(() => validateAnnouncement({
         title: 'Incomplete CTA',
         body: 'Hello',
+        image_filename: '550e8400-e29b-41d4-a716-446655440000.png',
         cta_label: 'Only label',
         is_active: true,
     }), { statusCode: 400 })
     assert.throws(() => validateAnnouncement({
         title: 'Inverted dates',
         body: 'Hello',
+        image_filename: '550e8400-e29b-41d4-a716-446655440000.png',
         is_active: true,
         starts_at: '2026-12-31 12:00:00',
         ends_at: '2026-12-30 12:00:00',
