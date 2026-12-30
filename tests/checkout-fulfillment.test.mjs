@@ -5,7 +5,7 @@ import { attachCheckoutSession, releaseStaleUnattachedCheckouts, releaseTerminal
 import { parseTicketMetadata, escapeTicketHtml } from '../server/utils/ticketMetadata.ts'
 
 const fixture = () => {
-    const state = { stock: 2, order: null, claim: null, tickets: [], mail: 'pending', sends: 0, rollbacks: 0, holds: {} }
+    const state = { stock: 2, order: null, claim: null, tickets: [], mail: 'pending', sends: 0, rollbacks: 0, holds: {}, users: [], accessTokens: {}, verifyTokens: [], lastEmail: null }
     let snapshot
     let queue = Promise.resolve()
     const session = { id: 'cs_test_fixture', mode: 'payment', payment_status: 'paid', currency: 'thb', amount_total: 599900,
@@ -74,6 +74,27 @@ const fixture = () => {
         }
         if (sql.startsWith('INSERT INTO orders')) { state.order = { id: 11, values }; return [{ insertId: 11 }] }
         if (sql.startsWith('SELECT id FROM users')) return [[{ id: values[0] }]]
+        if (sql.startsWith('SELECT id, status FROM users WHERE email')) {
+            const match = state.users.find(u => u.email === values[0])
+            return [match ? [match] : []]
+        }
+        if (sql.startsWith('INSERT INTO users')) {
+            const id = state.users.length + 100
+            state.users.push({ id, email: values[0], status: 'pending' })
+            return [{ insertId: id }]
+        }
+        if (sql.startsWith('INSERT INTO ticket_access_tokens')) {
+            state.accessTokens[values[1]] = values[2]
+            return [{}]
+        }
+        if (sql.startsWith('DELETE FROM verification_tokens')) {
+            state.verifyTokens = state.verifyTokens.filter(t => t.email !== values[0])
+            return [{}]
+        }
+        if (sql.startsWith('INSERT INTO verification_tokens')) {
+            state.verifyTokens.push({ email: values[0], token: values[1], expiresAt: values[2] })
+            return [{}]
+        }
         if (sql.startsWith('UPDATE orders SET customer_user_id')) { state.order.userId = values[0]; return [{ affectedRows: 1 }] }
         if (sql.startsWith('INSERT INTO order_tickets')) { state.tickets.push(values); return [{}] }
         if (sql.startsWith('UPDATE checkout_fulfillments SET order_id')) { state.claim = values[0]; return [{}] }
@@ -88,6 +109,7 @@ const fixture = () => {
             assert.deepEqual(values, [state.order.id])
             return [[{ customer_name: state.order.values[1] }]]
         }
+        if (sql.startsWith('SELECT id, event_year')) return [[{ id: 55, event_year: 2027, event_name_snapshot: 'Test Festival', event_starts_on: '2027-11-14', event_ends_on: '2027-11-15' }]]
         if (sql.startsWith('SELECT event_year')) return [[{ event_year: 2027, event_name_snapshot: 'Test Festival', event_starts_on: '2027-11-14', event_ends_on: '2027-11-15' }]]
         throw new Error(`Unexpected SQL: ${sql}`)
     }
@@ -101,7 +123,7 @@ const fixture = () => {
     } }
     const deps = { db, stripe: { checkout: { sessions: { retrieve: async () => session,
         listLineItems: async function* () { yield line } } } },
-        sendConfirmationEmail: async data => { state.sends++; assert.equal(data.customerName, 'Test Attendee') } }
+        sendConfirmationEmail: async data => { state.sends++; state.lastEmail = data; assert.equal(data.customerName, 'Test Attendee') } }
     return { state, session, line, deps }
 }
 
@@ -336,4 +358,47 @@ test('ticket insertion failure rolls back order and stock and allows a clean ret
     await fulfillCheckoutSession(deps, 'cs_test_fixture')
     assert.equal(state.tickets.length, 1)
     assert.equal(state.stock, 1)
+})
+
+test('guest checkout creates pending user and sends direct ticket access plus setup password links', async () => {
+    const previousUrl = process.env.PUBLIC_SITE_URL
+    process.env.PUBLIC_SITE_URL = 'https://example.invalid'
+    try {
+        const { deps, state, session } = fixture()
+        delete session.metadata.customer_user_id
+        session.customer_details.email = 'Guest@Example.Invalid'
+        const result = await fulfillCheckoutSession(deps, session.id)
+        assert.equal(state.users.length, 1)
+        assert.equal(state.users[0].email, 'guest@example.invalid')
+        assert.equal(state.users[0].status, 'pending')
+        assert.equal(state.order.userId, state.users[0].id)
+        assert.match(state.lastEmail.ticketAccessUrl, /^https:\/\/example\.invalid\/tickets\/access\?token=[a-f0-9]{64}$/)
+        assert.match(state.lastEmail.setupPasswordUrl, /^https:\/\/example\.invalid\/setup-password\?token=[a-f0-9]{64}$/)
+        assert.equal(result.ticketAccessUrl, undefined)
+        assert.equal(result.setupPasswordUrl, undefined)
+        assert.ok(state.accessTokens[55])
+        assert.equal(state.verifyTokens.length, 1)
+    } finally {
+        if (previousUrl === undefined) delete process.env.PUBLIC_SITE_URL
+        else process.env.PUBLIC_SITE_URL = previousUrl
+    }
+})
+
+test('guest checkout for an existing active user links order without issuing a password reset link', async () => {
+    const previousUrl = process.env.PUBLIC_SITE_URL
+    process.env.PUBLIC_SITE_URL = 'https://example.invalid'
+    try {
+        const { deps, state, session } = fixture()
+        state.users.push({ id: 77, email: 'member@example.invalid', status: 'active' })
+        delete session.metadata.customer_user_id
+        session.customer_details.email = 'member@example.invalid'
+        await fulfillCheckoutSession(deps, session.id)
+        assert.equal(state.order.userId, 77)
+        assert.match(state.lastEmail.ticketAccessUrl, /^https:\/\/example\.invalid\/tickets\/access\?token=[a-f0-9]{64}$/)
+        assert.equal(state.lastEmail.setupPasswordUrl, undefined)
+        assert.equal(state.verifyTokens.length, 0)
+    } finally {
+        if (previousUrl === undefined) delete process.env.PUBLIC_SITE_URL
+        else process.env.PUBLIC_SITE_URL = previousUrl
+    }
 })

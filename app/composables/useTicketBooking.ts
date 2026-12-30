@@ -1,3 +1,5 @@
+import { normalizeAccountEmail } from '#shared/accountPolicy'
+
 type BookingOffer = {
     id: number
     event_edition_id: number
@@ -22,6 +24,9 @@ export const useTicketBooking = (
     const bookingTermsOpen = ref(false)
     const acceptedBookingTerms = ref(false)
     const isProcessing = ref(false)
+    const guestModalOpen = ref(false)
+    const guestForm = reactive({ email: '', confirmEmail: '' })
+    const guestError = ref('')
     const canOpenBooking = computed(() => {
         const offer = getOffer()
         return !isBlocked() && !!offer?.priceId && offer.stock_quantity > 0
@@ -30,32 +35,54 @@ export const useTicketBooking = (
     let disposed = false
     onScopeDispose(() => { disposed = true })
 
-    watch(() => offerKey(getOffer()), () => { acceptedBookingTerms.value = false }, { flush: 'sync' })
-
-    const showLoginWarning = () => Modal.warning({
-        title: 'Please Login First',
-        content: 'You must be logged in to purchase a ticket. Please sign in to your account to continue.',
-        okText: 'Go to Login',
-        centered: true,
-        maskClosable: true,
-        onOk: () => navigateTo('/login'),
-    })
+    watch(() => offerKey(getOffer()), () => {
+        acceptedBookingTerms.value = false
+        guestModalOpen.value = false
+        guestError.value = ''
+    }, { flush: 'sync' })
 
     const openBookingTerms = () => {
         const offer = getOffer()
         if (!offer || !canOpenBooking.value || isProcessing.value || bookingTermsOpen.value) return
-        if (!user.value?.email) {
-            showLoginWarning()
-            return
-        }
         displayed = { ...offer }
         acceptedBookingTerms.value = false
+        guestError.value = ''
         bookingTermsOpen.value = true
     }
 
     const rejectChangedOffer = () => {
         bookingTermsOpen.value = false
+        guestModalOpen.value = false
         message.warning('The ticket on sale has changed or is unavailable. Please review the ticket before purchasing.')
+    }
+
+    const startCheckout = async (offer: BookingOffer, email: string, confirmEmail?: string) => {
+        const isGuest = !auth.token
+        const response = isGuest
+            ? await $fetch<{ url?: string }>('/api/stripe/checkout', {
+                method: 'POST',
+                body: {
+                    priceId: offer.priceId,
+                    email,
+                    confirmEmail,
+                    eventEditionId: offer.event_edition_id,
+                    acceptedBookingTerms: true,
+                },
+            })
+            : await sessionFetch<{ url?: string }>('/api/stripe/checkout', {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${auth.token}` },
+                body: {
+                    priceId: offer.priceId,
+                    email,
+                    eventEditionId: offer.event_edition_id,
+                    acceptedBookingTerms: true,
+                },
+            })
+        if (response.url && !disposed) {
+            guestModalOpen.value = false
+            window.location.href = response.url
+        }
     }
 
     const validateAndCheckout = async () => {
@@ -85,24 +112,23 @@ export const useTicketBooking = (
                 })
                 return
             }
+            if (acceptedBookingTerms.value !== true) return
             const email = user.value?.email
             if (!email) {
+                displayed = { ...offer }
                 bookingTermsOpen.value = false
-                showLoginWarning()
+                guestError.value = ''
+                guestModalOpen.value = true
                 return
             }
-            if (acceptedBookingTerms.value !== true) return
-            const response = await sessionFetch<{ url?: string }>('/api/stripe/checkout', {
-                method: 'POST',
-                headers: { Authorization: `Bearer ${auth.token}` },
-                body: { priceId: offer.priceId, email, eventEditionId: offer.event_edition_id, acceptedBookingTerms: true },
-            })
-            if (response.url && !disposed) window.location.href = response.url
+            await startCheckout(offer, email)
         } catch (error) {
             if (disposed) return
             const status = (error as { statusCode?: number } | null)?.statusCode
             if (status === 404 || status === 409) {
                 rejectChangedOffer()
+            } else if (status === 429) {
+                message.warning('Too many checkout attempts. Please wait a few minutes and try again.')
             } else {
                 message.error('System error, cannot proceed to checkout.')
                 console.error(error)
@@ -112,5 +138,77 @@ export const useTicketBooking = (
         }
     }
 
-    return { bookingTermsOpen, acceptedBookingTerms, isProcessing, canOpenBooking, openBookingTerms, validateAndCheckout }
+    const submitGuestCheckout = async () => {
+        if (!guestModalOpen.value || acceptedBookingTerms.value !== true || isProcessing.value || isBlocked() || !displayed) return
+        guestError.value = ''
+        let email: string
+        let confirmEmail: string
+        try { email = normalizeAccountEmail(guestForm.email) } catch {
+            guestError.value = 'Please enter a valid email address.'
+            return
+        }
+        try { confirmEmail = normalizeAccountEmail(guestForm.confirmEmail) } catch {
+            guestError.value = 'Please confirm your email address.'
+            return
+        }
+        if (email !== confirmEmail) {
+            guestError.value = 'Email addresses do not match.'
+            return
+        }
+        const expected = offerKey(displayed)
+        if (offerKey(getOffer()) !== expected) {
+            rejectChangedOffer()
+            return
+        }
+        isProcessing.value = true
+        try {
+            const offer = await reloadOffer(displayed)
+            if (disposed || !guestModalOpen.value) return
+            if (!offer?.priceId || offerKey(offer) !== expected || offerKey(getOffer()) !== expected || isBlocked()) {
+                rejectChangedOffer()
+                return
+            }
+            if (offer.stock_quantity <= 0 || !(Number(getOffer()?.stock_quantity) > 0)) {
+                guestModalOpen.value = false
+                Modal.info({
+                    title: 'Ticket Unavailable',
+                    content: 'This ticket is currently sold out. Please check back later or contact support.',
+                    okText: 'Understood',
+                    centered: true,
+                    maskClosable: true,
+                    wrapClassName: 'lanna-soldout-modal',
+                })
+                return
+            }
+            await startCheckout(offer, email, confirmEmail)
+        } catch (error) {
+            if (disposed) return
+            const status = (error as { statusCode?: number; data?: { message?: string } } | null)?.statusCode
+            if (status === 404 || status === 409) {
+                rejectChangedOffer()
+            } else if (status === 429) {
+                guestError.value = 'Too many checkout attempts. Please wait a few minutes and try again.'
+            } else if (status === 400 && (error as { data?: { message?: string } })?.data?.message) {
+                guestError.value = (error as { data?: { message?: string } }).data!.message!
+            } else {
+                message.error('System error, cannot proceed to checkout.')
+                console.error(error)
+            }
+        } finally {
+            isProcessing.value = false
+        }
+    }
+
+    return {
+        bookingTermsOpen,
+        acceptedBookingTerms,
+        isProcessing,
+        canOpenBooking,
+        openBookingTerms,
+        validateAndCheckout,
+        guestModalOpen,
+        guestForm,
+        guestError,
+        submitGuestCheckout,
+    }
 }

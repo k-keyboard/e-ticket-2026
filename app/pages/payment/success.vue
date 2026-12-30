@@ -1,12 +1,9 @@
 <script setup>
-import { CheckCircleFilled, ArrowRightOutlined, HomeOutlined, LoadingOutlined } from '@ant-design/icons-vue'
+import { CircleCheck, ArrowRight, Home, LoaderCircle } from 'lucide-vue-next'
 import { formatEventDates } from '#shared/eventEdition'
 
-definePageMeta({
-    middleware: 'auth-user',
-})
-
 const route = useRoute()
+const authStore = useAuthStore()
 const sessionId = route.query.session_id
 
 // 1. เรียก API เพื่อยืนยันการจ่ายเงิน, บันทึกลง DB, ลดสต็อก และส่งอีเมล (ทำที่ Backend ตัวเดียว)
@@ -19,7 +16,11 @@ const {
     immediate: !!sessionId,
 })
 
-// คอนโซลดูเพื่อตรวจสอบค่าที่ส่งกลับมาจาก API
+const formatEventTitle = (edition) => {
+    const name = edition?.event_name_snapshot || 'Yi Peng Festival'
+    const year = edition?.event_year ? String(edition.event_year) : ''
+    return year && !name.includes(year) ? `${name} ${year}` : name
+}
 watchEffect(() => {
     if (sessionData.value) {
         console.log('Payment Verified:', sessionData.value)
@@ -34,7 +35,7 @@ watchEffect(() => {
         <div class="success-container">
             <div v-if="pending" class="loading-state">
                 <a-spin size="large">
-                    <template #indicator><LoadingOutlined style="font-size: 48px; color: #d4af37" spin /></template>
+                    <template #indicator><LoaderCircle style="font-size: 48px; color: #d4af37" class="lucide-spin" /></template>
                 </a-spin>
                 <p class="loading-text">Verifying your passage to Lanna...</p>
             </div>
@@ -54,7 +55,7 @@ watchEffect(() => {
             <div v-else class="success-card">
                 <div class="icon-section">
                     <div class="icon-pulse">
-                        <CheckCircleFilled class="check-icon" />
+                        <CircleCheck class="check-icon" />
                     </div>
                 </div>
 
@@ -69,9 +70,12 @@ watchEffect(() => {
                 <div class="divider-gold"></div>
 
                 <div class="summary-box">
-                    <div v-for="(edition, index) in sessionData?.events || []" :key="index" class="summary-item">
+                    <div v-for="(edition, index) in sessionData?.events || []" :key="index" class="summary-item summary-item--event">
                         <span class="label">EVENT</span>
-                        <span class="value">{{ edition.event_name_snapshot }} {{ edition.event_year }} · {{ formatEventDates(edition.event_starts_on, edition.event_ends_on) }}</span>
+                        <span class="value event-value">
+                            <span class="event-name">{{ formatEventTitle(edition) }}</span>
+                            <span class="event-dates">{{ formatEventDates(edition.event_starts_on, edition.event_ends_on) }}</span>
+                        </span>
                     </div>
                     <div class="summary-item">
                         <span class="label">ORDER ID</span>
@@ -88,18 +92,29 @@ watchEffect(() => {
                 </div>
 
                 <div class="action-buttons">
-                    <NuxtLink to="/my-tickets" class="btn-main-link">
+                    <NuxtLink v-if="authStore.isLoggedIn" to="/my-tickets" class="btn-main-link">
                         <a-button type="primary" class="btn-download" block size="large">
-                            VIEW MY TICKETS <ArrowRightOutlined />
+                            VIEW MY TICKETS <ArrowRight />
+                        </a-button>
+                    </NuxtLink>
+                    <NuxtLink v-else to="/login" class="btn-main-link">
+                        <a-button type="primary" class="btn-download" block size="large">
+                            SIGN IN TO MY TICKETS <ArrowRight />
                         </a-button>
                     </NuxtLink>
 
                     <NuxtLink to="/" class="btn-home-link">
-                        <a-button type="link" block> <HomeOutlined /> RETURN TO HOME </a-button>
+                        <a-button type="link" block> <Home /> RETURN TO HOME </a-button>
                     </NuxtLink>
                 </div>
 
-                <p class="footer-note">Please present your E-Ticket QR Code from "My Tickets" page at the entrance.</p>
+                <p class="footer-note">
+                    {{
+                        authStore.isLoggedIn
+                            ? 'Please present your E-Ticket QR Code from "My Tickets" page at the entrance.'
+                            : 'Check your email for a direct link to open your E-Ticket right away, plus an optional link to set up your account password.'
+                    }}
+                </p>
             </div>
         </div>
     </div>
@@ -208,17 +223,36 @@ watchEffect(() => {
     .summary-item {
         display: flex;
         justify-content: space-between;
-        margin-bottom: 12px;
+        align-items: flex-start;
+        gap: 16px;
+        margin-bottom: 14px;
         &:last-child {
             margin-bottom: 0;
         }
         .label {
-            color: rgba(255, 255, 255, 0.4);
-            font-size: 0.8rem;
+            color: rgba(255, 255, 255, 0.45);
+            font-size: 0.78rem;
+            letter-spacing: 0.5px;
+            flex-shrink: 0;
+            padding-top: 2px;
         }
         .value {
             color: #fff;
             font-weight: 600;
+            text-align: right;
+            overflow-wrap: anywhere;
+            line-height: 1.45;
+        }
+        .event-value {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 2px;
+        }
+        .event-dates {
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.78);
         }
         .status-pill {
             color: $color-gold;
