@@ -1,11 +1,5 @@
 <script setup>
-    import {
-        CloseOutlined,
-        ExportOutlined,
-        PlusSquareOutlined,
-        DownloadOutlined,
-        CheckCircleOutlined,
-    } from "@ant-design/icons-vue"
+    import { X, ExternalLink, SquarePlus, Download, CircleCheck } from "lucide-vue-next"
 
     function customProgress(duration, elapsed) {
         const fraction = Math.min(1, Math.max(0, elapsed / duration))
@@ -20,12 +14,26 @@
     const eventYear = computed(() => selectedEvent.value?.event_year)
 
     // --- 2. SEO Setup ---
+    const siteUrl = "https://yipengchiangmaifest.com"
+    const seoDescription = () =>
+        `Experience the magic of Yi Peng Festival${eventYear.value ? ` ${eventYear.value}` : ""}. Secure your golden passage now.`
+    const ogImageUrl = `${siteUrl}/og-image.jpg`
+
     useSeoMeta({
         title: "Yi Peng Chiang Mai Fest",
+        description: seoDescription,
+        ogSiteName: "Yi Peng Chiang Mai Fest",
+        ogType: "website",
+        ogUrl: siteUrl,
         ogTitle: "Yi Peng Chiang Mai Fest",
-        description: () =>
-            `Experience the magic of Yi Peng Festival${eventYear.value ? ` ${eventYear.value}` : ""}. Secure your golden passage now.`,
-        ogImage: "/logo.png",
+        ogDescription: seoDescription,
+        ogImage: ogImageUrl,
+        ogImageWidth: 1200,
+        ogImageHeight: 630,
+        twitterCard: "summary_large_image",
+        twitterTitle: "Yi Peng Chiang Mai Fest",
+        twitterDescription: seoDescription,
+        twitterImage: ogImageUrl,
     })
 
     // --- 3. States ---
@@ -107,7 +115,7 @@
                     <Transition name="lanna-pwa-slide-down">
                         <div v-if="showBanner" class="pwa-install-banner-top">
                             <button class="close-btn" @click="dismissBanner">
-                                <CloseOutlined />
+                                <X />
                             </button>
                             <div class="banner-content">
                                 <div class="app-icon">
@@ -124,7 +132,7 @@
                                     </h3>
                                     <p v-if="isIOS">
                                         Tap
-                                        <ExportOutlined class="gold-icon" />
+                                        <ExternalLink class="gold-icon" />
                                         then
                                         <strong>"Add to Home Screen"</strong>
                                     </p>
@@ -140,10 +148,10 @@
                                     v-if="!isIOS && !isMacSafari"
                                     @click="installApp"
                                     class="action-btn">
-                                    <DownloadOutlined /> INSTALL
+                                    <Download /> INSTALL
                                 </button>
                                 <div v-else class="apple-guide-icon">
-                                    <PlusSquareOutlined />
+                                    <SquarePlus />
                                 </div>
                             </div>
                         </div>
@@ -157,7 +165,7 @@
                             aria-label="Cookie options">
                             <div class="cookie-content">
                                 <span class="cookie-icon"
-                                    ><CheckCircleOutlined
+                                    ><CircleCheck
                                 /></span>
                                 <div class="cookie-text">
                                     <p>
