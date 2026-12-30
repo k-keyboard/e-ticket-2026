@@ -58,14 +58,20 @@
         openCookieSettings,
         saveCookiePreferences,
     } = useCookiePreferences()
-    const { initialize: initGtag, disableAnalytics } = useGtag()
+    const { gtag } = useGtag()
     watch(
         () => allows("analytics"),
         (enabled) => {
-            if (!import.meta.client || !isProductionHost) return
-            if (enabled) initGtag()
-            else disableAnalytics()
+            if (!import.meta.client) return
+            const isProdClient =
+                window.location.hostname === "yipengchiangmaifest.com" ||
+                window.location.hostname === "www.yipengchiangmaifest.com"
+            if (!isProdClient) return
+            gtag("consent", "update", {
+                analytics_storage: enabled ? "granted" : "denied",
+            })
         },
+        { immediate: true },
     )
     const isIOS = ref(false)
     const isMacSafari = ref(false)
