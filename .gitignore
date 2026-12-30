@@ -25,3 +25,7 @@ logs
 
 # Runtime uploaded images (stored in a Volume in production)
 /public/uploads/
+
+# Local email template preview (do not commit)
+/app/pages/mail-exmaple.vue
+/server/api/mail-example.get.ts
