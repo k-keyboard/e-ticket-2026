@@ -19,6 +19,26 @@ svg.lucide {
     flex-shrink: 0;
 }
 
+// Restore Ant Design's built-in .anticon spacing for lucide-vue-next icons globally
+.ant-btn > svg.lucide + span,
+.ant-btn > span + svg.lucide {
+    margin-inline-start: 8px;
+}
+.ant-btn-sm > svg.lucide + span,
+.ant-btn-sm > span + svg.lucide {
+    margin-inline-start: 6px;
+}
+.ant-tag > svg.lucide + span,
+.ant-tag > span + svg.lucide {
+    margin-inline-start: 6px;
+}
+.ant-dropdown-menu-item > svg.lucide + span {
+    margin-inline-start: 8px;
+}
+.ant-radio-button-wrapper > span > svg.lucide + span {
+    margin-inline-start: 6px;
+}
+
 @keyframes lucide-spin {
     to {
         transform: rotate(360deg);
