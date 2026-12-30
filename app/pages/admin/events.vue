@@ -1,12 +1,5 @@
 <script setup>
-import {
-    PlusOutlined,
-    EditOutlined,
-    DeleteOutlined,
-    ClockCircleOutlined,
-    CalendarOutlined,
-    SyncOutlined,
-} from '@ant-design/icons-vue'
+import { Plus, Pencil, Trash2, Clock, Calendar, RotateCw } from 'lucide-vue-next'
 import { message, Modal } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import customParseFormat from 'dayjs/plugin/customParseFormat'
@@ -21,6 +14,7 @@ useHead({ title: 'จัดการกำหนดการ | Lanna Admin' })
 // 2. Data Fetching
 const { data: events, pending, refresh } = await useFetch('/api/events')
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 
 // 3. States สำหรับ Modal
 const isModalOpen = ref(false)
@@ -62,7 +56,7 @@ const handleSave = async () => {
         const method = isEditing.value ? 'PUT' : 'POST'
         const url = isEditing.value ? `/api/events/${formState.id}` : '/api/events'
 
-        await $fetch(url, { method, body: formState, headers: { Authorization: `Bearer ${auth.token}` } })
+        await sessionFetch(url, { method, body: formState, headers: { Authorization: `Bearer ${auth.token}` } })
 
         message.success(`${isEditing.value ? 'Updated' : 'Created'} successfully`)
         isModalOpen.value = false
@@ -83,7 +77,7 @@ const handleDelete = (id) => {
         okType: 'danger',
         onOk: async () => {
             try {
-                await $fetch(`/api/events/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${auth.token}` } })
+                await sessionFetch(`/api/events/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${auth.token}` } })
                 message.success('Deleted successfully')
                 refresh()
             } catch (err) {
@@ -93,7 +87,17 @@ const handleDelete = (id) => {
     })
 }
 
-// 7. Table Columns Config
+// 7. Search & Table Columns Config
+const searchText = ref('')
+const filteredEvents = computed(() => {
+    const term = searchText.value.trim().toLowerCase()
+    if (!term) return events.value || []
+    return (events.value || []).filter(item =>
+        item.title?.toLowerCase().includes(term) ||
+        item.description?.toLowerCase().includes(term) ||
+        item.event_time?.toLowerCase().includes(term)
+    )
+})
 const columns = [
     { title: 'เวลา', key: 'event_time', width: 150 },
     { title: 'ชื่อกิจกรรม', dataIndex: 'title', key: 'title', width: 250 },
@@ -107,34 +111,47 @@ const columns = [
         <div class="header-wrapper">
             <div class="header-content">
                 <a-typography-title :level="2" class="title-text">
-                    <CalendarOutlined class="icon-gold" /> จัดการกำหนดการ
+                    <Calendar class="icon-gold" /> จัดการกำหนดการ
                 </a-typography-title>
                 <a-typography-text type="secondary" class="sub-title">
                     แก้ไขกิจกรรมและเวลาแสดงผล (เรียงลำดับตามเวลาอัตโนมัติ)
                 </a-typography-text>
             </div>
             <a-space class="header-actions">
-                <a-button @click="refresh" :loading="pending">
-                    <template #icon><SyncOutlined /></template>
+                <a-button class="admin-btn-reload" aria-label="รีเฟรชข้อมูล" @click="refresh" :loading="pending">
+                    <template #icon><RotateCw /></template>
                 </a-button>
-                <a-button type="primary" @click="openAddModal" class="gold-btn">
-                    <template #icon><PlusOutlined /></template> เพิ่มกิจกรรม
+                <a-button type="primary" @click="openAddModal" class="admin-btn-add">
+                    <template #icon><Plus /></template> เพิ่มกิจกรรม
                 </a-button>
             </a-space>
         </div>
 
+        <a-row :gutter="[16, 16]" style="margin-bottom: 24px">
+            <a-col :xs="24" :md="12" :lg="8">
+                <a-input-search
+                    v-model:value="searchText"
+                    placeholder="ค้นหาเวลา, ชื่อกิจกรรม หรือรายละเอียด..."
+                    size="large"
+                    enter-button
+                    allow-clear
+                />
+            </a-col>
+        </a-row>
+
         <a-card :bordered="false" class="shadow-sm desktop-only">
             <a-table
                 :columns="columns"
-                :data-source="events"
+                :data-source="filteredEvents"
                 :loading="pending"
+                :scroll="{ x: 780 }"
                 row-key="id"
                 :pagination="{ pageSize: 10, showTotal: (total) => `ทั้งหมด ${total} รายการ` }"
             >
                 <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'event_time'">
                         <a-tag color="blue" style="font-weight: 600">
-                            <ClockCircleOutlined style="margin-right: 4px" />
+                            <Clock style="margin-right: 4px" />
                             {{ record.event_time }}
                         </a-tag>
                     </template>
@@ -142,10 +159,10 @@ const columns = [
                     <template v-else-if="column.key === 'action'">
                         <a-space>
                             <a-button size="small" @click="openEditModal(record)">
-                                <template #icon><EditOutlined /></template>
+                                <template #icon><Pencil /></template>
                             </a-button>
                             <a-button size="small" danger @click="handleDelete(record.id)">
-                                <template #icon><DeleteOutlined /></template>
+                                <template #icon><Trash2 /></template>
                             </a-button>
                         </a-space>
                     </template>
@@ -154,17 +171,17 @@ const columns = [
         </a-card>
 
         <div class="mobile-only">
-            <a-list :loading="pending" :data-source="events">
+            <a-list :loading="pending" :data-source="filteredEvents">
                 <template #renderItem="{ item }">
                     <a-card class="mobile-event-card">
                         <div class="event-card-header">
-                            <a-tag color="blue" class="time-tag"> <ClockCircleOutlined /> {{ item.event_time }} </a-tag>
+                            <a-tag color="blue" class="time-tag"> <Clock /> {{ item.event_time }} </a-tag>
                             <div class="card-actions-mini">
                                 <a-button type="text" size="small" @click="openEditModal(item)">
-                                    <EditOutlined style="color: #1890ff" />
+                                    <Pencil style="color: #1890ff" />
                                 </a-button>
                                 <a-button type="text" size="small" danger @click="handleDelete(item.id)">
-                                    <DeleteOutlined />
+                                    <Trash2 />
                                 </a-button>
                             </div>
                         </div>

@@ -1,6 +1,6 @@
 <template>
     <div class="auth-wrapper">
-        <NuxtLink to="/" class="back-home"> <ArrowLeftOutlined /> Back to Home </NuxtLink>
+        <NuxtLink to="/" class="back-home"> <ArrowLeft /> Back to Home </NuxtLink>
 
         <a-card class="auth-card" :bordered="false" :loading="verifying">
             <div v-if="validToken">
@@ -26,7 +26,7 @@
                         ]"
                     >
                         <a-input-password v-model:value="form.password" placeholder="Min. 12 characters" size="large">
-                            <template #prefix><LockOutlined class="prefix-icon" /></template>
+                            <template #prefix><Lock class="prefix-icon" /></template>
                         </a-input-password>
                     </a-form-item>
 
@@ -40,7 +40,7 @@
                         ]"
                     >
                         <a-input-password v-model:value="form.confirm" placeholder="Confirm your password" size="large">
-                            <template #prefix><LockOutlined class="prefix-icon" /></template>
+                            <template #prefix><Lock class="prefix-icon" /></template>
                         </a-input-password>
                     </a-form-item>
 
@@ -74,7 +74,7 @@
 </template>
 
 <script setup>
-import { LockOutlined, ArrowLeftOutlined } from '@ant-design/icons-vue'
+import { Lock, ArrowLeft } from 'lucide-vue-next'
 import { message } from 'ant-design-vue'
 
 definePageMeta({

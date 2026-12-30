@@ -19,7 +19,7 @@ export default defineEventHandler(async (event) => {
           const [tickets]: any = await db.query(`
               SELECT 
                   ot.id AS issued_ticket_id,
-                  ot.is_used, 
+                  ot.is_used, o.customer_name AS attendee_name,
                    ot.event_edition_id, ot.event_code, ot.event_year, ot.ticket_type,
                    ot.event_name_snapshot,
                    DATE_FORMAT(ot.event_starts_on, '%Y-%m-%d') AS event_starts_on,
@@ -31,6 +31,7 @@ export default defineEventHandler(async (event) => {
                   DATE_FORMAT(e.starts_on, '%Y-%m-%d') AS linked_starts_on,
                   DATE_FORMAT(e.ends_on, '%Y-%m-%d') AS linked_ends_on
               FROM order_tickets ot
+              JOIN orders o ON o.id = ot.order_id
               LEFT JOIN tickets t ON ot.ticket_id = t.id AND (
                   ot.event_edition_id IS NULL OR t.event_edition_id IS NULL OR t.event_edition_id = ot.event_edition_id
               )

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CheckCircleOutlined, ClockCircleOutlined } from '@ant-design/icons-vue'
+import { CircleCheck, Clock } from 'lucide-vue-next'
 import ticketBackground from '~/assets/images/bg-ticket.png'
 
 defineProps<{
@@ -8,7 +8,8 @@ defineProps<{
     eventDetails: { year?: number | null, name: string, dates: string }
     backgroundImage?: string | null
     stampImage?: string | null
-    order?: { date: string, id: string | number }
+    order?: { date: string }
+    attendeeName?: string | null
     ticketCode?: string
     used?: boolean
     preview?: boolean
@@ -31,15 +32,15 @@ defineEmits<{ use: [] }>()
                         <span class="label">PURCHASED ON</span>
                         <span class="value">{{ order.date }}</span>
                     </div>
-                    <div class="meta-item">
-                        <span class="label">ORDER ID</span>
-                        <span class="value">#{{ order.id }}</span>
+                    <div v-if="attendeeName !== undefined || interactive" class="meta-item">
+                        <span class="label">ATTENDEE</span>
+                        <span class="value">{{ attendeeName?.trim() || '—' }}</span>
                     </div>
                 </div>
 
                 <div v-if="!preview" class="usage-status">
-                    <div v-if="used" class="status used"><CheckCircleOutlined /> USED</div>
-                    <div v-else class="status pending"><ClockCircleOutlined /> READY TO USE</div>
+                    <div v-if="used" class="status used"><CircleCheck /> USED</div>
+                    <div v-else class="status pending"><Clock /> READY TO USE</div>
                 </div>
             </div>
 
@@ -171,6 +172,7 @@ $night: #020617;
                 display: block;
             }
             .value {
+                overflow-wrap: anywhere;
                 font-size: 13px;
                 color: $night;
                 font-weight: 600;

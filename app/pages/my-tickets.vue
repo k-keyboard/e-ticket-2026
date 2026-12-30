@@ -1,11 +1,12 @@
 <script setup>
-import { IdcardOutlined, LoadingOutlined } from '@ant-design/icons-vue'
+import { IdCard, LoaderCircle } from 'lucide-vue-next'
 
 definePageMeta({
     middleware: 'auth-user',
 })
 
 const authStore = useAuthStore()
+const sessionFetch = useSessionFetch()
 
 const {
     data: myTickets,
@@ -13,6 +14,7 @@ const {
     error: ticketsError,
     refresh,
 } = await useFetch('/api/tickets/my-tickets', {
+    $fetch: sessionFetch,
     headers: computed(() => ({ Authorization: `Bearer ${authStore.token}` })),
     watch: [() => authStore.token],
     immediate: !!authStore.token,
@@ -29,7 +31,7 @@ const passDialog = ref(null)
 
         <main class="ticket-container">
             <div v-if="pending || !authStore.token" class="state-container" role="status">
-                <a-spin :indicator="h(LoadingOutlined, { style: 'font-size: 45px; color: #d4af37' })" />
+                <a-spin :indicator="h(LoaderCircle, { class: 'lucide-spin', style: 'font-size: 45px; color: #d4af37' })" />
                 <p class="mt-4 pulse-text">Reading the constellations...</p>
             </div>
 
@@ -39,7 +41,7 @@ const passDialog = ref(null)
                 </a-alert>
             </div>
             <section v-else-if="!hasTickets" class="empty-card" aria-labelledby="empty-passes-title">
-                <div class="empty-icon" aria-hidden="true"><IdcardOutlined /></div>
+                <div class="empty-icon" aria-hidden="true"><IdCard /></div>
                 <h2 id="empty-passes-title">No passes yet</h2>
                 <p>Tickets linked to this account will appear here.</p>
                 <a-button class="empty-action" @click="navigateTo('/tickets')">EXPLORE TICKETS</a-button>

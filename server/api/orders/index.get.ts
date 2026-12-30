@@ -9,7 +9,12 @@ export default defineEventHandler(async (event) => {
               o.customer_email,
               o.customer_phone,
               o.total_amount,
+              o.currency,
               o.payment_status,
+              p.payment_method_type,
+              p.fee_minor,
+              p.net_minor,
+              (o.currency = 'thb' AND COALESCE(LEFT(o.stripe_session_id, 3) = 'cs_', 0)) AS stripe_syncable,
               o.created_at,
               ot.ticket_code,
               ot.is_used,
@@ -20,6 +25,7 @@ export default defineEventHandler(async (event) => {
           FROM orders o
           JOIN order_tickets ot ON o.id = ot.order_id
           LEFT JOIN tickets t ON ot.ticket_id = t.id
+          LEFT JOIN order_stripe_payment_details p ON p.order_id = o.id AND o.currency = 'thb' AND o.payment_status = 'paid'
           ORDER BY o.created_at DESC
       `)
       

@@ -1,4 +1,5 @@
 import { websiteDefaults } from './websiteDefaults.ts'
+import { websiteBlocks, websiteInline } from './websiteMarkdown.ts'
 export const websitePageSlugs = ['support', 'privacy-policy', 'terms-of-service'] as const
 export type WebsitePageSlug = typeof websitePageSlugs[number]
 export type WebsiteContent = {
@@ -29,7 +30,13 @@ export const validateWebsiteContent = (value: any, publishing = false, slug?: We
         contactEmail: text(value.contactEmail, 254), contactPhone: text(value.contactPhone, 40),
         sections: value.sections.map((section: any) => {
             if (!section || !/^[a-z][a-z0-9-]{0,79}$/.test(section.id)) throw new Error('Invalid section anchor')
-            return { id: section.id, title: text(section.title, 200, true), body: text(section.body, 12000, true) }
+            const body = text(section.body, 12000, true)
+            for (const block of websiteBlocks(body)) {
+                for (const line of [block, ...block.children]) websiteInline(line.text, true, () => {
+                    throw new Error('ลิงก์ต้องใช้ http://, https://, เส้นทาง เช่น /support หรือจุดหมาย เช่น #refund-policy')
+                })
+            }
+            return { id: section.id, title: text(section.title, 200, true), body }
         }),
     }
     if (new Set(result.sections.map(section => section.id)).size !== result.sections.length) throw new Error('Section anchors must be unique')

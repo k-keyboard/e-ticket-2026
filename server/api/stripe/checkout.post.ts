@@ -4,18 +4,43 @@ import { useServerStripe } from '#stripe/server'
 import { parseTicketMetadata } from '../../utils/ticketMetadata'
 import { parseEventSnapshot } from '../../../shared/eventEdition'
 import { validateTicketInclusions } from '../../../shared/ticketInclusions'
+import { normalizeAccountEmail } from '../../../shared/accountPolicy'
 import { attachCheckoutSession, releaseStaleUnattachedCheckouts, releaseUnattachedCheckout, reserveCheckoutTicket } from '../../utils/checkoutReservations'
 
 export default defineEventHandler(async (event) => {
-    const user = await requireAccount(event)
-    const stripe = await useServerStripe(event)
+    const hasAuthHeader = Boolean(getHeader(event, 'authorization'))
+    const user = hasAuthHeader ? await requireAccount(event) : null
+    if (!user) await limitAccountAction(event, 'guest-checkout')
     const body = await readBody(event)
+    if (body?.acceptedBookingTerms !== true) {
+        throw createError({ statusCode: 400, message: 'Accept the ticket booking terms before proceeding to checkout.' })
+    }
+    const stripe = await useServerStripe(event)
 
     const siteUrl = process.env.PUBLIC_SITE_URL
 
     if (!siteUrl) throw createError({ statusCode: 503, message: 'Site URL is not configured' })
-    if (typeof body?.priceId !== 'string' || typeof body?.email !== 'string' || !body.email.includes('@')) {
-        throw createError({ statusCode: 400, message: 'Valid ticket price and customer email are required' })
+    if (typeof body?.priceId !== 'string') {
+        throw createError({ statusCode: 400, message: 'Valid ticket price is required' })
+    }
+    let customerEmail: string
+    if (user) {
+        customerEmail = user.email
+    } else {
+        try {
+            customerEmail = normalizeAccountEmail(body?.email)
+        } catch {
+            throw createError({ statusCode: 400, message: 'Please enter a valid email address' })
+        }
+        let confirmEmail: string
+        try {
+            confirmEmail = normalizeAccountEmail(body?.confirmEmail)
+        } catch {
+            throw createError({ statusCode: 400, message: 'Please confirm your email address' })
+        }
+        if (customerEmail !== confirmEmail) {
+            throw createError({ statusCode: 400, message: 'Email addresses do not match' })
+        }
     }
     await releaseStaleUnattachedCheckouts(db)
     const [rows]: any = await db.query(`SELECT t.id, t.name, t.stripe_product_id, t.stock_quantity, t.ticket_type,
@@ -56,13 +81,19 @@ export default defineEventHandler(async (event) => {
     const reservation = await reserveCheckoutTicket(db, { id: ticket.id, editionId: ticket.event_edition_id, priceId: price.id })
     try {
         const session = await stripe.checkout.sessions.create({
-            customer_email: user.email,
+            customer_email: customerEmail,
             expires_at: reservation.expiresAt,
             after_expiration: { recovery: { enabled: false } },
+            consent_collection: { terms_of_service: 'required' },
+            custom_text: {
+                terms_of_service_acceptance: {
+                    message: 'All ticket sales are final and non-refundable for customer-initiated cancellations. A full refund will only be issued if the event is cancelled by the organizer. Tickets are valid for one-time entry only, and attendees must present their E-Ticket together with an original ID or passport at check-in.',
+                },
+            },
             metadata: {
                 ...metadata,
                 ...snapshot,
-                customer_user_id: String(user.id),
+                ...(user ? { customer_user_id: String(user.id) } : {}),
                 event_year: String(metadata.event_year),
                 ticket_id: String(ticket.id),
                 stripe_price_id: price.id,

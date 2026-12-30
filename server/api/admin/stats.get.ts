@@ -1,44 +1,46 @@
+import type { RowDataPacket } from 'mysql2/promise'
+import { dashboardOrderYearFilter, dashboardYear } from '../../utils/dashboardYear'
+
 export default defineEventHandler(async (event) => {
-    try {
-        const [statsRows]: any = await db.query(`
-            SELECT 
-                /* 1. รายได้รวม (ใช้ payment_status = 'paid' จากตาราง orders) */
-                (SELECT IFNULL(SUM(\`total_amount\`), 0) FROM \`orders\` WHERE \`payment_status\` = 'paid') as totalRevenue,
-                
-                /* 2. จำนวนตั๋วที่ขายได้ทั้งหมด (นับจากรายการใน order_tickets) */
-                (SELECT COUNT(*) FROM \`order_tickets\`) as ticketsSold,
-                
-                /* 3. จำนวนสมาชิกทั้งหมด (จากตาราง users) */
-                (SELECT COUNT(*) FROM \`users\`) as totalUsers,
-                
-                /* 4. จำนวนตั๋วที่ถูกใช้งาน (Scan) แล้วในวันนี้ */
-                (SELECT COUNT(*) FROM \`order_tickets\` WHERE \`is_used\` = 1) as redeemedTotal
-        `);
-
-        // ดึง 5 ออเดอร์ล่าสุด (ใช้ customer_email ตามโครงสร้างจริงใน SQL)
-        const [orderRows]: any = await db.query(`
-            SELECT \`id\`, \`customer_email\`, \`total_amount\`, \`payment_status\`, \`created_at\`
-            FROM \`orders\` 
-            ORDER BY \`created_at\` DESC 
-            LIMIT 5
-        `);
-
-        const stats = statsRows[0];
-
-        return {
-            summary: {
-                totalRevenue: Number(stats?.totalRevenue || 0),
-                ticketsSold: Number(stats?.ticketsSold || 0),
-                totalUsers: Number(stats?.totalUsers || 0),
-                redeemedTotal: Number(stats?.redeemedTotal || 0)
-            },
-            recentOrders: orderRows || []
-        }
-    } catch (error: any) {
-        console.error('SQL Error:', error.message);
-        throw createError({
-            statusCode: 500,
-            message: `Database Error: ${error.message}`
-        });
+    await requireAccountAdmin(event)
+    setResponseHeader(event, 'Cache-Control', 'private, no-store')
+    const { year, years } = await dashboardYear(db, getQuery(event).year)
+    const orderFilter = dashboardOrderYearFilter(year)
+    const ticketFilter = year === null ? '' : ' AND event_year = ?'
+    const args = year === null ? [] : [year]
+    const [[stats]] = await db.query<RowDataPacket[]>(`
+        SELECT
+            COALESCE(SUM(o.total_amount), 0) AS totalRevenue,
+            SUM(p.fee_minor) AS feeMinor,
+            SUM(p.net_minor) AS netMinor,
+            COUNT(*) - COUNT(p.net_minor) AS unsyncedOrders,
+            COUNT(CASE WHEN LEFT(o.stripe_session_id, 3) = 'cs_' AND p.net_minor IS NULL THEN 1 END) AS syncableOrders,
+            (SELECT COUNT(*) FROM order_tickets WHERE 1 = 1${ticketFilter}) AS ticketsSold,
+            (SELECT COUNT(*) FROM users) AS totalUsers,
+            (SELECT COUNT(*) FROM order_tickets WHERE is_used = 1${ticketFilter}) AS redeemedTotal
+        FROM orders o LEFT JOIN order_stripe_payment_details p ON p.order_id = o.id
+        WHERE o.payment_status = 'paid' AND o.currency = 'thb'${orderFilter}
+    `, [...args, ...args, ...args])
+    const [recentOrders] = await db.query<RowDataPacket[]>(`
+        SELECT o.id, o.customer_email, o.total_amount, o.currency, o.payment_status, o.created_at,
+            p.payment_method_type, p.fee_minor, p.net_minor,
+            (o.currency = 'thb' AND COALESCE(LEFT(o.stripe_session_id, 3) = 'cs_', 0)) AS stripe_syncable
+        FROM orders o LEFT JOIN order_stripe_payment_details p ON p.order_id = o.id AND o.currency = 'thb' AND o.payment_status = 'paid'
+        WHERE 1 = 1${orderFilter}
+        ORDER BY o.created_at DESC, o.id DESC LIMIT 5
+    `, args)
+    return {
+        year, years,
+        summary: {
+            totalRevenue: Number(stats.totalRevenue),
+            feeMinor: stats.feeMinor === null ? null : Number(stats.feeMinor),
+            netMinor: stats.netMinor === null ? null : Number(stats.netMinor),
+            unsyncedOrders: Number(stats.unsyncedOrders),
+            syncableOrders: Number(stats.syncableOrders),
+            ticketsSold: Number(stats.ticketsSold),
+            totalUsers: Number(stats.totalUsers),
+            redeemedTotal: Number(stats.redeemedTotal),
+        },
+        recentOrders,
     }
 })

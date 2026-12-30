@@ -1,20 +1,18 @@
 <script setup>
-import {
-    ArrowLeftOutlined,
-    LinkOutlined,
-    FacebookOutlined,
-    LineOutlined,
-    CalendarOutlined,
-    UserOutlined,
-    ShareAltOutlined,
-} from '@ant-design/icons-vue'
+import { ArrowLeft, Link, Facebook, Minus, Calendar, User, Share2 } from 'lucide-vue-next'
 import dayjs from 'dayjs'
 import { message } from 'ant-design-vue'
 
 const route = useRoute()
+const props = defineProps({ adminPreview: Boolean })
+const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 
 // 1. Fetch ข้อมูล (API ของคุณส่งกลับมาเป็น { success: true, data: { ... } })
-const { data: response, pending, error } = await useFetch(`/api/articles/${route.params.id}`)
+const { data: response, pending, error } = await useFetch(
+    () => `/api/${props.adminPreview ? 'admin/' : ''}articles/${route.params.id}`,
+    props.adminPreview ? { $fetch: sessionFetch, headers: computed(() => ({ Authorization: `Bearer ${auth.token || ''}` })) } : {},
+)
 
 // 2. ดึงข้อมูลบทความจากชั้น .data ออกมา (Computed เพื่อความปลอดภัย)
 const article = computed(() => response.value?.data || null)
@@ -30,6 +28,7 @@ const displayImages = computed(() => {
 useHead({
     title: () => `${article.value?.title || 'Article'} | Lanna Chronicles`,
     meta: [
+        ...(props.adminPreview ? [{ name: 'robots', content: 'noindex' }] : []),
         { name: 'description', content: () => article.value?.meta_description || '' },
         { property: 'og:title', content: () => article.value?.title },
         { property: 'og:image', content: () => displayImages.value[0] || '' },
@@ -58,7 +57,7 @@ const shareToFacebook = () => {
 
         <div v-else-if="error || !article" class="state-container">
             <a-empty description="Article not found" />
-            <NuxtLink to="/articles" class="mt-4">
+            <NuxtLink :to="adminPreview ? '/admin/articles' : '/articles'" class="mt-4">
                 <a-button type="primary">Back to articles</a-button>
             </NuxtLink>
         </div>
@@ -66,10 +65,10 @@ const shareToFacebook = () => {
         <template v-else>
             <nav class="detail-nav">
                 <div class="nav-container">
-                    <NuxtLink to="/articles" class="back-link"> <ArrowLeftOutlined /> BACK TO ARTICLES </NuxtLink>
-                    <div class="nav-actions">
-                        <FacebookOutlined @click="shareToFacebook" class="action-icon" />
-                        <LinkOutlined @click="copyLink" class="action-icon" />
+                    <NuxtLink :to="adminPreview ? '/admin/articles' : '/articles'" class="back-link"> <ArrowLeft /> {{ adminPreview ? 'กลับไปจัดการบทความ' : 'BACK TO ARTICLES' }} </NuxtLink>
+                    <div v-if="!adminPreview" class="nav-actions">
+                        <Facebook @click="shareToFacebook" class="action-icon" />
+                        <Link @click="copyLink" class="action-icon" />
                     </div>
                 </div>
             </nav>
@@ -87,9 +86,9 @@ const shareToFacebook = () => {
                     <header class="header-meta">
                         <h1 class="article-title">{{ article.title }}</h1>
                         <div class="meta-data">
-                            <span><CalendarOutlined /> {{ dayjs(article.created_at).format('DD MMMM YYYY') }}</span>
+                            <span><Calendar /> {{ dayjs(article.created_at).format('DD MMMM YYYY') }}</span>
                             <span class="sep">✦</span>
-                            <span><UserOutlined /> Lanna Admin</span>
+                            <span><User /> Lanna Admin</span>
                         </div>
                     </header>
 
@@ -97,14 +96,16 @@ const shareToFacebook = () => {
 
                     <div class="rich-content" v-html="article.content"></div>
 
-                    <footer class="article-footer">
+                    <footer v-if="!adminPreview" class="article-footer">
                         <div class="share-box">
                             <span class="share-title">SHARE THIS CHRONICLE</span>
                             <div class="share-buttons">
-                                <a-button @click="shareToFacebook" type="primary" ghost shape="round">
-                                    <FacebookOutlined /> Facebook
+                                <a-button @click="shareToFacebook" shape="round" style="background-color: #1877F2; border-color: #1877F2; color: #fff;">
+                                    <Facebook /> Facebook
                                 </a-button>
-                                <a-button @click="copyLink" shape="round"> <LinkOutlined /> Copy Link </a-button>
+                                <a-button @click="copyLink" shape="round" style="background-color: #fff; border-color: #fff; color: #000;">
+                                    <Link /> Copy Link
+                                </a-button>
                             </div>
                         </div>
                     </footer>
@@ -277,10 +278,7 @@ const shareToFacebook = () => {
 // Footer Share
 .article-footer {
     margin-top: 100px;
-    padding: 50px;
-    background: rgba(255, 255, 255, 0.03);
-    border-radius: 30px;
-    border: 1px solid rgba($color-gold, 0.1);
+    padding: 24px;
     text-align: center;
     .share-title {
         color: $color-gold;

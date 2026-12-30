@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { ArrowLeftOutlined } from '@ant-design/icons-vue'
+import { ArrowLeft } from 'lucide-vue-next'
 defineProps<{ title: string, subtitle?: string, label?: string }>()
 </script>
 
 <template>
     <header class="website-hero">
         <div class="header-content">
-            <a-button type="link" class="back-btn" @click="navigateTo('/')"><ArrowLeftOutlined /> BACK TO HOME</a-button>
+            <a-button type="link" class="back-btn" @click="navigateTo('/')"><ArrowLeft /> BACK TO HOME</a-button>
             <p class="sub-label">{{ label || 'HELP & INFORMATION' }}</p>
             <h1>{{ title }}</h1>
             <p v-if="subtitle" class="subtitle">{{ subtitle }}</p>

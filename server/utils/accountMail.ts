@@ -14,5 +14,5 @@ export const sendAccountMail = async (to: string, subject: string, text: string)
         secure: Number(process.env.SMTP_PORT) === 465,
         auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
     })
-    await transport.sendMail({ from: `"Lanna Account" <${process.env.SMTP_USER}>`, to, subject, text })
+    await transport.sendMail({ from: `"Yi Peng Festival" <${process.env.SMTP_USER}>`, to, subject, text })
 }

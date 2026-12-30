@@ -1,6 +1,7 @@
 <script setup>
-import { UserOutlined, LockOutlined, ArrowLeftOutlined } from '@ant-design/icons-vue'
+import { User, Lock, ArrowLeft } from 'lucide-vue-next'
 import { message } from 'ant-design-vue'
+import { sessionExpiredMessage } from '#shared/protectedApiError'
 
 definePageMeta({
     layout: 'blank',
@@ -15,6 +16,7 @@ const form = reactive({
 })
 
 const loading = ref(false)
+const route = useRoute()
 const api = useApi()
 const authStore = useAuthStore()
 
@@ -47,7 +49,7 @@ const handleLogin = async () => {
 
 <template>
     <div class="auth-wrapper">
-        <NuxtLink to="/" class="back-home"> <ArrowLeftOutlined /> Back to Home </NuxtLink>
+        <NuxtLink to="/" class="back-home"> <ArrowLeft /> Back to Home </NuxtLink>
 
         <a-card class="auth-card" :bordered="false">
             <div class="auth-header">
@@ -58,16 +60,17 @@ const handleLogin = async () => {
                 <p class="auth-subtitle">Sign in to your account</p>
             </div>
 
+            <a-alert v-if="route.query.reason === 'session-expired'" type="warning" show-icon :message="sessionExpiredMessage" />
             <a-form :model="form" layout="vertical" @finish="handleLogin">
                 <a-form-item label="Email Address" class="custom-item">
                     <a-input v-model:value="form.email" placeholder="your@email.com" size="large">
-                        <template #prefix><UserOutlined class="prefix-icon" /></template>
+                        <template #prefix><User class="prefix-icon" /></template>
                     </a-input>
                 </a-form-item>
 
                 <a-form-item label="Password" class="custom-item">
                     <a-input-password v-model:value="form.password" placeholder="••••••••" size="large">
-                        <template #prefix><LockOutlined class="prefix-icon" /></template>
+                        <template #prefix><Lock class="prefix-icon" /></template>
                     </a-input-password>
                 </a-form-item>
 

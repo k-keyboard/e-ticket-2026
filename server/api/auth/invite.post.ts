@@ -107,7 +107,7 @@ export default defineEventHandler(async (event) => {
         `
 
         await transporter.sendMail({
-            from: `"Yi Peng Lanna" <${process.env.SMTP_USER}>`,
+            from: `"Yi Peng Festival" <${process.env.SMTP_USER}>`,
             to: email,
             subject: '✧ Begin Your Journey: Set Up Your Account Password',
             html: htmlContent,

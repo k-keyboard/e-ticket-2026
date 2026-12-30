@@ -63,7 +63,7 @@ export const sendTicketEmail = async (to: string, ticketData: {
                         <tr>
                             <td>
                                 <h1 class="title" style="color: #ffffff; font-size: 32px; font-weight: 800; margin: 15px 0 5px 0; letter-spacing: 1px;">
-                                    YI PENG LANNA
+                                    YI PENG FESTIVAL
                                 </h1>
                                 <div style="color: #d4af37; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; margin-bottom: 25px;">
                                     Experience${ticketData.eventYear ? ` ${ticketData.eventYear}` : ''}
@@ -136,7 +136,7 @@ export const sendTicketEmail = async (to: string, ticketData: {
     `
 
     return await transporter.sendMail({
-        from: `"Yi Peng Lanna" <${process.env.SMTP_USER}>`,
+        from: `"Yi Peng Festival" <${process.env.SMTP_USER}>`,
         to: to,
         subject: `✦ Your Golden Ticket - #${ticketData.orderId}`,
         html: htmlContent,

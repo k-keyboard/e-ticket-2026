@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons-vue'
+import { ArrowDown, ArrowUp, Trash2, Plus } from 'lucide-vue-next'
 import { message } from 'ant-design-vue'
 import { maxInclusionDescription, maxInclusionTitle, maxTicketInclusions, validateTicketInclusions, type TicketInclusion } from '#shared/ticketInclusions'
 
 const props = defineProps<{ ticketId: number, ticketName: string }>()
 const emit = defineEmits<{ close: [] }>()
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 const endpoint = `/api/admin/tickets/${props.ticketId}/inclusions`
 const headers = computed(() => ({ Authorization: `Bearer ${auth.token}` }))
 const items = ref<(TicketInclusion & { key: number })[]>([])
@@ -19,7 +20,7 @@ const load = async () => {
     loading.value = true
     loadError.value = false
     try {
-        const result = await $fetch<{ inclusions: TicketInclusion[] }>(endpoint, { headers: headers.value })
+        const result = await sessionFetch<{ inclusions: TicketInclusion[] }>(endpoint, { headers: headers.value })
         items.value = result.inclusions.map(item => ({ ...item, key: nextKey++ }))
     } catch { loadError.value = true }
     finally { loading.value = false }
@@ -38,7 +39,7 @@ const save = async () => {
     saving.value = true
     try {
         const inclusions = validateTicketInclusions(items.value)
-        await $fetch(endpoint, { method: 'PUT', headers: headers.value, body: { inclusions } })
+        await sessionFetch(endpoint, { method: 'PUT', headers: headers.value, body: { inclusions } })
         message.success('บันทึกรายละเอียดตั๋วแล้ว')
         emit('close')
     } catch { message.error('บันทึกรายละเอียดตั๋วไม่สำเร็จ') }
@@ -60,13 +61,13 @@ const save = async () => {
                     <a-form-item label="หัวข้อ" required><a-input v-model:value="item.title" :maxlength="maxInclusionTitle" placeholder="กรอกชื่อสิ่งที่รวมในตั๋ว" /></a-form-item>
                     <a-form-item label="คำอธิบาย"><a-textarea v-model:value="item.description" :maxlength="maxInclusionDescription" :rows="3" placeholder="กรอกรายละเอียดเพิ่มเติม (ถ้ามี)" /></a-form-item>
                     <a-space wrap>
-                        <a-button size="small" :disabled="index === 0" aria-label="เลื่อนรายการขึ้น" @click="move(index, index - 1)"><template #icon><ArrowUpOutlined /></template></a-button>
-                        <a-button size="small" :disabled="index === items.length - 1" aria-label="เลื่อนรายการลง" @click="move(index, index + 1)"><template #icon><ArrowDownOutlined /></template></a-button>
-                        <a-button size="small" danger @click="items.splice(index, 1)"><template #icon><DeleteOutlined /></template>ลบรายการ</a-button>
+                        <a-button size="small" :disabled="index === 0" aria-label="เลื่อนรายการขึ้น" @click="move(index, index - 1)"><template #icon><ArrowUp /></template></a-button>
+                        <a-button size="small" :disabled="index === items.length - 1" aria-label="เลื่อนรายการลง" @click="move(index, index + 1)"><template #icon><ArrowDown /></template></a-button>
+                        <a-button size="small" danger @click="items.splice(index, 1)"><template #icon><Trash2 /></template>ลบรายการ</a-button>
                     </a-space>
                 </a-card>
                 <a-space wrap>
-                    <a-button :disabled="items.length >= maxTicketInclusions || loading" @click="add"><template #icon><PlusOutlined /></template>เพิ่มรายการ</a-button>
+                    <a-button :disabled="items.length >= maxTicketInclusions || loading" @click="add"><template #icon><Plus /></template>เพิ่มรายการ</a-button>
                     <a-button :disabled="loading" @click="preview = !preview">{{ preview ? 'ซ่อนตัวอย่าง' : 'ดูตัวอย่าง' }}</a-button>
                 </a-space>
             </a-form>

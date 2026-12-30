@@ -10,7 +10,7 @@ defineProps<{ content: WebsiteContent, version?: number, preview?: boolean }>()
         <WebsitePageHero :title="content.title" :subtitle="content.subtitle" />
         <div class="document-container">
         <header class="document-heading">
-            <p class="eyebrow">TAKRA CO., LTD. · YI PENG LANNA</p>
+            <p class="eyebrow">TAKRA CO., LTD. · YI PENG FESTIVAL</p>
             <p v-if="preview" class="preview-notice">DRAFT PREVIEW — not a published policy</p>
             <p v-if="content.effectiveDate || version" class="document-meta">
                 <span v-if="content.effectiveDate">Effective date: {{ content.effectiveDate }}</span>
@@ -27,7 +27,7 @@ defineProps<{ content: WebsiteContent, version?: number, preview?: boolean }>()
         </aside>
         <section v-for="section in content.sections" :id="section.id" :key="section.id">
             <h2>{{ section.title }}</h2>
-            <WebsiteMarkdown :body="section.body" />
+            <WebsiteMarkdown :body="section.body" allow-links />
         </section>
         <nav class="related-links" aria-label="Help and policies">
             <NuxtLink to="/support">Contact support</NuxtLink>
@@ -58,6 +58,8 @@ section { scroll-margin-top: 110px; padding: 24px; margin: 20px 0; border: 1px s
 .section-body :deep(ul) { padding-left: 24px; }
 .section-body :deep(li) { margin: 8px 0; }
 .section-body :deep(strong) { color: #f8fafc; }
+.section-body :deep(a) { color: #f4d478; text-decoration: underline; }
+.section-body :deep(a:focus-visible) { outline: 2px solid #e5c46b; outline-offset: 4px; }
 .related-links { margin-top: 32px; }
 a:hover { text-decoration: underline; }
 a:focus-visible { outline: 2px solid #e5c46b; outline-offset: 4px; }

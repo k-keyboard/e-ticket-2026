@@ -1,5 +1,5 @@
 <script setup>
-import { ExpandOutlined, LeftOutlined, RightOutlined } from '@ant-design/icons-vue'
+import { Maximize2, ChevronLeft, ChevronRight } from 'lucide-vue-next'
 
 const props = defineProps({
     photos: { type: Array, required: true },
@@ -48,7 +48,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onPreviewKeydown))
         <div v-for="(img, index) in photos" :key="img.id" class="image-card">
             <button type="button" class="image-preview-button" :aria-label="img.caption ? `View full size: ${img.caption}` : 'View full size image'" @click="openPreview(index, $event)">
                 <img :src="img.url" :alt="img.caption || (img.event_year ? `Yi Peng ${img.event_year}` : viewerTitle)" loading="lazy" />
-                <span class="expand-icon" aria-hidden="true"><ExpandOutlined /></span>
+                <span class="expand-icon" aria-hidden="true"><Maximize2 /></span>
                 <span v-if="img.caption" class="gallery-caption-overlay" aria-hidden="true">
                     <span class="gallery-caption">{{ img.caption }}</span>
                 </span>
@@ -62,11 +62,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onPreviewKeydown))
             <p v-if="caption" class="preview-caption">{{ caption }}</p>
             <div class="preview-controls" role="group" aria-label="Gallery image navigation">
                 <button type="button" class="preview-nav-button" :aria-disabled="currentIndex === 0" @click="movePreview(-1)">
-                    <LeftOutlined aria-hidden="true" /> Previous
+                    <ChevronLeft aria-hidden="true" /> Previous
                 </button>
                 <span class="preview-counter" role="status">{{ currentIndex + 1 }} / {{ photos.length }}</span>
                 <button type="button" class="preview-nav-button" :aria-disabled="currentIndex === photos.length - 1" @click="movePreview(1)">
-                    Next <RightOutlined aria-hidden="true" />
+                    Next <ChevronRight aria-hidden="true" />
                 </button>
             </div>
         </div>
@@ -232,6 +232,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onPreviewKeydown))
 
 @media (max-width: 768px) {
     .gallery-masonry { columns: 2 150px; }
-    .gallery-premium-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .gallery-premium-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+    .gallery-caption { -webkit-line-clamp: 1; font-size: .75rem; }
 }
 </style>

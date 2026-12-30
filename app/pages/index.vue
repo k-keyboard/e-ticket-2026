@@ -1,19 +1,11 @@
 <script setup>
-    import {
-        EnvironmentOutlined,
-        CalendarOutlined,
-        HistoryOutlined, // (เก็บไว้หากใช้ในอนาคต แต่ใน template นี้ไม่ได้เรียกใช้ชัดเจน ถ้าไม่ได้ใช้ลบเพิ่มได้ครับ)
-        MailOutlined,
-        PhoneOutlined,
-        ArrowRightOutlined,
-        AppstoreOutlined,
-        CheckCircleOutlined,
-        GlobalOutlined,
-        EyeOutlined,
-    } from "@ant-design/icons-vue"
+    import { MapPin, Calendar, History, Mail, Phone, ArrowRight, LayoutGrid, CircleCheck, Globe, Eye, BookOpen, ChevronRight } from "lucide-vue-next"
     import dayjs from "dayjs"
     import { formatEventDates } from "#shared/eventEdition"
     import { requireActiveTicketEvent } from "#shared/activeTicket"
+    import { normalizeAccountEmail } from "#shared/accountPolicy"
+
+    const { allows, openCookieSettings } = useCookiePreferences()
 
     // 1. Fetch Gallery
     const { data: galleryResult, pending: galleryPending } = await useFetch(
@@ -29,7 +21,7 @@
     )
 
     // 2. Fetch Articles (4 รายการล่าสุด)
-    const { data: articles, pending: articlesPending } = await useFetch(
+    const { data: articles, pending: articlesPending, error: articlesError } = await useFetch(
         "/api/articles",
         {
             query: { limit: 4, status: "published" },
@@ -43,6 +35,10 @@
         refresh,
     } = await useFetch("/api/tickets/active", {
         key: "active-ticket-with-event-v1",
+        onResponse({ response }) {
+            // H3 sends 204 (no response body) when there is no active ticket.
+            if (response.status === 204) response._data = null
+        },
         transform: requireActiveTicketEvent,
     })
     const route = useRoute()
@@ -77,109 +73,64 @@
         console.error("Fetch error:", error.value)
     }
 
-    const isProcessing = ref(false)
+    const bookingBlocked = computed(
+        () =>
+            ticketPending.value || bookingMismatch.value || !!ticketError.value,
+    )
+    const {
+        bookingTermsOpen,
+        acceptedBookingTerms,
+        isProcessing,
+        canOpenBooking,
+        openBookingTerms,
+        validateAndCheckout,
+        guestModalOpen,
+        guestForm,
+        guestError,
+        submitGuestCheckout,
+    } = useTicketBooking(
+        () => activeTicket.value,
+        () => bookingBlocked.value,
+        async () => {
+            await refresh()
+            return ticketError.value ? null : activeTicket.value
+        },
+    )
 
-    const authStore = useAuthStore()
-    const { user } = storeToRefs(authStore)
-
-    // ฟังก์ชันเรียก API ที่เราย้ายไปไว้ใน /api/stripe/checkout
-    const handleCheckout = async (priceId, eventEditionId) => {
-        if (isProcessing.value) return
-        isProcessing.value = true
-
-        try {
-            const response = await $fetch("/api/stripe/checkout", {
-                method: "POST",
-                headers: { Authorization: `Bearer ${authStore.token}` },
-                body: {
-                    priceId: priceId,
-                    email: user.value?.email,
-                    eventEditionId,
-                },
-            })
-
-            if (response.url) {
-                window.location.href = response.url
-            }
-        } catch (error) {
-            if (error?.statusCode === 409) {
-                message.warning("This ticket is currently unavailable. Please refresh or try again shortly.")
-            } else {
-                message.error("System error, cannot proceed to checkout.")
-            }
-            console.error(error)
-        } finally {
-            isProcessing.value = false
-        }
-    }
-
-    const validateAndCheckout = async () => {
-        if (bookingMismatch.value) return
-        const displayedEdition = activeTicket.value?.event_edition_id
-        const displayedTicketId = activeTicket.value?.id
-        const displayedPriceId = activeTicket.value?.priceId
-        // ดึงข้อมูลล่าสุดจาก Server ก่อน (กันคนค้างหน้าเว็บไว้นาน)
-        await refresh()
-        const ticket = activeTicket.value
-        if (
-            ticketError.value ||
-            bookingMismatch.value ||
-            !ticket ||
-            ticket.event_edition_id !== displayedEdition ||
-            ticket.id !== displayedTicketId ||
-            ticket.priceId !== displayedPriceId
-        ) {
-            message.warning(
-                "The ticket on sale has changed. Please review the current ticket before purchasing.",
-            )
-            return
-        }
-        // 1. ตรวจสอบสต๊อกตั๋ว
-        if (ticket.stock_quantity <= 0) {
-            Modal.info({
-                title: "Ticket Unavailble",
-                content: h("div", { class: "lanna-modal-content" }, [
-                    h(
-                        "p",
-                        "We apologize, but this ticket category is currently sold out.",
-                    ),
-                    h(
-                        "p",
-                        "Please check back later or contact our support team for further assistance.",
-                    ),
-                ]),
-                okText: "Understood",
-                centered: true,
-                maskClosable: true,
-                // เพิ่มสไตล์ให้เข้ากับธีม Gold & Night
-                wrapClassName: "lanna-soldout-modal",
-            })
-            return
-        }
-
-        // 2. ตรวจสอบสถานะ Login
-        if (!user.value || !user.value.email) {
-            showLoginWarning()
-            return
-        }
-
-        const priceId = ticket.priceId
-        handleCheckout(priceId, ticket.event_edition_id)
-    }
-
-    const showLoginWarning = () => {
-        Modal.warning({
-            title: "Please Login First",
-            content:
-                "You must be logged in to purchase a ticket. Please sign in to your account to continue.",
-            okText: "Go to Login",
-            centered: true,
-            maskClosable: true,
-            onOk() {
-                navigateTo("/login")
+    const guestEmailRules = [
+        {
+            required: true,
+            validator: async (_rule, value) => {
+                try {
+                    normalizeAccountEmail(value)
+                } catch {
+                    return Promise.reject("Please enter a valid email address.")
+                }
             },
-        })
-    }
+        },
+    ]
+    const guestConfirmEmailRules = [
+        {
+            required: true,
+            validator: async (_rule, value) => {
+                let confirmEmail
+                try {
+                    confirmEmail = normalizeAccountEmail(value)
+                } catch {
+                    return Promise.reject("Please confirm your email address.")
+                }
+                let email
+                try {
+                    email = normalizeAccountEmail(guestForm.email)
+                } catch {
+                    return Promise.resolve()
+                }
+                if (email !== confirmEmail) {
+                    return Promise.reject("Email addresses do not match.")
+                }
+            },
+        },
+    ]
 </script>
 
 <template>
@@ -196,20 +147,12 @@
 
             <div class="hero-inner">
                 <div class="location-tag">
-                    <EnvironmentOutlined /> CHIANG MAI, THAILAND
+                    <MapPin /> CHIANG MAI, THAILAND
                 </div>
                 <h1 class="main-title">
                     Yi Peng <span class="gold-text">Festival</span>
                 </h1>
-                <p class="main-subtitle">
-                    {{
-                        selectedEvent
-                            ? `The Light of Spiritual Heritage ${selectedEvent.event_year}`
-                            : "The Light of Spiritual Heritage"
-                    }}
-                </p>
-                <p v-if="selectedEvent">
-                    {{ selectedEvent.name }} ·
+                <p v-if="selectedEvent" class="date-range">
                     {{
                         formatEventDates(
                             selectedEvent.starts_on,
@@ -217,18 +160,18 @@
                         )
                     }}
                 </p>
+                <p class="main-subtitle">“ The Light of Spiritual Heritage ”</p>
+
                 <div class="hero-actions">
                     <a-button type="primary" class="btn-reserve" href="#ticket">
-                        RESERVE NOW <ArrowRightOutlined />
+                        {{ activeTicket && !ticketError && activeTicket.stock_quantity > 0 ? "RESERVE NOW" : "TICKET INFO" }}
+                        <ArrowRight />
                     </a-button>
                 </div>
             </div>
 
-            <div class="lantern-stream">
-                <div
-                    v-for="i in 12"
-                    :key="'l' + i"
-                    class="floating-lantern"></div>
+            <div class="lantern-stream" aria-hidden="true">
+                <SkyLantern v-for="i in 12" :key="i" class="floating-lantern" />
             </div>
         </section>
 
@@ -254,8 +197,9 @@
                             into the night sky. For the people of Northern
                             Thailand, this is more than a spectacle. It is a
                             chance to let go of the past through
-                            <em>sado khro</em> (<span lang="th">สะเดาะเคราะห์</span>),
-                            a ritual for warding off misfortune.
+                            <em>sado khro</em> (<span lang="th"
+                                >สะเดาะเคราะห์</span
+                            >), a ritual for warding off misfortune.
                         </p>
                         <p>
                             As these golden orbs ascend, they carry silent
@@ -284,7 +228,9 @@
                                 <span class="num">100%</span>
                                 <span class="plus">Local</span>
                             </div>
-                            <span class="lab craft-label">Handcrafted &amp; Eco-Friendly</span>
+                            <span class="lab craft-label"
+                                >Handcrafted &amp; Eco-Friendly</span
+                            >
                         </div>
                     </div>
                 </div>
@@ -292,12 +238,16 @@
 
             <div class="lanna-divider"></div>
 
-            <section id="atmosphere" class="section-v2">
+            <section
+                id="atmosphere"
+                class="section-v2"
+                tabindex="-1"
+                aria-labelledby="home-gallery-title">
                 <div class="container">
-                    <div class="section-header text-center flex-header">
+                    <div class="section-header text-center flex-header section-header--with-action">
                         <div>
                             <span class="sub-label">ATMOSPHERE</span>
-                            <h2 class="title-v2">
+                            <h2 id="home-gallery-title" class="title-v2">
                                 Event Gallery
                                 <span v-if="galleryYear">{{
                                     galleryYear
@@ -305,7 +255,7 @@
                             </h2>
                         </div>
                         <NuxtLink :to="galleryLink" class="view-all-link">
-                            VIEW ALL <AppstoreOutlined />
+                            VIEW ALL <LayoutGrid />
                         </NuxtLink>
                     </div>
 
@@ -318,9 +268,7 @@
                         :photos="galleryPhotos"
                         square />
 
-                    <div
-                        v-else
-                        class="text-center py-10">
+                    <div v-else class="text-center py-10">
                         <a-empty description="No atmosphere photos yet." />
                     </div>
                 </div>
@@ -328,10 +276,16 @@
 
             <div class="lanna-divider"></div>
 
-            <section id="schedule" class="section-v2">
+            <section
+                id="schedule"
+                class="section-v2"
+                tabindex="-1"
+                aria-labelledby="home-schedule-title">
                 <div class="section-header text-center">
                     <span class="sub-label">EVENT PROGRAM</span>
-                    <h2 class="title-v2">Evening Itinerary</h2>
+                    <h2 id="home-schedule-title" class="title-v2">
+                        Evening Itinerary
+                    </h2>
                 </div>
 
                 <div v-if="pending" class="text-center">
@@ -359,31 +313,13 @@
             </section>
 
             <div v-if="activeTicket" class="lanna-divider"></div>
-            <section v-if="ticketError" id="ticket" class="section-v2">
-                <a-alert
-                    type="warning"
-                    show-icon
-                    message="Ticket information is temporarily unavailable"
-                    description="We could not verify this ticket’s event year and dates. Please reload or contact support before purchasing.">
-                    <template #action
-                        ><a-button @click="refresh()" :loading="ticketPending"
-                            >Try again</a-button
-                        ></template
-                    >
-                </a-alert>
-            </section>
-
             <section
-                v-else-if="!activeTicket && hasBookingTarget && !ticketPending"
+                v-if="activeTicket && !ticketError"
                 id="ticket"
-                class="section-v2">
-                <a-alert
-                    type="info"
-                    show-icon
-                    message="The requested ticket is no longer available for booking." />
-            </section>
-            <section v-else-if="activeTicket" id="ticket" class="section-v2">
-                <div class="section-header flex-header ticket-section-header">
+                class="section-v2"
+                tabindex="-1"
+                aria-label="Tickets">
+                <div class="section-header flex-header ticket-section-header section-header--with-action">
                     <div>
                         <span class="sub-label">ADMISSION</span>
                         <h2 class="title-v2">Your Golden Passage</h2>
@@ -396,9 +332,9 @@
                                 edition: String(activeTicket.event_edition_id),
                             },
                         }"
-                        class="view-all-link"
-                        >VIEW DETAIL <EyeOutlined
-                    /></NuxtLink>
+                        class="view-all-link">
+                        VIEW DETAIL <Eye />
+                    </NuxtLink>
                 </div>
 
                 <div class="ticket-artistic-wrap">
@@ -414,13 +350,11 @@
                         :price="activeTicket.price"
                         :currency="activeTicket.currency"
                         :stock="activeTicket.stock_quantity"
-                        action-label="SECURE CHECKOUT"
+                        action-label="BUY TICKET"
                         :loading="isProcessing"
-                        :disabled="
-                            isProcessing || ticketPending || bookingMismatch
-                        "
+                        :disabled="isProcessing || !canOpenBooking"
                         secure
-                        @action="validateAndCheckout(activeTicket)">
+                        @action="openBookingTerms">
                         <a-alert
                             v-if="bookingMismatch"
                             type="warning"
@@ -435,22 +369,55 @@
                     </TicketOffer>
                 </div>
             </section>
+            <section
+                v-else
+                id="ticket"
+                class="section-v2"
+                tabindex="-1"
+                aria-labelledby="home-tickets-title">
+                <div class="ticket-status-card">
+                    <span class="sub-label">ADMISSION</span>
+                    <div role="status">
+                        <h2 id="home-tickets-title">
+                            <template v-if="ticketError">We couldn’t load ticket information</template>
+                            <template v-else-if="ticketPending">Loading ticket information…</template>
+                            <template v-else-if="hasBookingTarget">The requested ticket is no longer available for booking</template>
+                            <template v-else>Tickets are not on sale yet</template>
+                        </h2>
+                        <p v-if="ticketError">Please try again or contact support if the problem continues.</p>
+                        <p v-else-if="!ticketPending && !hasBookingTarget">Check back here for ticket updates.</p>
+                    </div>
+                    <a-button v-if="ticketError" class="home-outline-button"
+                        :loading="ticketPending" @click="refresh()">Try again</a-button>
+                </div>
+            </section>
+
+            <TicketBookingTerms
+                v-model:open="bookingTermsOpen"
+                v-model:accepted="acceptedBookingTerms"
+                :busy="isProcessing || ticketPending"
+                :blocked="bookingBlocked"
+                @confirm="validateAndCheckout" />
 
             <div class="lanna-divider"></div>
 
             <section
                 v-if="selectedVenue && !venueError"
                 id="venue"
-                class="section-v2">
+                class="section-v2"
+                tabindex="-1"
+                aria-labelledby="home-venue-title">
                 <div class="section-header text-center">
                     <span class="sub-label">THE VENUE</span>
-                    <h2 class="title-v2">{{ selectedVenue.name }}</h2>
+                    <h2 id="home-venue-title" class="title-v2">
+                        {{ selectedVenue.name }}
+                    </h2>
                 </div>
 
                 <div class="venue-container">
                     <div class="venue-info-card">
                         <div class="venue-detail">
-                            <EnvironmentOutlined class="v-icon" />
+                            <MapPin class="v-icon" />
                             <div>
                                 <h4>Location</h4>
                                 <p class="venue-configured-text">
@@ -462,6 +429,7 @@
 
                     <div class="map-wrapper">
                         <iframe
+                            v-if="allows('maps')"
                             :src="selectedVenue.map_embed_url"
                             :title="`Map: ${selectedVenue.name}`"
                             referrerpolicy="no-referrer"
@@ -470,6 +438,15 @@
                             style="border: 0"
                             allowfullscreen=""
                             loading="lazy"></iframe>
+                        <div v-else class="map-consent-placeholder">
+                            <p>
+                                The embedded Google map is off. You can still
+                                use the venue address above.
+                            </p>
+                            <a-button class="home-outline-button" @click="openCookieSettings"
+                                >Cookie settings</a-button
+                            >
+                        </div>
                     </div>
                     <div class="venue-info-card venue-atmosphere-card">
                         <div class="venue-detail">
@@ -490,20 +467,44 @@
                         square />
                 </div>
             </section>
+            <section
+                v-else
+                id="venue"
+                class="section-v2"
+                tabindex="-1"
+                aria-labelledby="home-venue-title">
+                <div class="section-header text-center">
+                    <span class="sub-label">THE VENUE</span>
+                    <h2 id="home-venue-title" class="title-v2">Location</h2>
+                    <p class="section-status">
+                        {{
+                            venueError
+                                ? "Venue information is temporarily unavailable."
+                                : "Venue details are not available yet."
+                        }}
+                    </p>
+                </div>
+            </section>
 
             <div class="lanna-divider"></div>
 
-            <section id="articles" class="section-v2">
+            <section
+                id="articles"
+                class="section-v2"
+                tabindex="-1"
+                aria-labelledby="home-articles-title">
                 <div class="container">
                     <div
-                        class="section-header text-center flex-header"
+                        class="section-header text-center flex-header section-header--with-action"
                         style="margin-bottom: 40px">
                         <div>
                             <span class="sub-label">INSIGHTS</span>
-                            <h2 class="title-v2">Lanna Chronicles</h2>
+                            <h2 id="home-articles-title" class="title-v2">
+                                Lanna Chronicles
+                            </h2>
                         </div>
                         <NuxtLink to="/articles" class="view-all-link">
-                            VIEW ALL <AppstoreOutlined />
+                            VIEW ALL <LayoutGrid />
                         </NuxtLink>
                     </div>
 
@@ -511,7 +512,11 @@
                         <a-spin size="large" />
                     </div>
 
-                    <div v-else class="article-grid">
+                    <div v-else-if="articlesError" class="text-center py-10" role="alert">
+                        <a-empty description="Couldn’t load articles." />
+                    </div>
+
+                    <div v-else-if="articles?.length" class="article-grid">
                         <a-row :gutter="[24, 24]">
                             <a-col
                                 v-for="article in articles"
@@ -532,7 +537,7 @@
                                                 "
                                                 :alt="article.title" />
                                             <div class="card-date">
-                                                <CalendarOutlined />
+                                                <Calendar />
                                                 {{
                                                     dayjs(
                                                         article.created_at,
@@ -543,7 +548,7 @@
 
                                         <div class="card-content">
                                             <div class="category-info">
-                                                <ReadOutlined /> ARTICLE
+                                                <BookOpen /> ARTICLE
                                             </div>
                                             <h3 class="card-title">
                                                 {{ article.title }}
@@ -558,7 +563,7 @@
                                                 <span class="read-more"
                                                     >READ STORY</span
                                                 >
-                                                <RightOutlined
+                                                <ChevronRight
                                                     class="arrow-icon" />
                                             </div>
                                         </div>
@@ -567,11 +572,76 @@
                             </a-col>
                         </a-row>
                     </div>
+                    <div v-else class="text-center py-10">
+                        <a-empty description="No articles published yet." />
+                    </div>
                 </div>
             </section>
         </a-layout-content>
 
         <footer class="footer-modern"></footer>
+
+        <AnnouncementModal />
+
+        <a-modal
+            v-model:open="guestModalOpen"
+            title="Enter Your Email to Continue"
+            centered
+            :footer="null"
+            :width="440"
+            wrap-class-name="lanna-guest-modal">
+            <p class="guest-modal-desc">
+                No account required. We will send your E-Ticket directly to this
+                email after payment.
+            </p>
+            <a-alert
+                v-if="guestError"
+                type="error"
+                show-icon
+                :message="guestError"
+                class="guest-modal-alert" />
+            <a-form
+                :model="guestForm"
+                layout="vertical"
+                @finish="submitGuestCheckout">
+                <a-form-item
+                    label="Email Address"
+                    name="email"
+                    :rules="guestEmailRules">
+                    <a-input
+                        v-model:value="guestForm.email"
+                        type="email"
+                        size="large"
+                        placeholder="you@example.com"
+                        autocomplete="email" />
+                </a-form-item>
+                <a-form-item
+                    label="Confirm Email Address"
+                    name="confirmEmail"
+                    :dependencies="['email']"
+                    :rules="guestConfirmEmailRules">
+                    <a-input
+                        v-model:value="guestForm.confirmEmail"
+                        type="email"
+                        size="large"
+                        placeholder="Re-enter your email"
+                        autocomplete="email" />
+                </a-form-item>
+                <a-button
+                    type="primary"
+                    html-type="submit"
+                    block
+                    size="large"
+                    :loading="isProcessing"
+                    class="guest-submit-btn">
+                    CONTINUE TO CHECKOUT
+                </a-button>
+            </a-form>
+            <p class="guest-login-hint">
+                Already have an account?
+                <NuxtLink to="/login">Sign in</NuxtLink>
+            </p>
+        </a-modal>
     </div>
 </template>
 
@@ -591,7 +661,9 @@
     .venue-route-photos {
         margin-top: 30px;
 
-        h3 { color: $color-soft-amber; }
+        h3 {
+            color: $color-soft-amber;
+        }
     }
 
     .ticket-perks {
@@ -609,7 +681,7 @@
             align-items: center;
             gap: 8px;
 
-            .anticon {
+            .lucide {
                 color: $color-gold;
             }
         }
@@ -665,6 +737,50 @@
             iframe {
                 display: block;
             }
+            .map-consent-placeholder {
+                padding: 24px;
+                text-align: center;
+                color: #e2e8f0;
+            }
+        }
+    }
+
+    .ticket-status-card {
+        padding: clamp(24px, 5vw, 48px);
+        text-align: center;
+        background: $color-deep-bg;
+        border: 1px solid rgba($color-gold, 0.3);
+        border-radius: 24px;
+
+        h2 {
+            color: $color-soft-amber;
+            font-size: clamp(1.35rem, 3vw, 2rem);
+            margin: 8px 0 0;
+        }
+
+        p {
+            color: #e2e8f0;
+            margin: 8px 0 0;
+        }
+
+        .home-outline-button { margin-top: 16px; }
+    }
+
+    .home-outline-button.ant-btn {
+        min-height: 44px;
+        background: $color-night-blue;
+        border-color: $color-gold;
+        color: $color-soft-amber;
+
+        &:not(:disabled):is(:hover, :active) {
+            background: $color-gold;
+            border-color: $color-gold;
+            color: $color-deep-bg;
+        }
+
+        &:focus-visible {
+            outline: 2px solid $color-gold;
+            outline-offset: 3px;
         }
     }
 
@@ -724,6 +840,9 @@
             border-color: $color-gold;
             gap: 15px;
         }
+        @media (max-width: 768px) {
+            margin-bottom: 16px;
+        }
     }
 
     .layout-wrapper {
@@ -757,6 +876,30 @@
         .hero-inner {
             z-index: 30;
             text-align: center;
+            padding: 0 20px;
+        }
+
+        &::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: 5;
+            pointer-events: none;
+            background: linear-gradient(
+                to bottom,
+                rgba($color-night-blue, 0.08) 0%,
+                rgba($color-night-blue, 0.24) 50%,
+                rgba($color-night-blue, 0.45) 100%
+            );
+        }
+
+        .date-range {
+            margin: 14px auto 0;
+            color: $color-soft-amber;
+            font-size: 1rem;
+            font-weight: 600;
+            letter-spacing: 2.5px;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
         }
 
         .location-tag {
@@ -788,11 +931,17 @@
             color: white;
         }
         .main-subtitle {
-            font-size: 1.4rem;
+            font-size: 1.2rem;
             color: $color-soft-amber;
             margin: 30px 0;
             letter-spacing: 3px;
             font-weight: 300;
+        }
+        .date-range {
+            font-size: 1rem;
+            color: rgba(255, 255, 255, 0.8);
+            margin-top: 1.2rem;
+            font-weight: 200;
         }
     }
 
@@ -854,43 +1003,22 @@
     .floating-lantern {
         position: absolute;
         bottom: -100px;
-        width: 35px;
-        height: 50px;
-        background: radial-gradient(
-            circle at 50% 85%,
-            #fffdf0 0%,
-            #ffdf6d 20%,
-            #ff9224 55%,
-            #d94100 100%
-        );
-        border-radius: 35% 35% 20% 20% / 40% 40% 15% 15%;
-        box-shadow:
-            0 0 15px rgba(255, 146, 36, 0.6),
-            0 0 30px rgba(255, 223, 109, 0.4),
-            inset 0 -6px 12px rgba(255, 255, 255, 0.3);
+        width: clamp(1.625rem, 6vw, 3.125rem);
         opacity: 0;
         animation: lanternFloat 22s linear infinite;
 
-        &::after {
-            content: "";
-            position: absolute;
-            bottom: -3px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 6px;
-            height: 6px;
-            background: $color-soft-amber;
-            border-radius: 50%;
-            box-shadow:
-                0 0 8px #fff,
-                0 0 16px $color-soft-amber;
+        @media (prefers-reduced-motion: reduce) {
+            bottom: var(--lantern-rest-height);
+            opacity: 0.65;
+            animation: none;
         }
 
-        @for $i from 1 through 15 {
+        @for $i from 1 through 12 {
             &:nth-child(#{$i}) {
+                --lantern-glow-delay: #{-100s * ($i - 1)};
+                --lantern-rest-height: #{15% + math.random(65) * 1%};
                 left: math.random(95) * 1%;
                 animation-delay: math.random(25) * 1s;
-                transform: scale(0.4 + math.div(math.random(8), 10));
                 animation-duration: 18s + math.random(10) * 1s;
             }
         }
@@ -899,12 +1027,16 @@
     .section-v2 {
         padding: 120px 0;
     }
-    #ticket {
-        scroll-margin-top: 70px;
+    .section-v2[tabindex="-1"] {
+        scroll-margin-top: 82px;
 
         @media (min-width: 768px) {
-            scroll-margin-top: 80px;
+            scroll-margin-top: 92px;
         }
+    }
+    .section-status {
+        color: #cbd5e1;
+        margin-bottom: 0;
     }
     .sub-label {
         color: $color-gold;
@@ -925,6 +1057,9 @@
         font-size: clamp(2.5rem, 5vw, 3.5rem);
         color: #fff;
         margin: 15px 0 60px;
+        @media (max-width: 768px) {
+            margin-bottom: 16px;
+        }
     }
 
     .history-grid {
@@ -1195,23 +1330,46 @@
         justify-content: center;
     }
     .btn-reserve {
-        background: rgba($color-night-blue, 0.1) !important;
+        position: relative;
+        overflow: hidden;
+        isolation: isolate;
+        background: $color-gold !important;
         border: 1px solid $color-gold !important;
-        color: $color-gold !important;
-        height: 60px !important;
-        letter-spacing: 3px;
-        font-weight: 700;
-        border-radius: 0 !important;
-        transition: all 0.3s !important;
-        width: 250px;
-        display: flex;
+        color: $color-night-blue !important;
+        height: 54px !important;
+        padding: 0 36px !important;
+        letter-spacing: 2px;
+        font-weight: 800;
+        border-radius: 999px !important;
+        box-shadow: 0 10px 28px rgba($color-gold, 0.28);
+        transition: all 0.25s ease !important;
+        width: auto;
+        min-width: 230px;
+        display: inline-flex;
         align-items: center;
         justify-content: center;
+        @media (prefers-reduced-motion: no-preference) {
+            &::after {
+                content: "";
+                position: absolute;
+                inset: 0;
+                z-index: -1;
+                pointer-events: none;
+                background: linear-gradient(
+                    110deg,
+                    transparent 30%,
+                    rgba(255, 255, 255, 0.38) 50%,
+                    transparent 70%
+                );
+                animation: reserve-button-shine 5s ease-in-out infinite;
+            }
+        }
         &:hover {
-            background: $color-gold !important;
+            background: $color-soft-amber !important;
+            border-color: $color-soft-amber !important;
             color: $color-night-blue !important;
-            transform: translateY(-3px);
-            box-shadow: 0 10px 20px rgba($color-gold, 0.2);
+            transform: translateY(-2px);
+            box-shadow: 0 14px 32px rgba($color-gold, 0.4);
         }
         &:focus-visible {
             outline: 3px solid #fff;
@@ -1219,6 +1377,16 @@
             box-shadow:
                 0 0 0 3px $color-night-blue,
                 0 0 0 8px $color-night-blue;
+        }
+    }
+
+    @keyframes reserve-button-shine {
+        0% {
+            transform: translateX(-100%);
+        }
+        55%,
+        100% {
+            transform: translateX(100%);
         }
     }
 
@@ -1263,15 +1431,64 @@
     }
 
     @media (max-width: 768px) {
+        .section-v2 {
+            padding: 56px 0;
+        }
+        .lanna-divider {
+            height: 28px;
+            margin: 8px 0;
+            &::after {
+                padding: 0 18px;
+                letter-spacing: 10px;
+                font-size: 0.95rem;
+            }
+        }
+        .title-v2 {
+            font-size: clamp(1.85rem, 7.5vw, 2.5rem);
+            margin: 8px 0 24px;
+        }
+        .content-container {
+            padding: 0 16px;
+        }
+        .venue-container {
+            gap: 16px;
+        }
         .venue-container .venue-info-card {
-            padding: 24px 20px;
+            padding: 20px 18px;
+            border-radius: 18px;
             .venue-detail {
-                gap: 16px;
+                gap: 14px;
             }
         }
         .history-grid {
             grid-template-columns: 1fr;
-            gap: 40px;
+            gap: 28px;
+            .main-text {
+                font-size: 1rem;
+                line-height: 1.75;
+            }
+            .history-stat {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 16px;
+            }
+            .stat-divider {
+                display: none;
+            }
+            .stat-item {
+                border-left-width: 2px;
+                padding: 4px 0 4px 14px;
+                .num {
+                    font-size: 2.25rem;
+                }
+                .plus {
+                    font-size: 0.85rem;
+                }
+                .lab {
+                    font-size: 0.72rem;
+                    letter-spacing: 1px;
+                }
+            }
         }
         .ticket-card-v2 {
             flex-direction: column;
@@ -1280,9 +1497,83 @@
                 border-bottom: 2px dashed rgba($color-gold, 0.2);
             }
         }
-        .timeline-item {
-            flex-direction: column;
-            gap: 15px;
+        .timeline-container {
+            position: relative;
+            gap: 0;
+            padding-left: 22px;
+            margin-left: 6px;
+            border-left: 2px solid rgba($color-gold, 0.28);
+
+            .timeline-item {
+                position: relative;
+                flex-direction: column;
+                gap: 4px;
+                padding: 0 0 22px;
+                background: transparent;
+                border: none;
+                border-radius: 0;
+
+                &:last-child {
+                    padding-bottom: 0;
+                }
+
+                &:hover {
+                    background: transparent;
+                    transform: none;
+                }
+
+                &::before {
+                    content: "";
+                    position: absolute;
+                    left: -29px;
+                    top: 6px;
+                    width: 12px;
+                    height: 12px;
+                    border-radius: 50%;
+                    background: $color-gold;
+                    box-shadow: 0 0 0 4px $color-night-blue;
+                }
+
+                .time-box {
+                    min-width: 0;
+                    font-size: 0.9rem;
+                    letter-spacing: 0.5px;
+                }
+
+                .event-content {
+                    h3 {
+                        font-size: 1.15rem;
+                        margin: 0 0 4px;
+                    }
+                    p {
+                        font-size: 0.9rem;
+                        line-height: 1.5;
+                    }
+                }
+            }
+        }
+        .article-grid {
+            padding: 0;
+        }
+        .article-modern-card {
+            border-radius: 16px;
+            .card-image {
+                height: 185px;
+            }
+            .card-content {
+                padding: 20px;
+                .card-title {
+                    font-size: 1.25rem;
+                    margin-bottom: 10px;
+                }
+                .card-excerpt {
+                    font-size: 0.88rem;
+                    margin-bottom: 16px;
+                }
+                .card-footer {
+                    padding-top: 14px;
+                }
+            }
         }
         .footer-grid {
             flex-direction: column;
@@ -1363,7 +1654,7 @@
                 margin-bottom: 15px;
                 line-height: 1.4;
                 display: -webkit-box;
-                line-clamp: 2;
+                -webkit-line-clamp: 3;
                 -webkit-box-orient: vertical;
                 overflow: hidden;
             }
@@ -1460,6 +1751,7 @@
         font-weight: 600;
         text-decoration: none;
         transition: color 0.3s;
+        align-self: flex-end;
     }
 
     .view-all-link:hover {
@@ -1475,6 +1767,51 @@
         outline-offset: 4px;
     }
 
+    @media (max-width: 768px) {
+        .section-header--with-action {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            column-gap: 8px;
+            row-gap: 0;
+            align-items: center;
+            text-align: start;
+
+            > div {
+                display: contents;
+            }
+
+            .sub-label {
+                grid-area: 1 / 1 / 2 / -1;
+                font-size: clamp(0.7rem, 3vw, 0.85rem);
+                letter-spacing: clamp(1px, 0.6vw, 4px);
+            }
+
+            .title-v2 {
+                grid-area: 2 / 1;
+                margin-top: 6px;
+                margin-bottom: 18px;
+            }
+
+            .view-all-link {
+                grid-area: 2 / 2;
+                align-self: end;
+                justify-self: end;
+                min-height: 36px;
+                margin-top: 6px;
+                margin-bottom: 20px;
+                gap: 6px;
+                font-size: clamp(0.7rem, 3vw, 0.8rem);
+                letter-spacing: 1px;
+                white-space: nowrap;
+
+                &:focus-visible {
+                    outline: 2px solid $color-gold;
+                    outline-offset: 4px;
+                }
+            }
+        }
+    }
+
     .ticket-artistic-wrap {
         width: 100%;
         max-width: 800px;
@@ -1484,6 +1821,9 @@
         flex-direction: column;
         align-items: center;
         gap: 20px;
+        @media (max-width: 768px) {
+            padding-top: 24px;
+        }
     }
 </style>
 
@@ -1495,28 +1835,74 @@
     }
 
     .lanna-soldout-modal {
-        .ant-modal-content {
-            background: #0f172a;
-            border: 1px solid rgba(212, 175, 55, 0.3);
-            border-radius: 15px;
-        }
         .ant-modal-confirm-title {
-            color: #d4af37 !important;
             font-weight: 800;
             font-size: 1.2rem;
         }
         .ant-modal-confirm-content {
-            color: rgba(255, 255, 255, 0.8) !important;
             margin-top: 12px;
         }
-        .ant-btn-primary {
+    }
+    .lanna-guest-modal {
+        .ant-modal-content {
+            background: #0f172a;
+            border: 1px solid rgba(212, 175, 55, 0.35);
+            border-radius: 18px;
+            padding: 28px 28px 26px;
+        }
+        .ant-modal-header {
+            background: transparent;
+            border-color: rgba(212, 175, 55, 0.2);
+            margin-bottom: 14px;
+        }
+        .ant-modal-title,
+        .ant-modal-close {
+            color: #d4af37;
+        }
+        .ant-form-item {
+            margin-bottom: 22px;
+        }
+        .ant-form-item-label {
+            padding-bottom: 8px;
+        }
+        .ant-form-item-label > label {
+            color: rgba(255, 255, 255, 0.85);
+        }
+        .ant-form-item-explain-error {
+            margin-top: 6px;
+            font-size: 0.825rem;
+            line-height: 1.4;
+        }
+        .guest-modal-desc {
+            color: rgba(255, 255, 255, 0.72);
+            margin: 0 0 24px;
+            line-height: 1.6;
+        }
+        .guest-modal-alert {
+            margin-bottom: 20px;
+        }
+        .guest-submit-btn {
+            margin-top: 10px;
+            height: 46px;
             background: #d4af37;
             border-color: #d4af37;
             color: #020617;
-            font-weight: 700;
+            font-weight: 800;
+            letter-spacing: 0.5px;
             &:hover {
-                background: #fff;
+                background: #fff !important;
+                border-color: #fff !important;
+                color: #020617 !important;
+            }
+        }
+        .guest-login-hint {
+            margin: 20px 0 0;
+            text-align: center;
+            color: rgba(255, 255, 255, 0.65);
+            font-size: 0.875rem;
+            a {
                 color: #d4af37;
+                font-weight: 700;
             }
         }
     }

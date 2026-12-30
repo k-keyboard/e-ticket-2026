@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { createError } from 'h3'
 import type Stripe from 'stripe'
 import type { Pool, RowDataPacket } from 'mysql2/promise'
@@ -6,6 +6,7 @@ import { getCheckoutCustomerName } from './stripeCustomer.ts'
 import { parseTicketMetadata } from './ticketMetadata.ts'
 import { parseEventSnapshot } from '../../shared/eventEdition.ts'
 import { readTicketInclusionsSnapshot } from '../../shared/ticketInclusions.ts'
+import { normalizeAccountEmail } from '../../shared/accountPolicy.ts'
 import { consumeCheckoutReservation } from './checkoutReservations.ts'
 
 type Confirmation = {
@@ -13,6 +14,8 @@ type Confirmation = {
     orderId: number
     customerName: string
     items: { event_year: number | null }[]
+    ticketAccessUrl?: string
+    setupPasswordUrl?: string
 }
 
 type Dependencies = {
@@ -105,6 +108,15 @@ export const fulfillCheckoutSession = async ({ stripe, db, sendConfirmationEmail
                 const [accounts]: any = await connection.query('SELECT id FROM users WHERE id = ? FOR UPDATE', [Number(accountId)])
                 if (!accounts.length) throw createError({ statusCode: 409, message: 'Purchased account is missing; manual review required' })
                 customerUserId = Number(accountId)
+            } else {
+                const normalizedEmail = normalizeAccountEmail(email)
+                const [accounts]: any = await connection.query('SELECT id, status FROM users WHERE email = ? FOR UPDATE', [normalizedEmail])
+                if (accounts.length > 0) {
+                    customerUserId = Number(accounts[0].id)
+                } else {
+                    const [created]: any = await connection.query('INSERT INTO users (email, role, status) VALUES (?, "traveler", "pending")', [normalizedEmail])
+                    customerUserId = Number(created.insertId)
+                }
             }
             const [order]: any = await connection.query(`INSERT INTO orders
                 (stripe_session_id, customer_name, customer_email, customer_phone, total_amount, status, payment_status, currency, created_at)
@@ -138,10 +150,45 @@ export const fulfillCheckoutSession = async ({ stripe, db, sendConfirmationEmail
         WHERE session_id = ? AND email_status IN ('pending', 'failed')`, [session.id])
     if (mailClaim.affectedRows === 1) {
         try {
-            const [snapshots]: any = await db.query(`SELECT event_year, event_name_snapshot,
+            const [orders] = await db.query<(RowDataPacket & { customer_name: string })[]>(
+                'SELECT customer_name FROM orders WHERE id = ?', [orderId],
+            )
+            const savedOrder = orders[0]
+            if (!savedOrder) throw new Error('Fulfilled order not found')
+            const [snapshots]: any = await db.query(`SELECT id, event_year, event_name_snapshot,
                 DATE_FORMAT(event_starts_on, '%Y-%m-%d') AS event_starts_on,
                 DATE_FORMAT(event_ends_on, '%Y-%m-%d') AS event_ends_on FROM order_tickets WHERE order_id = ?`, [orderId])
-            await sendConfirmationEmail({ email, orderId, customerName, items: snapshots })
+            const siteUrl = process.env.PUBLIC_SITE_URL?.replace(/\/$/, '')
+            let ticketAccessUrl: string | undefined
+            let setupPasswordUrl: string | undefined
+            if (siteUrl && snapshots[0]?.id) {
+                const rawAccessToken = randomBytes(32).toString('hex')
+                const accessTokenHash = createHash('sha256').update(rawAccessToken).digest('hex')
+                await db.query(`INSERT INTO ticket_access_tokens (order_id, issued_ticket_id, token_hash)
+                    VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE token_hash = VALUES(token_hash)`,
+                [orderId, snapshots[0].id, accessTokenHash])
+                ticketAccessUrl = `${siteUrl}/tickets/access?token=${rawAccessToken}`
+            }
+            if (siteUrl) {
+                const normalizedEmail = normalizeAccountEmail(email)
+                const [userRows]: any = await db.query('SELECT id, status FROM users WHERE email = ? LIMIT 1', [normalizedEmail])
+                if (userRows[0]?.status === 'pending') {
+                    const setupToken = randomBytes(32).toString('hex')
+                    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000)
+                    await db.query('DELETE FROM verification_tokens WHERE email = ?', [normalizedEmail])
+                    await db.query('INSERT INTO verification_tokens (email, token, expires_at) VALUES (?, ?, ?)',
+                        [normalizedEmail, setupToken, expiresAt])
+                    setupPasswordUrl = `${siteUrl}/setup-password?token=${setupToken}`
+                }
+            }
+            await sendConfirmationEmail({
+                email,
+                orderId,
+                customerName: savedOrder.customer_name,
+                items: snapshots,
+                ticketAccessUrl,
+                setupPasswordUrl,
+            })
             await db.query("UPDATE checkout_fulfillments SET email_status = 'sent', email_updated_at = NOW() WHERE session_id = ?", [session.id])
         } catch {
             await db.query("UPDATE checkout_fulfillments SET email_status = 'failed', email_updated_at = NOW() WHERE session_id = ?", [session.id])

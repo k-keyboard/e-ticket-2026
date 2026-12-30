@@ -1,13 +1,6 @@
 <script setup>
-import {
-    UserAddOutlined,
-    EditOutlined,
-    DeleteOutlined,
-    MailOutlined,
-    SyncOutlined,
-    TeamOutlined,
-    MoreOutlined, // เพิ่ม icon สำหรับเมนูมือถือ
-} from '@ant-design/icons-vue'
+import { describeProtectedApiError } from '#shared/protectedApiError'
+import { UserPlus, Pencil, Trash2, Mail, RotateCw, Users, MoreVertical } from 'lucide-vue-next'
 import { message, Modal } from 'ant-design-vue'
 import { canManageAccount } from '#shared/accountPolicy'
 
@@ -17,9 +10,10 @@ useHead({ title: 'จัดการผู้ใช้งาน | Lanna Admin' }
 
 // 2. Data Fetching
 const auth = useAuthStore()
+const sessionFetch = useSessionFetch()
 const headers = computed(() => ({ Authorization: `Bearer ${auth.token}` }))
 const canManage = record => !!auth.user && canManageAccount(auth.user, record)
-const { data, pending, error: usersError, refresh } = await useFetch('/api/users', { headers })
+const { data, pending, error: usersError, refresh } = await useFetch('/api/users', { headers, $fetch: sessionFetch })
 const userList = ref([])
 
 watch(
@@ -28,7 +22,6 @@ watch(
         if (newData) {
             userList.value = newData.map((user) => ({
                 ...user,
-                statusLoading: false,
             }))
         }
     },
@@ -78,7 +71,7 @@ const handleSave = async () => {
         submitting.value = true
         const method = isEditing.value ? 'PUT' : 'POST'
         const url = isEditing.value ? `/api/users/${formState.id}` : '/api/users'
-        await $fetch(url, { method, headers: headers.value, body: isEditing.value ? { role: formState.role } : formState })
+        await sessionFetch(url, { method, headers: headers.value, body: isEditing.value ? { role: formState.role } : formState })
         message.success(`${isEditing.value ? 'แก้ไข' : 'เพิ่ม'}ผู้ใช้งานสำเร็จ`)
         isModalOpen.value = false
         if (isEditing.value && formState.id === auth.user?.id) {
@@ -99,20 +92,11 @@ const handleSwitchStatus = async (record, checked) => {
     if (!canManage(record) || record.id === auth.user?.id) return
     const index = userList.value.findIndex((u) => u.id === record.id)
     if (index === -1) return
-    const oldStatus = userList.value[index].status
     const newStatus = checked ? 'active' : 'suspended'
 
-    userList.value[index].status = newStatus
-    userList.value[index].statusLoading = true
-    try {
-        await $fetch(`/api/users/${record.id}/status`, { method: 'PATCH', headers: headers.value, body: { status: newStatus } })
-        message.success(`สถานะผู้ใช้: ${checked ? 'เปิดใช้งาน' : 'ระงับ'}`)
-    } catch (err) {
-        userList.value[index].status = oldStatus
-        message.error('ไม่สามารถเปลี่ยนสถานะได้')
-    } finally {
-        userList.value[index].statusLoading = false
-    }
+    await sessionFetch(`/api/users/${record.id}/status`, { method: 'PATCH', headers: headers.value, body: { status: newStatus } })
+    const current = userList.value.find(user => user.id === record.id)
+    if (current) current.status = newStatus
 }
 
 // 7. Actions
@@ -123,7 +107,7 @@ const sendResetPassword = (email) => {
         centered: true,
         onOk: async () => {
             try {
-                await $fetch('/api/users/forgot-password', { method: 'POST', headers: headers.value, body: { email } })
+                await sessionFetch('/api/users/forgot-password', { method: 'POST', headers: headers.value, body: { email } })
                 message.success('ส่งอีเมลเรียบร้อยแล้ว')
             } catch (err) {
                 message.error('ส่งอีเมลไม่สำเร็จ')
@@ -140,7 +124,7 @@ const handleDelete = (id) => {
         centered: true,
         onOk: async () => {
             try {
-                await $fetch(`/api/users/${id}`, { method: 'DELETE', headers: headers.value })
+                await sessionFetch(`/api/users/${id}`, { method: 'DELETE', headers: headers.value })
                 message.success('ลบผู้ใช้งานเรียบร้อย')
                 refresh()
             } catch (err) {
@@ -153,11 +137,21 @@ const handleDelete = (id) => {
 const columns = [
     { title: 'ผู้ใช้งาน', key: 'user' },
     { title: 'บทบาท', key: 'role', width: 120 },
-    { title: 'สถานะ', key: 'status', width: 100, align: 'center' },
+    { title: 'สถานะ', key: 'status', width: 140, align: 'center' },
     { title: 'จัดการ', key: 'action', width: 150, align: 'right', responsive: ['md'] },
 ]
 
 // Helper function สำหรับสี Tag
+const searchText = ref('')
+const filteredUsers = computed(() => {
+    const term = searchText.value.trim().toLowerCase()
+    if (!term) return userList.value || []
+    return (userList.value || []).filter(item =>
+        item.email?.toLowerCase().includes(term) ||
+        item.role?.toLowerCase().includes(term) ||
+        String(item.id).includes(term)
+    )
+})
 const getRoleColor = (role) => {
     if (role === 'owner') return 'purple'
     if (role === 'staff') return 'gold'
@@ -170,25 +164,37 @@ const getRoleColor = (role) => {
         <div class="header-wrapper">
             <div class="header-content">
                 <a-typography-title :level="2" class="title-text">
-                    <TeamOutlined class="icon-gold" /> จัดการผู้ใช้งาน
+                    <Users class="icon-gold" /> จัดการผู้ใช้งาน
                 </a-typography-title>
                 <a-typography-text type="secondary" class="sub-title">
                     จัดการสิทธิ์เจ้าหน้าที่และผู้ใช้งานในระบบล้านนา
                 </a-typography-text>
             </div>
             <a-space class="header-actions">
-                <a-button @click="refresh" :loading="pending">
-                    <template #icon><SyncOutlined /></template>
+                <a-button class="admin-btn-reload" aria-label="รีเฟรชข้อมูล" @click="refresh" :loading="pending">
+                    <template #icon><RotateCw /></template>
                 </a-button>
-                <a-button type="primary" @click="openAddModal" class="gold-btn">
-                    <template #icon><UserAddOutlined /></template> เพิ่มผู้ใช้งาน
+                <a-button type="primary" @click="openAddModal" class="admin-btn-add">
+                    <template #icon><UserPlus /></template> เพิ่มผู้ใช้งาน
                 </a-button>
             </a-space>
         </div>
 
-        <a-alert v-if="usersError" type="error" show-icon message="โหลดผู้ใช้ไม่สำเร็จ กรุณาเข้าสู่ระบบใหม่ หรือตรวจ migration บัญชี" />
+        <a-row :gutter="[16, 16]" style="margin-bottom: 24px">
+            <a-col :xs="24" :md="12" :lg="8">
+                <a-input-search
+                    v-model:value="searchText"
+                    placeholder="ค้นหาอีเมล, สิทธิ์ หรือ ID..."
+                    size="large"
+                    enter-button
+                    allow-clear
+                />
+            </a-col>
+        </a-row>
+
+        <a-alert v-if="usersError" type="error" show-icon :message="describeProtectedApiError(usersError, 'โหลดผู้ใช้ไม่สำเร็จ กรุณาลองใหม่')" />
         <a-card :bordered="false" class="shadow-sm desktop-only">
-            <a-table :columns="columns" :data-source="userList" :loading="pending" row-key="id">
+            <a-table :columns="columns" :data-source="filteredUsers" :loading="pending" :scroll="{ x: 660 }" row-key="id">
                 <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'user'">
                         <a-space direction="vertical" :size="0">
@@ -204,25 +210,26 @@ const getRoleColor = (role) => {
                     </template>
 
                     <template v-else-if="column.key === 'status'">
-                        <a-switch
+                        <a-tag v-if="record.status === 'pending'" color="orange">ยังไม่ตั้งรหัสผ่าน</a-tag>
+                        <AdminStatusSwitch
+                            v-else
                             :checked="record.status === 'active'"
-                            :loading="record.statusLoading"
+                            :name="record.email" on-label="เปิดใช้" off-label="ระงับ"
                             :disabled="!canManage(record) || record.id === auth.user?.id"
-                            size="small"
-                            @change="(checked) => handleSwitchStatus(record, checked)"
+                            :save="checked => handleSwitchStatus(record, checked)"
                         />
                     </template>
 
                     <template v-else-if="column.key === 'action'">
                         <a-space v-if="canManage(record)">
                             <a-button size="small" @click="openEditModal(record)">
-                                <template #icon><EditOutlined /></template>
+                                <template #icon><Pencil /></template>
                             </a-button>
                             <a-button size="small" @click="sendResetPassword(record.email)">
-                                <template #icon><MailOutlined /></template>
+                                <template #icon><Mail /></template>
                             </a-button>
                             <a-button size="small" danger :disabled="record.id === auth.user?.id" @click="handleDelete(record.id)">
-                                <template #icon><DeleteOutlined /></template>
+                                <template #icon><Trash2 /></template>
                             </a-button>
                         </a-space>
                     </template>
@@ -231,7 +238,7 @@ const getRoleColor = (role) => {
         </a-card>
 
         <div class="mobile-only">
-            <a-list :loading="pending" :data-source="userList">
+            <a-list :loading="pending" :data-source="filteredUsers">
                 <template #renderItem="{ item }">
                     <a-card class="mobile-user-card shadow-sm">
                         <div class="card-header">
@@ -243,23 +250,24 @@ const getRoleColor = (role) => {
                                     </a-tag>
                                 </div>
                             </div>
-                            <a-switch
+                            <a-tag v-if="item.status === 'pending'" color="orange">ยังไม่ตั้งรหัสผ่าน</a-tag>
+                            <AdminStatusSwitch
+                                v-else
                                 :checked="item.status === 'active'"
-                                :loading="item.statusLoading"
+                                :name="item.email" on-label="เปิดใช้" off-label="ระงับ"
                                 :disabled="!canManage(item) || item.id === auth.user?.id"
-                                size="small"
-                                @change="(checked) => handleSwitchStatus(item, checked)"
+                                :save="checked => handleSwitchStatus(item, checked)"
                             />
                         </div>
 
                         <div class="card-footer">
-                            <a-space v-if="canManage(item)">
-                                <a-button size="small" @click="openEditModal(item)"> <EditOutlined /> แก้ไข </a-button>
+                            <a-space v-if="canManage(item)" wrap>
+                                <a-button size="small" @click="openEditModal(item)"> <Pencil /> แก้ไข </a-button>
                                 <a-button size="small" @click="sendResetPassword(item.email)">
-                                    <MailOutlined /> รีเซ็ต
+                                    <Mail /> รีเซ็ต
                                 </a-button>
                                 <a-button size="small" danger :disabled="item.id === auth.user?.id" @click="handleDelete(item.id)">
-                                    <DeleteOutlined />
+                                    <Trash2 />
                                 </a-button>
                             </a-space>
                         </div>
@@ -394,6 +402,7 @@ const getRoleColor = (role) => {
 
 .card-header {
     display: flex;
+    gap: 8px;
     justify-content: space-between;
     align-items: flex-start;
     margin-bottom: 16px;
@@ -401,6 +410,7 @@ const getRoleColor = (role) => {
 
 .user-info {
     display: flex;
+    min-width: 0;
     flex-direction: column;
     gap: 4px;
 }

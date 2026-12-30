@@ -32,8 +32,8 @@ export default defineEventHandler(async (event) => {
     } catch (error) { await connection.rollback(); throw error } finally { connection.release() }
     try {
         // Notify the old inbox first; if SMTP fails, invalidate this request.
-        await sendAccountMail(user.email, 'แจ้งคำขอเปลี่ยนอีเมลบัญชี Lanna', `มีคำขอเปลี่ยนอีเมลเป็น ${email} หากไม่ใช่คุณ กรุณาเปลี่ยนรหัสผ่านหรือติดต่อผู้ดูแล ระบบยังไม่เปลี่ยนอีเมลจนกว่าจะยืนยัน`)
-        await sendAccountMail(email, 'ยืนยันอีเมลใหม่ของบัญชี Lanna', `ยืนยันภายใน 1 ชั่วโมง โดยเปิดลิงก์แล้วกดยืนยันหลังเข้าสู่ระบบบัญชีเดิม:\n${site}/account/confirm-email#token=${token}`)
+        await sendAccountMail(user.email, 'แจ้งคำขอเปลี่ยนอีเมลบัญชี Yi Peng Festival', `มีคำขอเปลี่ยนอีเมลเป็น ${email} หากไม่ใช่คุณ กรุณาเปลี่ยนรหัสผ่านหรือติดต่อผู้ดูแล ระบบยังไม่เปลี่ยนอีเมลจนกว่าจะยืนยัน`)
+        await sendAccountMail(email, 'ยืนยันอีเมลใหม่ของบัญชี Yi Peng Festival', `ยืนยันภายใน 1 ชั่วโมง โดยเปิดลิงก์แล้วกดยืนยันหลังเข้าสู่ระบบบัญชีเดิม:\n${site}/account/confirm-email#token=${token}`)
     } catch {
         await db.query('DELETE FROM account_email_changes WHERE user_id = ? AND token_hash = ?', [user.id, tokenHash])
         throw createError({ statusCode: 503, message: 'ส่งอีเมลไม่สำเร็จ บัญชียังใช้อีเมลเดิม กรุณาลองใหม่' })

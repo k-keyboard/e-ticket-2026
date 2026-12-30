@@ -1,7 +1,7 @@
 <script setup>
 import { formatEventDates } from '#shared/eventEdition'
 import { requireActiveTicketEvent } from '#shared/activeTicket'
-import { CheckCircleOutlined, ClockCircleOutlined, SwapOutlined } from '@ant-design/icons-vue'
+import { CircleCheck, Clock, ArrowLeftRight } from 'lucide-vue-next'
 
 const props = defineProps({ previewOnly: Boolean, data: { type: Object, required: true } })
 const hasEventDetails = computed(() => {
@@ -12,7 +12,7 @@ const eventDetails = computed(() => ({ year: props.data.event_year, name: props.
 const isUsedMode = ref(false)
 const description = computed(() => props.data.description || (props.previewOnly ? null :
     'Experience the magic of the North with our premium sky lantern experience.'))
-const demoOrder = !props.previewOnly ? { id: 999, date: new Date(useState('ticket-demo-date', () => new Date().toISOString()).value)
+const demoOrder = !props.previewOnly ? { date: new Date(useState('ticket-demo-date', () => new Date().toISOString()).value)
     .toLocaleDateString('en', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }) } : undefined
 </script>
 
@@ -22,10 +22,10 @@ const demoOrder = !props.previewOnly ? { id: 999, date: new Date(useState('ticke
         <template v-else>
             <div v-if="!previewOnly" class="control-panel">
                 <div class="status-indicator" :class="{ 'is-used-active': isUsedMode }">
-                    <component :is="isUsedMode ? CheckCircleOutlined : ClockCircleOutlined" class="status-icon" />
+                    <component :is="isUsedMode ? CircleCheck : Clock" class="status-icon" />
                     <span class="status-text">{{ isUsedMode ? 'DEMO: USED STATE' : 'DEMO: READY STATE' }}</span>
                 </div>
-                <a-button class="btn-toggle" @click="isUsedMode = !isUsedMode"><SwapOutlined /> Switch Status</a-button>
+                <a-button class="btn-toggle" @click="isUsedMode = !isUsedMode"><ArrowLeftRight /> Switch Status</a-button>
             </div>
             <FestivalTicketCard :title="data.name" :description="description" :event-details="eventDetails"
                 :background-image="data.image" :preview="previewOnly" :used="!previewOnly && isUsedMode"

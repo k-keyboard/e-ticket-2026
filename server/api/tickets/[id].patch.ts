@@ -5,8 +5,9 @@ export default defineEventHandler(async (event) => {
     const actor = await requireAccountAdmin(event)
     const id = Number(getRouterParam(event, 'id'))
     const body = await readBody(event)
-    if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(body?.stock_quantity) ||
-        body.stock_quantity < 0 || !['active', 'suspended'].includes(body.is_active)) {
+    if (!Number.isSafeInteger(id) || id < 1 || !body || (body.is_active === undefined && body.stock_quantity === undefined) ||
+        (body.is_active !== undefined && !['active', 'suspended'].includes(body.is_active)) ||
+        (body.stock_quantity !== undefined && (!Number.isSafeInteger(body.stock_quantity) || body.stock_quantity < 0))) {
         throw createError({ statusCode: 400, message: 'Invalid ticket status or stock' })
     }
 
@@ -31,12 +32,14 @@ export default defineEventHandler(async (event) => {
                 },
             })
         }
+        const stock = body.stock_quantity ?? tickets[0].stock_quantity
+        const status = body.is_active ?? tickets[0].is_active
         await connection.query('UPDATE tickets SET stock_quantity = ?, is_active = ? WHERE id = ?',
-            [body.stock_quantity, body.is_active, id])
-        if (tickets[0].stock_quantity !== body.stock_quantity || tickets[0].is_active !== body.is_active) {
+            [stock, status, id])
+        if (tickets[0].stock_quantity !== stock || tickets[0].is_active !== status) {
             await writeAdminAudit(connection, actor, { action: 'ticket_updated', targetId: id, details: {
                 before: { stock: tickets[0].stock_quantity, status: tickets[0].is_active },
-                after: { stock: body.stock_quantity, status: body.is_active },
+                after: { stock, status },
             } })
         }
         await connection.commit()

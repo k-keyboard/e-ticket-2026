@@ -1,6 +1,6 @@
 <template>
     <div class="auth-wrapper">
-        <NuxtLink to="/login" class="back-home"> <ArrowLeftOutlined /> Back to Login </NuxtLink>
+        <NuxtLink to="/login" class="back-home"> <ArrowLeft /> Back to Login </NuxtLink>
 
         <a-card class="auth-card" :bordered="false">
             <div class="auth-header">
@@ -22,7 +22,7 @@
                     ]"
                 >
                     <a-input v-model:value.trim="form.email" placeholder="yourname@domain.com" size="large">
-                        <template #prefix><MailOutlined class="prefix-icon" /></template>
+                        <template #prefix><Mail class="prefix-icon" /></template>
                     </a-input>
                 </a-form-item>
 
@@ -39,7 +39,7 @@
 </template>
 
 <script setup>
-import { MailOutlined, ArrowLeftOutlined } from '@ant-design/icons-vue'
+import { Mail, ArrowLeft } from 'lucide-vue-next'
 import { message } from 'ant-design-vue'
 
 // ใช้ Layout เปล่าเหมือนหน้า Login
