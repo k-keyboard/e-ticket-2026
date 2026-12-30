@@ -1,19 +1,9 @@
 <script setup>
-    import {
-        EnvironmentOutlined,
-        CalendarOutlined,
-        HistoryOutlined, // (เก็บไว้หากใช้ในอนาคต แต่ใน template นี้ไม่ได้เรียกใช้ชัดเจน ถ้าไม่ได้ใช้ลบเพิ่มได้ครับ)
-        MailOutlined,
-        PhoneOutlined,
-        ArrowRightOutlined,
-        AppstoreOutlined,
-        CheckCircleOutlined,
-        GlobalOutlined,
-        EyeOutlined,
-    } from "@ant-design/icons-vue"
+    import { MapPin, Calendar, History, Mail, Phone, ArrowRight, LayoutGrid, CircleCheck, Globe, Eye, BookOpen, ChevronRight } from "lucide-vue-next"
     import dayjs from "dayjs"
     import { formatEventDates } from "#shared/eventEdition"
     import { requireActiveTicketEvent } from "#shared/activeTicket"
+    import { normalizeAccountEmail } from "#shared/accountPolicy"
 
     const { allows, openCookieSettings } = useCookiePreferences()
 
@@ -94,6 +84,10 @@
         canOpenBooking,
         openBookingTerms,
         validateAndCheckout,
+        guestModalOpen,
+        guestForm,
+        guestError,
+        submitGuestCheckout,
     } = useTicketBooking(
         () => activeTicket.value,
         () => bookingBlocked.value,
@@ -102,6 +96,41 @@
             return ticketError.value ? null : activeTicket.value
         },
     )
+
+    const guestEmailRules = [
+        {
+            required: true,
+            validator: async (_rule, value) => {
+                try {
+                    normalizeAccountEmail(value)
+                } catch {
+                    return Promise.reject("Please enter a valid email address.")
+                }
+            },
+        },
+    ]
+    const guestConfirmEmailRules = [
+        {
+            required: true,
+            validator: async (_rule, value) => {
+                let confirmEmail
+                try {
+                    confirmEmail = normalizeAccountEmail(value)
+                } catch {
+                    return Promise.reject("Please confirm your email address.")
+                }
+                let email
+                try {
+                    email = normalizeAccountEmail(guestForm.email)
+                } catch {
+                    return Promise.resolve()
+                }
+                if (email !== confirmEmail) {
+                    return Promise.reject("Email addresses do not match.")
+                }
+            },
+        },
+    ]
 </script>
 
 <template>
@@ -118,7 +147,7 @@
 
             <div class="hero-inner">
                 <div class="location-tag">
-                    <EnvironmentOutlined /> CHIANG MAI, THAILAND
+                    <MapPin /> CHIANG MAI, THAILAND
                 </div>
                 <h1 class="main-title">
                     Yi Peng <span class="gold-text">Festival</span>
@@ -136,7 +165,7 @@
                 <div class="hero-actions">
                     <a-button type="primary" class="btn-reserve" href="#ticket">
                         {{ activeTicket && !ticketError && activeTicket.stock_quantity > 0 ? "RESERVE NOW" : "TICKET INFO" }}
-                        <ArrowRightOutlined />
+                        <ArrowRight />
                     </a-button>
                 </div>
             </div>
@@ -226,7 +255,7 @@
                             </h2>
                         </div>
                         <NuxtLink :to="galleryLink" class="view-all-link">
-                            VIEW ALL <AppstoreOutlined />
+                            VIEW ALL <LayoutGrid />
                         </NuxtLink>
                     </div>
 
@@ -304,7 +333,7 @@
                             },
                         }"
                         class="view-all-link">
-                        VIEW DETAIL <EyeOutlined />
+                        VIEW DETAIL <Eye />
                     </NuxtLink>
                 </div>
 
@@ -388,7 +417,7 @@
                 <div class="venue-container">
                     <div class="venue-info-card">
                         <div class="venue-detail">
-                            <EnvironmentOutlined class="v-icon" />
+                            <MapPin class="v-icon" />
                             <div>
                                 <h4>Location</h4>
                                 <p class="venue-configured-text">
@@ -475,7 +504,7 @@
                             </h2>
                         </div>
                         <NuxtLink to="/articles" class="view-all-link">
-                            VIEW ALL <AppstoreOutlined />
+                            VIEW ALL <LayoutGrid />
                         </NuxtLink>
                     </div>
 
@@ -508,7 +537,7 @@
                                                 "
                                                 :alt="article.title" />
                                             <div class="card-date">
-                                                <CalendarOutlined />
+                                                <Calendar />
                                                 {{
                                                     dayjs(
                                                         article.created_at,
@@ -519,7 +548,7 @@
 
                                         <div class="card-content">
                                             <div class="category-info">
-                                                <ReadOutlined /> ARTICLE
+                                                <BookOpen /> ARTICLE
                                             </div>
                                             <h3 class="card-title">
                                                 {{ article.title }}
@@ -534,7 +563,7 @@
                                                 <span class="read-more"
                                                     >READ STORY</span
                                                 >
-                                                <RightOutlined
+                                                <ChevronRight
                                                     class="arrow-icon" />
                                             </div>
                                         </div>
@@ -551,6 +580,68 @@
         </a-layout-content>
 
         <footer class="footer-modern"></footer>
+
+        <AnnouncementModal />
+
+        <a-modal
+            v-model:open="guestModalOpen"
+            title="Enter Your Email to Continue"
+            centered
+            :footer="null"
+            :width="440"
+            wrap-class-name="lanna-guest-modal">
+            <p class="guest-modal-desc">
+                No account required. We will send your E-Ticket directly to this
+                email after payment.
+            </p>
+            <a-alert
+                v-if="guestError"
+                type="error"
+                show-icon
+                :message="guestError"
+                class="guest-modal-alert" />
+            <a-form
+                :model="guestForm"
+                layout="vertical"
+                @finish="submitGuestCheckout">
+                <a-form-item
+                    label="Email Address"
+                    name="email"
+                    :rules="guestEmailRules">
+                    <a-input
+                        v-model:value="guestForm.email"
+                        type="email"
+                        size="large"
+                        placeholder="you@example.com"
+                        autocomplete="email" />
+                </a-form-item>
+                <a-form-item
+                    label="Confirm Email Address"
+                    name="confirmEmail"
+                    :dependencies="['email']"
+                    :rules="guestConfirmEmailRules">
+                    <a-input
+                        v-model:value="guestForm.confirmEmail"
+                        type="email"
+                        size="large"
+                        placeholder="Re-enter your email"
+                        autocomplete="email" />
+                </a-form-item>
+                <a-button
+                    type="primary"
+                    html-type="submit"
+                    block
+                    size="large"
+                    :loading="isProcessing"
+                    class="guest-submit-btn">
+                    CONTINUE TO CHECKOUT
+                </a-button>
+            </a-form>
+            <p class="guest-login-hint">
+                Already have an account?
+                <NuxtLink to="/login">Sign in</NuxtLink>
+            </p>
+        </a-modal>
     </div>
 </template>
 
@@ -590,7 +681,7 @@
             align-items: center;
             gap: 8px;
 
-            .anticon {
+            .lucide {
                 color: $color-gold;
             }
         }
@@ -785,6 +876,30 @@
         .hero-inner {
             z-index: 30;
             text-align: center;
+            padding: 0 20px;
+        }
+
+        &::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: 5;
+            pointer-events: none;
+            background: linear-gradient(
+                to bottom,
+                rgba($color-night-blue, 0.08) 0%,
+                rgba($color-night-blue, 0.24) 50%,
+                rgba($color-night-blue, 0.45) 100%
+            );
+        }
+
+        .date-range {
+            margin: 14px auto 0;
+            color: $color-soft-amber;
+            font-size: 1rem;
+            font-weight: 600;
+            letter-spacing: 2.5px;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
         }
 
         .location-tag {
@@ -1218,16 +1333,19 @@
         position: relative;
         overflow: hidden;
         isolation: isolate;
-        background: rgba($color-night-blue, 0.1) !important;
+        background: $color-gold !important;
         border: 1px solid $color-gold !important;
-        color: $color-gold !important;
-        height: 60px !important;
-        letter-spacing: 3px;
-        font-weight: 700;
-        border-radius: 0 !important;
-        transition: all 0.3s !important;
-        width: 250px;
-        display: flex;
+        color: $color-night-blue !important;
+        height: 54px !important;
+        padding: 0 36px !important;
+        letter-spacing: 2px;
+        font-weight: 800;
+        border-radius: 999px !important;
+        box-shadow: 0 10px 28px rgba($color-gold, 0.28);
+        transition: all 0.25s ease !important;
+        width: auto;
+        min-width: 230px;
+        display: inline-flex;
         align-items: center;
         justify-content: center;
         @media (prefers-reduced-motion: no-preference) {
@@ -1240,17 +1358,18 @@
                 background: linear-gradient(
                     110deg,
                     transparent 30%,
-                    $color-gold-op 50%,
+                    rgba(255, 255, 255, 0.38) 50%,
                     transparent 70%
                 );
                 animation: reserve-button-shine 5s ease-in-out infinite;
             }
         }
         &:hover {
-            background: $color-gold !important;
+            background: $color-soft-amber !important;
+            border-color: $color-soft-amber !important;
             color: $color-night-blue !important;
-            transform: translateY(-3px);
-            box-shadow: 0 10px 20px rgba($color-gold, 0.2);
+            transform: translateY(-2px);
+            box-shadow: 0 14px 32px rgba($color-gold, 0.4);
         }
         &:focus-visible {
             outline: 3px solid #fff;
@@ -1312,15 +1431,64 @@
     }
 
     @media (max-width: 768px) {
+        .section-v2 {
+            padding: 56px 0;
+        }
+        .lanna-divider {
+            height: 28px;
+            margin: 8px 0;
+            &::after {
+                padding: 0 18px;
+                letter-spacing: 10px;
+                font-size: 0.95rem;
+            }
+        }
+        .title-v2 {
+            font-size: clamp(1.85rem, 7.5vw, 2.5rem);
+            margin: 8px 0 24px;
+        }
+        .content-container {
+            padding: 0 16px;
+        }
+        .venue-container {
+            gap: 16px;
+        }
         .venue-container .venue-info-card {
-            padding: 24px 20px;
+            padding: 20px 18px;
+            border-radius: 18px;
             .venue-detail {
-                gap: 16px;
+                gap: 14px;
             }
         }
         .history-grid {
             grid-template-columns: 1fr;
-            gap: 40px;
+            gap: 28px;
+            .main-text {
+                font-size: 1rem;
+                line-height: 1.75;
+            }
+            .history-stat {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 16px;
+            }
+            .stat-divider {
+                display: none;
+            }
+            .stat-item {
+                border-left-width: 2px;
+                padding: 4px 0 4px 14px;
+                .num {
+                    font-size: 2.25rem;
+                }
+                .plus {
+                    font-size: 0.85rem;
+                }
+                .lab {
+                    font-size: 0.72rem;
+                    letter-spacing: 1px;
+                }
+            }
         }
         .ticket-card-v2 {
             flex-direction: column;
@@ -1329,9 +1497,83 @@
                 border-bottom: 2px dashed rgba($color-gold, 0.2);
             }
         }
-        .timeline-item {
-            flex-direction: column;
-            gap: 15px;
+        .timeline-container {
+            position: relative;
+            gap: 0;
+            padding-left: 22px;
+            margin-left: 6px;
+            border-left: 2px solid rgba($color-gold, 0.28);
+
+            .timeline-item {
+                position: relative;
+                flex-direction: column;
+                gap: 4px;
+                padding: 0 0 22px;
+                background: transparent;
+                border: none;
+                border-radius: 0;
+
+                &:last-child {
+                    padding-bottom: 0;
+                }
+
+                &:hover {
+                    background: transparent;
+                    transform: none;
+                }
+
+                &::before {
+                    content: "";
+                    position: absolute;
+                    left: -29px;
+                    top: 6px;
+                    width: 12px;
+                    height: 12px;
+                    border-radius: 50%;
+                    background: $color-gold;
+                    box-shadow: 0 0 0 4px $color-night-blue;
+                }
+
+                .time-box {
+                    min-width: 0;
+                    font-size: 0.9rem;
+                    letter-spacing: 0.5px;
+                }
+
+                .event-content {
+                    h3 {
+                        font-size: 1.15rem;
+                        margin: 0 0 4px;
+                    }
+                    p {
+                        font-size: 0.9rem;
+                        line-height: 1.5;
+                    }
+                }
+            }
+        }
+        .article-grid {
+            padding: 0;
+        }
+        .article-modern-card {
+            border-radius: 16px;
+            .card-image {
+                height: 185px;
+            }
+            .card-content {
+                padding: 20px;
+                .card-title {
+                    font-size: 1.25rem;
+                    margin-bottom: 10px;
+                }
+                .card-excerpt {
+                    font-size: 0.88rem;
+                    margin-bottom: 16px;
+                }
+                .card-footer {
+                    padding-top: 14px;
+                }
+            }
         }
         .footer-grid {
             flex-direction: column;
@@ -1539,23 +1781,26 @@
             }
 
             .sub-label {
-                grid-area: 1 / 1;
+                grid-area: 1 / 1 / 2 / -1;
                 font-size: clamp(0.7rem, 3vw, 0.85rem);
                 letter-spacing: clamp(1px, 0.6vw, 4px);
             }
 
             .title-v2 {
-                grid-area: 2 / 1 / 3 / -1;
+                grid-area: 2 / 1;
+                margin-top: 6px;
+                margin-bottom: 18px;
             }
 
             .view-all-link {
-                grid-area: 1 / 2;
-                align-self: center;
+                grid-area: 2 / 2;
+                align-self: end;
                 justify-self: end;
-                min-height: 44px;
-                margin-bottom: 0;
+                min-height: 36px;
+                margin-top: 6px;
+                margin-bottom: 20px;
                 gap: 6px;
-                font-size: clamp(0.7rem, 3vw, 0.85rem);
+                font-size: clamp(0.7rem, 3vw, 0.8rem);
                 letter-spacing: 1px;
                 white-space: nowrap;
 
@@ -1596,6 +1841,69 @@
         }
         .ant-modal-confirm-content {
             margin-top: 12px;
+        }
+    }
+    .lanna-guest-modal {
+        .ant-modal-content {
+            background: #0f172a;
+            border: 1px solid rgba(212, 175, 55, 0.35);
+            border-radius: 18px;
+            padding: 28px 28px 26px;
+        }
+        .ant-modal-header {
+            background: transparent;
+            border-color: rgba(212, 175, 55, 0.2);
+            margin-bottom: 14px;
+        }
+        .ant-modal-title,
+        .ant-modal-close {
+            color: #d4af37;
+        }
+        .ant-form-item {
+            margin-bottom: 22px;
+        }
+        .ant-form-item-label {
+            padding-bottom: 8px;
+        }
+        .ant-form-item-label > label {
+            color: rgba(255, 255, 255, 0.85);
+        }
+        .ant-form-item-explain-error {
+            margin-top: 6px;
+            font-size: 0.825rem;
+            line-height: 1.4;
+        }
+        .guest-modal-desc {
+            color: rgba(255, 255, 255, 0.72);
+            margin: 0 0 24px;
+            line-height: 1.6;
+        }
+        .guest-modal-alert {
+            margin-bottom: 20px;
+        }
+        .guest-submit-btn {
+            margin-top: 10px;
+            height: 46px;
+            background: #d4af37;
+            border-color: #d4af37;
+            color: #020617;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            &:hover {
+                background: #fff !important;
+                border-color: #fff !important;
+                color: #020617 !important;
+            }
+        }
+        .guest-login-hint {
+            margin: 20px 0 0;
+            text-align: center;
+            color: rgba(255, 255, 255, 0.65);
+            font-size: 0.875rem;
+            a {
+                color: #d4af37;
+                font-weight: 700;
+            }
         }
     }
     .bg-version-1 {

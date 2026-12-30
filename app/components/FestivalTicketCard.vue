@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CheckCircleOutlined, ClockCircleOutlined } from '@ant-design/icons-vue'
+import { CircleCheck, Clock } from 'lucide-vue-next'
 import ticketBackground from '~/assets/images/bg-ticket.png'
 
 defineProps<{
@@ -39,8 +39,8 @@ defineEmits<{ use: [] }>()
                 </div>
 
                 <div v-if="!preview" class="usage-status">
-                    <div v-if="used" class="status used"><CheckCircleOutlined /> USED</div>
-                    <div v-else class="status pending"><ClockCircleOutlined /> READY TO USE</div>
+                    <div v-if="used" class="status used"><CircleCheck /> USED</div>
+                    <div v-else class="status pending"><Clock /> READY TO USE</div>
                 </div>
             </div>
 

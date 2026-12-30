@@ -1,5 +1,5 @@
 <script setup>
-import { ArrowLeftOutlined, SearchOutlined } from "@ant-design/icons-vue"
+import { ArrowLeft, Search } from "lucide-vue-next"
 import { faqAnswerText } from "#shared/faqAnswer"
 import WebsiteMarkdown from "../components/WebsiteMarkdown"
 const searchInput = ref(null)
@@ -22,7 +22,7 @@ const filtered = computed(() => {
             </div>
 
             <div class="header-content">
-                <a-button type="link" class="back-btn" @click="goBack"> <ArrowLeftOutlined /> BACK TO HOME </a-button>
+                <a-button type="link" class="back-btn" @click="goBack"> <ArrowLeft /> BACK TO HOME </a-button>
                 <div class="title-wrap">
                     <span class="sub-label">HELP & INFORMATION</span>
                     <h1 class="faq-title">Frequently Asked <span class="gold-text">Questions</span></h1>
@@ -31,7 +31,7 @@ const filtered = computed(() => {
                 <div class="search-wrapper">
                     <form class="lanna-search-bar" role="search" @submit.prevent="handleSearch">
                         <div class="input-inner">
-                            <SearchOutlined class="search-icon" />
+                            <Search class="search-icon" />
                             <input
                                 v-model="search"
                                 ref="searchInput"

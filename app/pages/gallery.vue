@@ -1,5 +1,5 @@
 <script setup>
-import { ArrowLeftOutlined } from '@ant-design/icons-vue'
+import { ArrowLeft } from 'lucide-vue-next'
 
 useHead({ title: 'Gallery | Yi Peng Chiang Mai Fest' })
 const route = useRoute()
@@ -29,7 +29,7 @@ const goBack = () => {
             </div>
 
             <div class="header-content">
-                <a-button type="link" class="back-btn" @click="goBack"> <ArrowLeftOutlined /> BACK TO HOME </a-button>
+                <a-button type="link" class="back-btn" @click="goBack"> <ArrowLeft /> BACK TO HOME </a-button>
                 <div class="title-wrap">
                     <span class="sub-label">THE ATMOSPHERE</span>
                     <h1 class="gallery-title">Celestial <span class="gold-text">Gallery</span></h1>

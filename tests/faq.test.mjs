@@ -75,7 +75,7 @@ test("the public FAQ page renders rich answers and escapes legacy text and liter
   .replace("'vue'", JSON.stringify(import.meta.resolve("vue")))
   .replace("'#shared/websiteMarkdown'", JSON.stringify(sharedMarkdown)))
  const compiled = compileScript(descriptor, { id: "faq", inlineTemplate: true, templateOptions: { ssr: true } }).content
-  .replaceAll(/(['"])(vue(?:\/server-renderer)?|@ant-design\/icons-vue)\1/g, (_, quote, name) => JSON.stringify(import.meta.resolve(name)))
+  .replaceAll(/(['"])(vue(?:\/server-renderer)?|lucide-vue-next)\1/g, (_, quote, name) => JSON.stringify(import.meta.resolve(name)))
   .replace('"../components/WebsiteMarkdown"', JSON.stringify(markdownUrl))
   .replace('"#shared/faqAnswer"', JSON.stringify(url("shared/faqAnswer.ts").href))
  const module = moduleUrl(`import { ref, computed } from ${JSON.stringify(import.meta.resolve("vue"))};

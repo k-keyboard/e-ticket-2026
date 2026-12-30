@@ -1,5 +1,5 @@
 <script setup>
-import { CloudUploadOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons-vue'
+import { CloudUpload, Trash2, Plus } from 'lucide-vue-next'
 import { message, Modal } from 'ant-design-vue'
 import { galleryUploadFileError, releaseGalleryPreviews } from '~/utils/galleryUpload'
 
@@ -117,11 +117,11 @@ const requestUpload = () => {
                 </a-form>
                 <input ref="fileInput" class="file-input" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" aria-label="เลือกไฟล์รูปภาพ" :disabled="uploading" @change="pickFiles" />
                 <div :class="['upload-dropzone', { dragging: dragActive, disabled: uploading }]" @dragover.prevent="dragActive = !uploading" @dragleave.prevent="dragActive = false" @drop.prevent="dropFiles">
-                    <CloudUploadOutlined class="upload-icon" />
+                    <CloudUpload class="upload-icon" />
                     <span>ลากรูปมาวาง หรือ <a-button :disabled="uploading" @click="fileInput?.click()">เลือกรูปภาพ</a-button></span>
                     <small>JPEG, PNG, WebP, GIF · ไม่เกิน 5MB ต่อรูป · สูงสุด 100 รูป</small>
                 </div>
-                <div class="queue-toolbar"><strong>เลือกแล้ว {{ items.length }} / 100 รูป</strong><a-space><a-button :disabled="uploading || items.length >= 100" @click="fileInput?.click()"><PlusOutlined /> เพิ่มรูป</a-button><a-button danger :disabled="uploading || !items.length" @click="clearAll">ล้างทั้งหมด</a-button></a-space></div>
+                <div class="queue-toolbar"><strong>เลือกแล้ว {{ items.length }} / 100 รูป</strong><a-space><a-button :disabled="uploading || items.length >= 100" @click="fileInput?.click()"><Plus /> เพิ่มรูป</a-button><a-button danger :disabled="uploading || !items.length" @click="clearAll">ล้างทั้งหมด</a-button></a-space></div>
                 <a-alert v-if="uploadError" type="error" show-icon :message="uploadError" description="บางรูปอาจอัปโหลดแล้ว กรุณาตรวจรายการก่อนส่งซ้ำเพื่อป้องกันรูปซ้ำ รายการที่เลือกยังคงอยู่" />
             </div>
             <div class="upload-queue" aria-label="รูปที่เตรียมอัปโหลด" :aria-busy="uploading">
@@ -130,7 +130,7 @@ const requestUpload = () => {
                     <article v-for="item in items" :key="item.id" class="upload-file-card">
                         <div class="upload-thumbnail">
                             <button class="preview-button" :disabled="uploading || item.broken" :aria-label="`ดูตัวอย่าง ${item.file.name}`" @click="preview = item"><img :src="item.url" :alt="item.file.name" @error="item.broken = true" /><span v-if="item.broken" class="broken-image">เปิดภาพไม่ได้ กรุณานำออก</span></button>
-                            <a-button class="remove-file" shape="circle" danger :disabled="uploading" :aria-label="`นำ ${item.file.name} ออกจากชุดอัปโหลด`" title="นำออกจากชุดอัปโหลด" @click="remove(item)"><DeleteOutlined /></a-button>
+                            <a-button class="remove-file" shape="circle" danger :disabled="uploading" :aria-label="`นำ ${item.file.name} ออกจากชุดอัปโหลด`" title="นำออกจากชุดอัปโหลด" @click="remove(item)"><Trash2 /></a-button>
                         </div>
                         <div class="file-details"><p class="file-name" :title="item.file.name">{{ item.file.name }}</p><small>{{ (item.file.size / 1024 / 1024).toFixed(2) }} MB</small><label :for="`upload-caption-${item.id}`">คำบรรยาย (ไม่บังคับ)</label><a-textarea :id="`upload-caption-${item.id}`" v-model:value="item.caption" :disabled="uploading" :rows="2" :maxlength="1000" placeholder="เว้นว่างได้" /></div>
                     </article>

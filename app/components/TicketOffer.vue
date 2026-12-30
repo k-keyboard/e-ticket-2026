@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRightOutlined, LockOutlined } from '@ant-design/icons-vue'
+import { ArrowRight, Lock } from 'lucide-vue-next'
 
 const props = defineProps<{
     price: number | string
@@ -28,9 +28,9 @@ const priceText = computed(() => Number(props.price).toLocaleString('en', { maxi
         </p>
         <slot />
         <a-button type="primary" class="lanna-checkout-btn" :disabled="disabled || stock <= 0" :loading="loading" @click="$emit('action')">
-            {{ loading ? 'PROCESSING...' : actionLabel }} <ArrowRightOutlined v-if="!loading" />
+            {{ loading ? 'PROCESSING...' : actionLabel }} <ArrowRight v-if="!loading" />
         </a-button>
-        <div v-if="secure" class="secure-badge"><LockOutlined /> Secured by Stripe</div>
+        <div v-if="secure" class="secure-badge"><Lock /> Secured by Stripe</div>
     </div>
 </template>
 

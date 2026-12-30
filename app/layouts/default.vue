@@ -1,21 +1,7 @@
 <script setup>
     import { storeToRefs } from "pinia"
-    import {
-        UserOutlined,
-        LogoutOutlined,
-        AuditOutlined,
-        DownOutlined,
-        HomeOutlined,
-        DashboardOutlined,
-        GlobalOutlined,
-    } from "@ant-design/icons-vue"
-    import {
-        PictureOutlined,
-        CalendarOutlined,
-        TagsOutlined,
-        EnvironmentOutlined,
-        ReadOutlined,
-    } from "@ant-design/icons-vue"
+    import { User, LogOut, TicketCheck, ChevronDown, Home, LayoutDashboard, Globe } from "lucide-vue-next"
+    import { Image, Calendar, Tags, MapPin, BookOpen } from "lucide-vue-next"
     import GoogleTranslateSelect from "@google-translate-select/vue3"
     import { canShowAdminShortcut } from "~/utils/adminShortcut"
 
@@ -48,11 +34,11 @@
         () => isHome.value && !showCookieConsent.value && !settingsOpen.value,
     )
     const homeSections = [
-        { id: "atmosphere", label: "Gallery", icon: PictureOutlined },
-        { id: "schedule", label: "Schedule", icon: CalendarOutlined },
-        { id: "ticket", label: "Tickets", icon: TagsOutlined },
-        { id: "venue", label: "Location", icon: EnvironmentOutlined },
-        { id: "articles", label: "Articles", icon: ReadOutlined },
+        { id: "atmosphere", label: "Gallery", icon: Image },
+        { id: "schedule", label: "Schedule", icon: Calendar },
+        { id: "ticket", label: "Tickets", icon: Tags },
+        { id: "venue", label: "Location", icon: MapPin },
+        { id: "articles", label: "Articles", icon: BookOpen },
     ]
     const activeSection = ref(null)
     const headerContent = ref(null)
@@ -152,11 +138,11 @@
                             ]">
                             <template #trigger="{ selectedLanguage }">
                                 <div class="custom-vgt-trigger">
-                                    <GlobalOutlined class="gold-icon" />
+                                    <Globe class="gold-icon" />
                                     <span class="lang-label">{{
                                         selectedLanguage?.name || "Language"
                                     }}</span>
-                                    <DownOutlined class="arrow-icon" />
+                                    <ChevronDown class="arrow-icon" />
                                 </div>
                             </template>
                         </GoogleTranslateSelect>
@@ -165,7 +151,7 @@
                             type="button"
                             class="custom-vgt-trigger cookie-language-trigger"
                             @click="openCookieSettings">
-                            <GlobalOutlined class="gold-icon" />
+                            <Globe class="gold-icon" />
                             <span>Language</span>
                         </button>
                     </div>
@@ -202,16 +188,16 @@
                                                     : '/account'
                                             "
                                             class="nav-item"
-                                            ><UserOutlined />
+                                            ><User />
                                             <span>My Account</span></NuxtLink
                                         >
                                         <NuxtLink to="/" class="nav-item">
-                                            <HomeOutlined /> <span>Home</span>
+                                            <Home /> <span>Home</span>
                                         </NuxtLink>
                                         <NuxtLink
                                             to="/my-tickets"
                                             class="nav-item">
-                                            <AuditOutlined />
+                                            <TicketCheck />
                                             <span>My Tickets</span>
                                         </NuxtLink>
                                     </nav>
@@ -220,7 +206,7 @@
                                         <button
                                             class="logout-action"
                                             @click="handleLogout">
-                                            <LogoutOutlined />
+                                            <LogOut />
                                             <span>Sign Out</span>
                                         </button>
                                     </div>
@@ -244,7 +230,7 @@
                                         >{{ user?.role }}</span
                                     >
                                 </span>
-                                <DownOutlined
+                                <ChevronDown
                                     class="icon-arrow"
                                     aria-hidden="true" />
                             </button>
@@ -321,7 +307,7 @@
                 class="admin-shortcut"
                 aria-label="Open admin dashboard"
                 title="Open admin dashboard">
-                <DashboardOutlined aria-hidden="true" />
+                <LayoutDashboard aria-hidden="true" />
                 <span>Admin</span>
             </NuxtLink>
         </ClientOnly>
@@ -483,66 +469,63 @@
             bottom: 0;
             display: grid;
             grid-template-columns: repeat(5, minmax(0, 1fr));
-            gap: 2px;
-            padding: 4px max(4px, env(safe-area-inset-right, 0px))
-                calc(4px + env(safe-area-inset-bottom, 0px))
-                max(4px, env(safe-area-inset-left, 0px));
-            border-top: 1px solid rgba($color-gold, 0.4);
-            background: $night;
-            box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.35);
+            gap: 4px;
+            padding: 8px max(8px, env(safe-area-inset-right, 0px))
+                calc(8px + env(safe-area-inset-bottom, 0px))
+                max(8px, env(safe-area-inset-left, 0px));
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(2, 6, 23, 0.88);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
 
             a {
+                position: relative;
                 flex-direction: column;
-                gap: 4px;
-                min-height: 48px;
-                padding: 3px 1px;
-                font-size: clamp(0.625rem, 2.9vw, 0.75rem);
-                overflow-wrap: anywhere;
+                justify-content: center;
+                gap: 5px;
+                min-height: 54px;
+                padding: 8px 4px;
+                border-radius: 16px;
+                color: rgba(255, 255, 255, 0.62);
+                font-size: clamp(0.65rem, 2.7vw, 0.74rem);
+                font-weight: 500;
+                line-height: 1;
                 text-align: center;
+                text-shadow: none;
+                transition:
+                    color 0.2s ease,
+                    background-color 0.2s ease;
             }
 
-            :deep(.anticon) {
-                font-size: 1rem;
-                color: #e5c46b;
+            :deep(.lucide) {
+                font-size: 1.15rem;
+                color: currentColor;
             }
 
             .home-section-nav__icon {
                 display: grid;
                 place-items: center;
-                width: 1.25rem;
-                height: 1.25rem;
+                width: 1.5rem;
+                height: 1.5rem;
             }
 
-            .home-section-nav__primary {
-                position: relative;
-                justify-content: flex-end;
-                padding-bottom: 6px;
+            a[aria-current="location"] {
                 color: #f4d478;
-                font-weight: 700;
+                background: rgba(255, 255, 255, 0.08);
+                box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+                font-weight: 600;
+                text-shadow: none;
 
-                .home-section-nav__icon {
+                &::before {
+                    content: "";
                     position: absolute;
-                    inset-inline: 0;
-                    top: -22px;
-                    width: clamp(2.5rem, 14vw, 3rem);
-                    height: auto;
-                    aspect-ratio: 1;
-                    margin-inline: auto;
-                    border: 3px solid $night;
-                    border-radius: 50%;
+                    top: 0;
+                    left: 50%;
+                    transform: translateX(-50%);
+                    width: 22px;
+                    height: 2px;
+                    border-radius: 999px;
                     background: $color-gold;
-                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
-                }
-
-                :deep(.anticon) {
-                    font-size: 1.125rem;
-                    color: $night;
-                }
-
-                &:hover .home-section-nav__icon,
-                &:focus-visible .home-section-nav__icon,
-                &[aria-current="location"] .home-section-nav__icon {
-                    background: #f4d478;
                 }
             }
         }
@@ -861,7 +844,7 @@
                     span {
                         font-size: 14px;
                     }
-                    .anticon {
+                    .lucide {
                         font-size: 16px;
                         color: #d4af37;
                     }

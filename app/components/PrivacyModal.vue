@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { SafetyCertificateOutlined, LockOutlined, FileTextOutlined, CheckOutlined } from '@ant-design/icons-vue'
+import { ShieldCheck, Lock, FileText, Check } from 'lucide-vue-next'
 
 // รับ Props เพื่อควบคุมสถานะการเปิดจากภายนอก
 defineProps<{
@@ -38,28 +38,28 @@ const handleAccept = () => {
 
             <div class="modal-scroll-content">
                 <div class="policy-item">
-                    <h3><SafetyCertificateOutlined /> 1. Data Controller</h3>
+                    <h3><ShieldCheck /> 1. Data Controller</h3>
                     <p>
                         Controlled by <strong>Takra Co., Ltd.</strong>. We protect your data under the
                         Thailand PDPA regulations.
                     </p>
                 </div>
                 <div class="policy-item">
-                    <h3><LockOutlined /> 2. Information We Collect</h3>
+                    <h3><Lock /> 2. Information We Collect</h3>
                     <p>
                         We collect your Name, Email, and Phone for ticket issuance in {{ currentYear }}, and IP
                         address/Cookies for system optimization.
                     </p>
                 </div>
                 <div class="policy-item">
-                    <h3><FileTextOutlined /> 3. Usage</h3>
+                    <h3><FileText /> 3. Usage</h3>
                     <p>Your data is used solely for ticket delivery and event verification at the festival.</p>
                 </div>
             </div>
 
             <div class="modal-footer-action">
                 <div class="lanna-divider"></div>
-                <button class="modal-accept-btn" @click="handleAccept"><CheckOutlined /> I UNDERSTAND & ACCEPT</button>
+                <button class="modal-accept-btn" @click="handleAccept"><Check /> I UNDERSTAND & ACCEPT</button>
             </div>
         </div>
     </a-modal>

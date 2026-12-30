@@ -1,6 +1,6 @@
 <script setup>
 import { describePurchasedEvent } from '#shared/eventEdition'
-import { EyeOutlined } from '@ant-design/icons-vue'
+import { Eye } from 'lucide-vue-next'
 
 const props = defineProps({ ticket: { type: Object, required: true }, order: { type: Object, required: true }, hideDetailsLink: Boolean })
 const emit = defineEmits(['onClick'])
@@ -18,7 +18,7 @@ const purchase = computed(() => ({
         <template v-if="!hideDetailsLink && ticket.issued_ticket_id" #details-action>
             <NuxtLink :to="{ path: '/tickets', query: { issued: String(ticket.issued_ticket_id) } }" class="ticket-details-link" :prefetch="false"
                 :aria-label="`View ticket details: ${ticket.ticket_name}${ticket.attendee_name?.trim() ? `, ${ticket.attendee_name.trim()}` : ''}`">
-                <EyeOutlined aria-hidden="true" />
+                <Eye aria-hidden="true" />
             </NuxtLink>
         </template>
     </FestivalTicketCard>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeftOutlined } from '@ant-design/icons-vue'
+import { ArrowLeft } from 'lucide-vue-next'
 
 defineProps<{ label: string, title: string, accent: string, backTo?: string, backLabel?: string }>()
 </script>
@@ -10,7 +10,7 @@ defineProps<{ label: string, title: string, accent: string, backTo?: string, bac
             <i v-for="i in 20" :key="i" :style="{ top: `${(i * 23) % 100}%`, left: `${(i * 37) % 100}%` }" />
         </div>
         <div class="header-content">
-            <a-button type="link" class="back-btn" @click="navigateTo(backTo || '/')"><ArrowLeftOutlined /> {{ backLabel || 'BACK TO HOME' }}</a-button>
+            <a-button type="link" class="back-btn" @click="navigateTo(backTo || '/')"><ArrowLeft /> {{ backLabel || 'BACK TO HOME' }}</a-button>
             <div>
                 <span>{{ label }}</span>
                 <h1>{{ title }} <span>{{ accent }}</span></h1>

@@ -1,6 +1,6 @@
 <script setup>
 import { message, Modal } from 'ant-design-vue'
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons-vue'
+import { Trash2, Plus } from 'lucide-vue-next'
 
 const props = defineProps({ value: [Number, String], years: { type: Array, default: () => [] }, disabled: Boolean, includeUnassigned: Boolean })
 const emit = defineEmits(['update:value', 'changed', 'removed'])
@@ -51,14 +51,14 @@ const removeYear = (year) => {
         <template #option="option">
             <div class="year-option">
                 <span>{{ option.label }}<template v-if="option.value !== 'unassigned'"> · {{ option.count }} รูป</template></span>
-                <a-button v-if="option.value !== 'unassigned'" type="text" danger size="small" :disabled="option.count > 0 || busy" :aria-label="`ลบปี ${option.value}`" :title="option.count ? 'กรุณาย้ายรูปไปปีอื่นหรือล้างปีออกจากรูปก่อนลบ' : 'ลบปีว่าง'" @mousedown.prevent.stop @click.stop="removeYear(option.value)"><DeleteOutlined /></a-button>
+                <a-button v-if="option.value !== 'unassigned'" type="text" danger size="small" :disabled="option.count > 0 || busy" :aria-label="`ลบปี ${option.value}`" :title="option.count ? 'กรุณาย้ายรูปไปปีอื่นหรือล้างปีออกจากรูปก่อนลบ' : 'ลบปีว่าง'" @mousedown.prevent.stop @click.stop="removeYear(option.value)"><Trash2 /></a-button>
             </div>
         </template>
         <template #dropdownRender="{ menuNode }">
             <component :is="menuNode" />
             <div class="year-add" @keydown.stop>
                 <a-input v-model:value="yearInput" :maxlength="4" inputmode="numeric" placeholder="เพิ่มปี เช่น 2027" :disabled="busy" @press-enter.prevent="addYear" />
-                <a-button type="text" :loading="busy" @mousedown.prevent @click="addYear"><PlusOutlined /> เพิ่มปี</a-button>
+                <a-button type="text" :loading="busy" @mousedown.prevent @click="addYear"><Plus /> เพิ่มปี</a-button>
             </div>
         </template>
     </a-select>

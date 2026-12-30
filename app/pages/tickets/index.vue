@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CheckCircleOutlined } from '@ant-design/icons-vue'
+import { CircleCheck } from 'lucide-vue-next'
 import type { TicketInclusion } from '#shared/ticketInclusions'
 import { parseTicketDetailId } from '#shared/ticketInclusions'
 
@@ -112,7 +112,7 @@ useHead({ title: 'Book Tickets | Yi Peng Chiang Mai Fest',
                 <p v-else-if="!inclusions.length" class="inclusions-empty">Package inclusions have not been listed yet.</p>
                 <ul v-else class="inclusions-list">
                     <li v-for="(item, index) in inclusions" :key="index">
-                        <CheckCircleOutlined class="inclusion-icon" aria-hidden="true" />
+                        <CircleCheck class="inclusion-icon" aria-hidden="true" />
                         <div><h3>{{ item.title }}</h3><p v-if="item.description">{{ item.description }}</p></div>
                     </li>
                 </ul>

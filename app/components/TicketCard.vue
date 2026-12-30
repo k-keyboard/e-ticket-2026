@@ -1,5 +1,5 @@
 <script setup>
-import { ShoppingCartOutlined, InfoCircleOutlined } from '@ant-design/icons-vue'
+import { ShoppingCart, Info } from 'lucide-vue-next'
 
 const props = defineProps({
   ticket: {
@@ -48,14 +48,14 @@ const formatPrice = (amount) => {
 
       <div class="ticket-actions">
         <a-button class="btn-details" ghost>
-          <InfoCircleOutlined /> DETAILS
+          <Info /> DETAILS
         </a-button>
         <a-button 
           type="primary" 
           class="btn-buy" 
           :disabled="ticket.stock_quantity <= 0"
         >
-          <ShoppingCartOutlined /> BOOK NOW
+          <ShoppingCart /> BOOK NOW
         </a-button>
       </div>
       

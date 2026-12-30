@@ -382,7 +382,7 @@ test('both booking buttons show the Stripe badge and open the shared terms dialo
         assert.doesNotMatch(offer, /navigateTo|#ticket|bookTicket/)
         assert.match(page, /<TicketBookingTerms[^>]+@confirm="validateAndCheckout"/)
     }
-    assert.match(read('app/components/TicketOffer.vue'), /v-if="secure"[^>]*><LockOutlined \/> Secured by Stripe/)
+    assert.match(read('app/components/TicketOffer.vue'), /v-if="secure"[^>]*><Lock \/> Secured by Stripe/)
     const modal = read('app/components/TicketBookingTerms.vue')
     assert.match(modal, /<input v-model="accepted" type="checkbox" required\b/)
     assert.match(modal, /:ok-button-props="\{ disabled: !accepted \|\|/)
@@ -499,7 +499,11 @@ test('checkout requires policy acceptance and preserves the inventory and Stripe
     let stripeInitializations = 0
     let released = 0
     const handler = load('server/api/stripe/checkout.post.ts', {
-        createHash, requireAccount: async () => ({ id: 5, email: 'test@example.invalid' }),
+        createHash,
+        getHeader: () => 'Bearer test-token',
+        limitAccountAction: async () => {},
+        normalizeAccountEmail: value => String(value).trim().toLowerCase(),
+        requireAccount: async () => ({ id: 5, email: 'test@example.invalid' }),
         process: { env: { PUBLIC_SITE_URL: 'https://example.invalid' } },
         parseEventSnapshot: () => {}, parseTicketMetadata: () => ({ event_year: 2027 }),
         releaseStaleUnattachedCheckouts: async () => { calls.push('release-stale') },

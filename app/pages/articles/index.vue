@@ -1,5 +1,5 @@
 <script setup>
-import { ArrowLeftOutlined, SearchOutlined, RightOutlined, CalendarOutlined, ReadOutlined } from '@ant-design/icons-vue'
+import { ArrowLeft, Search, ChevronRight, Calendar, BookOpen } from 'lucide-vue-next'
 import dayjs from 'dayjs'
 
 const searchQuery = ref('')
@@ -25,7 +25,7 @@ const goBack = () => useRouter().push('/')
             </div>
 
             <div class="header-content">
-                <a-button type="link" class="back-btn" @click="goBack"> <ArrowLeftOutlined /> BACK TO HOME </a-button>
+                <a-button type="link" class="back-btn" @click="goBack"> <ArrowLeft /> BACK TO HOME </a-button>
                 <div class="title-wrap">
                     <span class="sub-label">INSIGHTS & STORIES</span>
                     <h1 class="article-title">Lanna <span class="gold-text">Chronicles</span></h1>
@@ -34,7 +34,7 @@ const goBack = () => useRouter().push('/')
                 <div class="search-wrapper">
                     <div class="lanna-search-bar">
                         <div class="input-inner">
-                            <SearchOutlined class="search-icon" />
+                            <Search class="search-icon" />
                             <input
                                 v-model="searchQuery"
                                 type="text"
@@ -71,12 +71,12 @@ const goBack = () => useRouter().push('/')
                                     :alt="article.title"
                                 />
                                 <div class="card-date">
-                                    <CalendarOutlined /> {{ dayjs(article.created_at).format('DD MMM YYYY') }}
+                                    <Calendar /> {{ dayjs(article.created_at).format('DD MMM YYYY') }}
                                 </div>
                             </div>
 
                             <div class="card-content">
-                                <div class="category-info"><ReadOutlined /> ARTICLE</div>
+                                <div class="category-info"><BookOpen /> ARTICLE</div>
                                 <h3 class="card-title">{{ article.title }}</h3>
                                 <p class="card-excerpt">
                                     {{
@@ -86,7 +86,7 @@ const goBack = () => useRouter().push('/')
                                 </p>
                                 <div class="card-footer">
                                     <span class="read-more">READ STORY</span>
-                                    <RightOutlined class="arrow-icon" />
+                                    <ChevronRight class="arrow-icon" />
                                 </div>
                             </div>
                         </div>

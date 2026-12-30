@@ -1,7 +1,7 @@
 <template>
     <div class="auth-wrapper">
         <NuxtLink to="/" class="back-home"> 
-            <ArrowLeftOutlined /> Back to Home 
+            <ArrowLeft /> Back to Home 
         </NuxtLink>
 
         <a-card class="auth-card" :bordered="false">
@@ -24,7 +24,7 @@
                     ]"
                 >
                     <a-input v-model:value.trim="form.email" placeholder="yourname@domain.com" size="large">
-                        <template #prefix><MailOutlined class="prefix-icon" /></template>
+                        <template #prefix><Mail class="prefix-icon" /></template>
                     </a-input>
                 </a-form-item>
 
@@ -41,7 +41,7 @@
 </template>
 
 <script setup>
-import { MailOutlined, ArrowLeftOutlined } from '@ant-design/icons-vue'
+import { Mail, ArrowLeft } from 'lucide-vue-next'
 import { message } from 'ant-design-vue'
 
 // กำหนด Metadata สำหรับ Layout

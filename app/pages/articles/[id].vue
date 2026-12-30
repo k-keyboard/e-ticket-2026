@@ -1,13 +1,5 @@
 <script setup>
-import {
-    ArrowLeftOutlined,
-    LinkOutlined,
-    FacebookOutlined,
-    LineOutlined,
-    CalendarOutlined,
-    UserOutlined,
-    ShareAltOutlined,
-} from '@ant-design/icons-vue'
+import { ArrowLeft, Link, Facebook, Minus, Calendar, User, Share2 } from 'lucide-vue-next'
 import dayjs from 'dayjs'
 import { message } from 'ant-design-vue'
 
@@ -73,10 +65,10 @@ const shareToFacebook = () => {
         <template v-else>
             <nav class="detail-nav">
                 <div class="nav-container">
-                    <NuxtLink :to="adminPreview ? '/admin/articles' : '/articles'" class="back-link"> <ArrowLeftOutlined /> {{ adminPreview ? 'กลับไปจัดการบทความ' : 'BACK TO ARTICLES' }} </NuxtLink>
+                    <NuxtLink :to="adminPreview ? '/admin/articles' : '/articles'" class="back-link"> <ArrowLeft /> {{ adminPreview ? 'กลับไปจัดการบทความ' : 'BACK TO ARTICLES' }} </NuxtLink>
                     <div v-if="!adminPreview" class="nav-actions">
-                        <FacebookOutlined @click="shareToFacebook" class="action-icon" />
-                        <LinkOutlined @click="copyLink" class="action-icon" />
+                        <Facebook @click="shareToFacebook" class="action-icon" />
+                        <Link @click="copyLink" class="action-icon" />
                     </div>
                 </div>
             </nav>
@@ -94,9 +86,9 @@ const shareToFacebook = () => {
                     <header class="header-meta">
                         <h1 class="article-title">{{ article.title }}</h1>
                         <div class="meta-data">
-                            <span><CalendarOutlined /> {{ dayjs(article.created_at).format('DD MMMM YYYY') }}</span>
+                            <span><Calendar /> {{ dayjs(article.created_at).format('DD MMMM YYYY') }}</span>
                             <span class="sep">✦</span>
-                            <span><UserOutlined /> Lanna Admin</span>
+                            <span><User /> Lanna Admin</span>
                         </div>
                     </header>
 
@@ -109,10 +101,10 @@ const shareToFacebook = () => {
                             <span class="share-title">SHARE THIS CHRONICLE</span>
                             <div class="share-buttons">
                                 <a-button @click="shareToFacebook" shape="round" style="background-color: #1877F2; border-color: #1877F2; color: #fff;">
-                                    <FacebookOutlined /> Facebook
+                                    <Facebook /> Facebook
                                 </a-button>
                                 <a-button @click="copyLink" shape="round" style="background-color: #fff; border-color: #fff; color: #000;">
-                                    <LinkOutlined /> Copy Link
+                                    <Link /> Copy Link
                                 </a-button>
                             </div>
                         </div>
