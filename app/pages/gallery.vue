@@ -1,7 +1,10 @@
 <script setup>
 import { ArrowLeft } from 'lucide-vue-next'
 
-useHead({ title: 'Gallery | Yi Peng Chiang Mai Fest' })
+useHead({
+    title: 'Gallery | Yi Peng Chiang Mai Fest',
+    meta: [{ name: 'description', content: 'Explore official photos and glowing sky lantern moments from Yi Peng Festival in Chiang Mai, Thailand.' }],
+})
 const route = useRoute()
 const router = useRouter()
 const page = ref(1)
