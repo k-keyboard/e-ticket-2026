@@ -2054,6 +2054,32 @@
     unrouting "^0.3.3"
     verkit "^0.5.0"
 
+"@nuxt/kit@^4.6.4":
+  version "4.7.1"
+  resolved "https://registry.npmjs.org/@nuxt/kit/-/kit-4.7.1.tgz"
+  integrity sha512-Eiph7XezuOxO9aCPAkD0sSYqgRI66EKWcXXmeDg2+fni5xc5lVK6WMtVo1FbVnvzp60hyTwcYBkahqoecTpy6Q==
+  dependencies:
+    consola "^3.4.2"
+    defu "^6.1.7"
+    destr "^2.0.5"
+    errx "^0.2.2"
+    exsolve "^1.2.0"
+    ignore "^7.0.17"
+    klona "^2.0.6"
+    microdiff "^1.6.0"
+    nostics "^1.4.0"
+    package-manager-detector "^1.9.0"
+    pathe "^2.0.3"
+    rc9 "^3.1.0"
+    rou3 "^1.0.0"
+    scule "^1.3.0"
+    std-env "^4.3.0"
+    tinyexec "^1.4.0"
+    tinyglobby "^0.2.17"
+    unctx "^3.0.1"
+    unrouting "^0.3.3"
+    verkit "^0.5.0"
+
 "@nuxt/nitro-server@4.7.1":
   version "4.7.1"
   resolved "https://registry.npmjs.org/@nuxt/nitro-server/-/nitro-server-4.7.1.tgz"
@@ -6515,6 +6541,15 @@ nostics@^1.4.0:
   resolved "https://registry.npmjs.org/nostics/-/nostics-1.4.0.tgz"
   integrity sha512-WjXHOuNuzY3MPKOoCT2zL1Sa3cS2mOUe4o8F94JvBOH2cGfyNItbQmCb2pNHIxoodd5O+vtmmHq7PoSZVGgCHA==
 
+nuxt-gtag@^5.1.0:
+  version "5.1.0"
+  resolved "https://registry.npmjs.org/nuxt-gtag/-/nuxt-gtag-5.1.0.tgz"
+  integrity sha512-mULvgGGgkeOzc1Vg506/EkxCbh67f5oto0WqQYlpvAE12kQFmzCyRxXAuXOZS2kEB0ZFepJiHsnyGuHrrIF84A==
+  dependencies:
+    "@nuxt/kit" "^4.6.4"
+    defu "^6.1.7"
+    ufo "^1.6.4"
+
 nuxt-tiptap-editor@^3.2.0:
   version "3.2.0"
   resolved "https://registry.npmjs.org/nuxt-tiptap-editor/-/nuxt-tiptap-editor-3.2.0.tgz"
@@ -8450,7 +8485,7 @@ unplugin-utils@^0.3.0, unplugin-utils@^0.3.1, unplugin-utils@^0.3.2:
     pathe "^2.0.3"
     picomatch "^4.0.4"
 
-unplugin@^2.3.11:
+unplugin@^2.3.11, unplugin@^3.3.0:
   version "2.3.11"
   resolved "https://registry.npmjs.org/unplugin/-/unplugin-2.3.11.tgz"
   integrity sha512-5uKD0nqiYVzlmCRs01Fhs2BdkEgBS3SAVP6ndrBsuK42iC2+JHyxM05Rm9G8+5mkmRtzMZGY8Ct5+mliZxU/Ww==
@@ -8470,7 +8505,7 @@ unplugin@^3.0.0:
     picomatch "^4.0.7"
     webpack-virtual-modules "^0.6.2"
 
-unplugin@^3.3.0, unplugin@^3.7.0, unplugin@^3.8.0:
+unplugin@^3.7.0, unplugin@^3.8.0:
   version "3.8.0"
   resolved "https://registry.npmjs.org/unplugin/-/unplugin-3.8.0.tgz"
   integrity sha512-41GuRch/ihay31XndI1aSC1hvZm8a2JcqlWrC+YJjwIDSbnjALsSlii0uKJ9p0SIUjrlz1yZkZMaZ3dyiId3tg==

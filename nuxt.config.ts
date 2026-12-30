@@ -27,6 +27,11 @@ export default defineNuxtConfig({
         }
     },
 
+    gtag: {
+        id: process.env.NUXT_PUBLIC_GTAG_ID || 'G-19YBG0VRYM',
+        initMode: 'manual',
+    },
+
     future: {
         compatibilityVersion: 4,
     },
@@ -43,6 +48,7 @@ export default defineNuxtConfig({
         '@unlok-co/nuxt-stripe',
         'nuxt-tiptap-editor',
         'dragon-editor',
+        'nuxt-gtag',
         [
             '@vite-pwa/nuxt',
             {

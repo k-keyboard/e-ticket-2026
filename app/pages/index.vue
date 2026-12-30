@@ -73,6 +73,56 @@
         console.error("Fetch error:", error.value)
     }
 
+    const eventJsonLd = computed(() => {
+        if (!selectedEvent.value) return null
+        const schema = {
+            "@context": "https://schema.org",
+            "@type": "Event",
+            name: selectedEvent.value.name || `Yi Peng Festival ${selectedEvent.value.event_year}`,
+            startDate: selectedEvent.value.starts_on,
+            endDate: selectedEvent.value.ends_on,
+            eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+            eventStatus: "https://schema.org/EventScheduled",
+            image: ["https://yipengchiangmaifest.com/og-image.jpg"],
+            description: `Experience the magic of ${selectedEvent.value.name || "Yi Peng Festival"} in Chiang Mai, Thailand.`,
+            organizer: {
+                "@type": "Organization",
+                name: "TAKRA CO., LTD.",
+                url: "https://yipengchiangmaifest.com",
+            },
+        }
+        if (selectedVenue.value) {
+            schema.location = {
+                "@type": "Place",
+                name: selectedVenue.value.name,
+                address: {
+                    "@type": "PostalAddress",
+                    streetAddress: selectedVenue.value.address,
+                    addressLocality: "Chiang Mai",
+                    addressCountry: "TH",
+                },
+            }
+        }
+        if (activeTicket.value) {
+            schema.offers = {
+                "@type": "Offer",
+                url: "https://yipengchiangmaifest.com/tickets",
+                price: Number(activeTicket.value.price),
+                priceCurrency: activeTicket.value.currency || "THB",
+                availability: activeTicket.value.stock_quantity > 0
+                    ? "https://schema.org/InStock"
+                    : "https://schema.org/SoldOut",
+            }
+        }
+        return JSON.stringify(schema)
+    })
+
+    useHead(() => ({
+        script: eventJsonLd.value
+            ? [{ type: "application/ld+json", innerHTML: eventJsonLd.value }]
+            : [],
+    }))
+
     const bookingBlocked = computed(
         () =>
             ticketPending.value || bookingMismatch.value || !!ticketError.value,
@@ -708,7 +758,9 @@
                 }
 
                 .v-icon {
-                    font-size: 1.5rem;
+                    box-sizing: content-box;
+                    width: 1.5rem;
+                    height: 1.5rem;
                     color: $color-gold;
                     background: rgba($color-gold, 0.1);
                     padding: 12px;

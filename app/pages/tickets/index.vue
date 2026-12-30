@@ -76,7 +76,9 @@ const { bookingTermsOpen, acceptedBookingTerms, isProcessing, canOpenBooking, op
     }),
 )
 useHead({ title: 'Book Tickets | Yi Peng Chiang Mai Fest',
-    meta: purchased ? [{ name: 'robots', content: 'noindex' }] : [],
+    meta: purchased
+        ? [{ name: 'robots', content: 'noindex' }]
+        : [{ name: 'description', content: 'Book official Yi Peng Festival E-Tickets in Chiang Mai. View package inclusions, event dates, and secure checkout via Stripe.' }],
 })
 </script>
 

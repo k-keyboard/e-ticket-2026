@@ -1,2 +1,11 @@
 User-Agent: *
-Disallow:
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /account
+Disallow: /my-tickets
+Disallow: /payment/
+Disallow: /tickets/access
+Disallow: /mail-exmaple
+
+Sitemap: https://yipengchiangmaifest.com/sitemap.xml

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { AlertTriangle, Megaphone } from 'lucide-vue-next'
-import { announcementStorageVersion, getBangkokDateKey } from '#shared/announcement'
+import { AlertTriangle } from 'lucide-vue-next'
+import { getBangkokDateKey } from '#shared/announcement'
 import WebsiteMarkdown from './WebsiteMarkdown'
 
 type ActiveAnnouncement = {
@@ -12,69 +12,79 @@ type ActiveAnnouncement = {
     cta_label: string | null
     cta_url: string | null
     priority: 'normal' | 'urgent'
+    created_at?: string
     updated_at: string
 }
 
-const DISMISSED_KEY = 'announcement_dismissed_versions_v1'
-const LAST_SHOWN_DATE_KEY = 'announcement_last_shown_date_v1'
-const LAST_SHOWN_VERSION_KEY = 'announcement_last_shown_version_v1'
+const HIDDEN_TODAY_KEY = 'announcement_hidden_date_v2'
 
 const { bannerVisible: showCookieConsent, settingsOpen } = useCookiePreferences()
 const open = ref(false)
-const dontShowAgain = ref(false)
-const announcement = ref<ActiveAnnouncement | null>(null)
+const dontShowToday = ref(false)
+const announcements = ref<ActiveAnnouncement[]>([])
+const currentIndex = ref(0)
 const checked = ref(false)
+
+const announcement = computed(() => announcements.value[currentIndex.value] ?? null)
+const hasMore = computed(() => currentIndex.value < announcements.value.length - 1)
+
+const hasTextContent = computed(() =>
+    Boolean(
+        announcement.value?.title?.trim() ||
+        announcement.value?.body?.trim() ||
+        (announcement.value?.cta_label && announcement.value?.cta_url),
+    ),
+)
 
 const isExternalUrl = (url: string) => /^https?:\/\//i.test(url)
 
-const readDismissedVersions = (): string[] => {
+const isHiddenForToday = () => {
     try {
-        const parsed = JSON.parse(localStorage.getItem(DISMISSED_KEY) || '[]')
-        return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : []
+        return localStorage.getItem(HIDDEN_TODAY_KEY) === getBangkokDateKey()
     } catch {
-        return []
+        return false
     }
 }
 
-const shouldShowAnnouncement = (item: ActiveAnnouncement) => {
-    const version = announcementStorageVersion(item)
-    const dismissed = readDismissedVersions()
-    if (dismissed.includes(version)) return false
-
-    const today = getBangkokDateKey()
-    const lastDate = localStorage.getItem(LAST_SHOWN_DATE_KEY)
-    const lastVersion = localStorage.getItem(LAST_SHOWN_VERSION_KEY)
-
-    if (lastDate === today && lastVersion === version) return false
-    return true
+const saveHiddenForToday = () => {
+    try {
+        localStorage.setItem(HIDDEN_TODAY_KEY, getBangkokDateKey())
+    } catch {
+        // Ignore storage quota errors.
+    }
 }
 
 const tryOpenAnnouncement = async () => {
     if (checked.value || showCookieConsent.value || settingsOpen.value) return
     checked.value = true
+    if (isHiddenForToday()) return
     try {
-        const data = await $fetch<ActiveAnnouncement | null>('/api/announcements/active')
-        if (!data || !shouldShowAnnouncement(data)) return
-        announcement.value = data
-        dontShowAgain.value = false
+        const data = await $fetch<ActiveAnnouncement[] | ActiveAnnouncement | null>('/api/announcements/active')
+        const list = Array.isArray(data) ? data : (data ? [data] : [])
+        if (!list.length) return
+        announcements.value = list
+        currentIndex.value = 0
+        dontShowToday.value = false
         open.value = true
-        const version = announcementStorageVersion(data)
-        localStorage.setItem(LAST_SHOWN_DATE_KEY, getBangkokDateKey())
-        localStorage.setItem(LAST_SHOWN_VERSION_KEY, version)
     } catch {
         // Non-blocking: silently skip if announcement endpoint is unavailable.
     }
 }
 
 const closeModal = () => {
-    if (dontShowAgain.value && announcement.value) {
-        const version = announcementStorageVersion(announcement.value)
-        const next = [...new Set([...readDismissedVersions(), version])].slice(-30)
-        try {
-            localStorage.setItem(DISMISSED_KEY, JSON.stringify(next))
-        } catch {
-            // Ignore storage quota errors.
-        }
+    if (dontShowToday.value) {
+        saveHiddenForToday()
+        open.value = false
+        return
+    }
+    if (hasMore.value) {
+        open.value = false
+        setTimeout(() => {
+            currentIndex.value++
+            dontShowToday.value = false
+            open.value = true
+        }, 180)
+        return
     }
     open.value = false
 }
@@ -94,6 +104,7 @@ onMounted(() => {
     <a-modal
         :open="open"
         :footer="null"
+        :mask-closable="false"
         centered
         :width="520"
         wrap-class-name="site-announcement-modal"
@@ -101,52 +112,82 @@ onMounted(() => {
     >
         <div v-if="announcement" class="announcement-content">
             <div v-if="announcement.image_url" class="announcement-image-wrap">
-                <img :src="announcement.image_url" :alt="announcement.title" class="announcement-image" />
-            </div>
-
-            <div class="announcement-badge" :class="{ 'is-urgent': announcement.priority === 'urgent' }">
-                <AlertTriangle v-if="announcement.priority === 'urgent'" />
-                <Megaphone v-else />
-                <span>{{ announcement.priority === 'urgent' ? 'IMPORTANT NOTICE' : 'ANNOUNCEMENT' }}</span>
-            </div>
-
-            <h2 class="announcement-title">{{ announcement.title }}</h2>
-
-            <WebsiteMarkdown
-                v-if="announcement.body_format === 'markdown'"
-                class="announcement-body announcement-body--rich"
-                :body="announcement.body"
-                allow-links
-            />
-            <p v-else class="announcement-body">{{ announcement.body }}</p>
-
-            <div v-if="announcement.cta_label && announcement.cta_url" class="announcement-cta">
                 <a
-                    v-if="isExternalUrl(announcement.cta_url)"
+                    v-if="announcement.cta_url && !hasTextContent && isExternalUrl(announcement.cta_url)"
                     :href="announcement.cta_url"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="announcement-cta-btn"
                     @click="closeModal"
                 >
-                    {{ announcement.cta_label }}
+                    <img :src="announcement.image_url" :alt="announcement.title || 'Announcement'" class="announcement-image" />
                 </a>
                 <NuxtLink
-                    v-else
+                    v-else-if="announcement.cta_url && !hasTextContent"
                     :to="announcement.cta_url"
-                    class="announcement-cta-btn"
                     @click="closeModal"
                 >
-                    {{ announcement.cta_label }}
+                    <img :src="announcement.image_url" :alt="announcement.title || 'Announcement'" class="announcement-image" />
                 </NuxtLink>
+                <a-image
+                    v-else
+                    :src="announcement.image_url"
+                    :alt="announcement.title || 'Announcement'"
+                    :preview="{ zIndex: 1200 }"
+                    class="announcement-a-image"
+                />
+            </div>
+
+            <div v-if="hasTextContent" class="announcement-details">
+                <div v-if="announcement.priority === 'urgent'" class="announcement-badge is-urgent">
+                    <AlertTriangle />
+                    <span>IMPORTANT NOTICE</span>
+                </div>
+
+                <h2 v-if="announcement.title?.trim()" class="announcement-title">{{ announcement.title }}</h2>
+
+                <WebsiteMarkdown
+                    v-if="announcement.body?.trim() && announcement.body_format === 'markdown'"
+                    class="announcement-body announcement-body--rich"
+                    :body="announcement.body"
+                    allow-links
+                />
+                <p v-else-if="announcement.body?.trim()" class="announcement-body">{{ announcement.body }}</p>
+
+                <div v-if="announcement.cta_label && announcement.cta_url" class="announcement-cta">
+                    <a
+                        v-if="isExternalUrl(announcement.cta_url)"
+                        :href="announcement.cta_url"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="announcement-cta-btn"
+                        @click="closeModal"
+                    >
+                        {{ announcement.cta_label }}
+                    </a>
+                    <NuxtLink
+                        v-else
+                        :to="announcement.cta_url"
+                        class="announcement-cta-btn"
+                        @click="closeModal"
+                    >
+                        {{ announcement.cta_label }}
+                    </NuxtLink>
+                </div>
             </div>
 
             <div class="announcement-footer">
                 <label class="dont-show-label">
-                    <input v-model="dontShowAgain" type="checkbox" />
-                    <span>Don't show this again</span>
+                    <input v-model="dontShowToday" type="checkbox" />
+                    <span>Don't show again today</span>
                 </label>
-                <a-button class="announcement-close-btn" @click="closeModal">Close</a-button>
+                <div class="announcement-footer-actions">
+                    <span v-if="announcements.length > 1" class="announcement-counter">
+                        {{ currentIndex + 1 }} / {{ announcements.length }}
+                    </span>
+                    <a-button class="announcement-close-btn" @click="closeModal">
+                        Close
+                    </a-button>
+                </div>
             </div>
         </div>
     </a-modal>
@@ -174,46 +215,54 @@ onMounted(() => {
     }
     .announcement-image-wrap {
         width: 100%;
-        max-height: 260px;
-        overflow: hidden;
+        padding: 16px 16px 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         background: #020617;
     }
-    .announcement-image {
+    .announcement-image,
+    .announcement-a-image .ant-image-img {
         display: block;
         width: 100%;
-        max-height: 260px;
-        object-fit: cover;
+        max-height: 62vh;
+        object-fit: contain;
+        border-radius: 12px;
+        cursor: zoom-in;
+    }
+    .announcement-a-image {
+        width: 100%;
+        display: flex;
+        justify-content: center;
+    }
+    .announcement-details {
+        padding: 16px 24px 0;
     }
     .announcement-badge {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        margin: 22px 24px 0;
+        margin: 0 0 10px;
         padding: 4px 12px;
         border-radius: 999px;
-        background: rgba($color-gold, 0.14);
-        color: $color-soft-amber;
+        background: rgba(239, 68, 68, 0.18);
+        color: #fca5a5;
         font-size: 0.72rem;
         font-weight: 700;
         letter-spacing: 1.2px;
-
-        &.is-urgent {
-            background: rgba(239, 68, 68, 0.18);
-            color: #fca5a5;
-        }
     }
     .announcement-title {
-        margin: 12px 24px 0;
+        margin: 0;
         color: #fff;
-        font-size: 1.35rem;
+        font-size: 1.25rem;
         font-weight: 700;
         line-height: 1.35;
         overflow-wrap: anywhere;
     }
     .announcement-body {
-        margin: 12px 24px 0;
+        margin: 8px 0 0;
         color: rgba(226, 232, 240, 0.88);
-        font-size: 0.95rem;
+        font-size: 0.92rem;
         line-height: 1.65;
         white-space: pre-wrap;
         overflow-wrap: anywhere;
@@ -226,14 +275,14 @@ onMounted(() => {
         ul, ol { margin: 8px 0; padding-left: 20px; }
     }
     .announcement-cta {
-        margin: 20px 24px 0;
+        margin: 16px 0 0;
     }
     .announcement-cta-btn {
         display: flex;
         align-items: center;
         justify-content: center;
         width: 100%;
-        min-height: 46px;
+        min-height: 44px;
         padding: 10px 20px;
         border-radius: 999px;
         background: $color-gold;
@@ -252,9 +301,10 @@ onMounted(() => {
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        margin-top: 22px;
-        padding: 14px 24px 20px;
+        margin-top: 16px;
+        padding: 12px 20px 16px;
         border-top: 1px solid rgba(255, 255, 255, 0.08);
+        background: #0f172a;
     }
     .dont-show-label {
         display: inline-flex;
@@ -269,6 +319,17 @@ onMounted(() => {
             height: 16px;
             accent-color: $color-gold;
         }
+    }
+    .announcement-footer-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+    }
+    .announcement-counter {
+        color: rgba(226, 232, 240, 0.7);
+        font-size: 0.82rem;
+        font-variant-numeric: tabular-nums;
     }
     .announcement-close-btn {
         min-height: 36px;

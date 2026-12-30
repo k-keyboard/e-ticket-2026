@@ -169,8 +169,8 @@ test('every source Markdown section and all nested terms are preserved verbatim'
     assert.ok(terms.includes('300 THB per ticket'))
     assert.equal(websiteDrafts['privacy-policy'].effectiveDate, '2026-11-29')
     assert.equal(websiteDrafts['terms-of-service'].effectiveDate, '')
-    assert.equal(websiteDrafts.support.contactEmail, 'banpaosobloem@gmail.com')
-    assert.equal(websitePhoneHref(websiteDrafts.support.contactPhone), 'tel:+66806794408')
+    assert.equal(websiteDrafts.support.contactEmail, 'contact@yipengchiangmaifest.com')
+    assert.equal(websitePhoneHref(websiteDrafts.support.contactPhone), 'tel:+66803940408')
 })
 
 test('loading defaults creates an independent form copy and never saves automatically', () => {

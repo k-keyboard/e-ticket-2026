@@ -6,8 +6,30 @@ const searchInput = ref(null)
 const goBack = () => useRouter().push("/")
 const handleSearch = () => searchInput.value?.focus()
 
-useHead({ title: "FAQ | Yi Peng Chiang Mai Fest" })
 const { data: faqs, pending, error, refresh } = await useFetch("/api/faqs")
+const faqJsonLd = computed(() => {
+ const list = (faqs.value || []).filter(item => item.question && item.answer)
+ if (!list.length) return null
+ return JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: list.map(item => ({
+   "@type": "Question",
+   name: item.question,
+   acceptedAnswer: {
+    "@type": "Answer",
+    text: faqAnswerText(item.answer, item.answer_format),
+   },
+  })),
+ })
+})
+useHead(() => ({
+ title: "FAQ | Yi Peng Chiang Mai Fest",
+ meta: [
+  { name: "description", content: "Frequently asked questions about Yi Peng Festival tickets, check-in, event schedule, and venue in Chiang Mai." },
+ ],
+ script: faqJsonLd.value ? [{ type: "application/ld+json", innerHTML: faqJsonLd.value }] : [],
+}))
 const search = ref("")
 const filtered = computed(() => {
  const term = search.value.trim().toLowerCase()

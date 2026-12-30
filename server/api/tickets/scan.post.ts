@@ -1,5 +1,6 @@
 import type { ResultSetHeader } from 'mysql2/promise'
 import { withAdminAuditTransaction, writeAdminAudit } from '../../utils/adminAudit'
+import { sendTicketScannedEmail } from '../../utils/mail'
 
 export default defineEventHandler(async (event) => {
     const actor = await requireAccountAdmin(event)
@@ -11,6 +12,9 @@ export default defineEventHandler(async (event) => {
         const [rows]: any = await db.query(`
             SELECT 
                 ot.id, ot.ticket_code, ot.is_used, ot.scanned_at,
+                ot.event_name_snapshot, ot.event_year,
+                DATE_FORMAT(ot.event_starts_on, '%Y-%m-%d') AS event_starts_on,
+                DATE_FORMAT(ot.event_ends_on, '%Y-%m-%d') AS event_ends_on,
                 o.customer_name, o.customer_email, o.payment_status,
                 COALESCE(ot.ticket_name_snapshot, t.name, 'Ticket') as ticket_name
             FROM order_tickets ot
@@ -45,6 +49,23 @@ export default defineEventHandler(async (event) => {
             if (!result.affectedRows) throw createError({ statusCode: 409, message: 'ตั๋วนี้ถูกใช้งานไปแล้ว' })
             await writeAdminAudit(connection, actor, { action: 'ticket_checked_in', targetId: ticket.id })
             })
+
+            if (ticket.customer_email) {
+                try {
+                    await sendTicketScannedEmail({
+                        email: ticket.customer_email,
+                        customerName: ticket.customer_name || 'Guest',
+                        ticketName: ticket.ticket_name,
+                        eventName: ticket.event_name_snapshot,
+                        eventYear: ticket.event_year,
+                        eventStartsOn: ticket.event_starts_on,
+                        eventEndsOn: ticket.event_ends_on,
+                        scannedAt: new Date(),
+                    })
+                } catch (mailError) {
+                    console.error('Could not send ticket check-in email:', mailError)
+                }
+            }
 
             return { success: true, message: 'เช็คอินสำเร็จ' }
         }

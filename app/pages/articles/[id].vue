@@ -25,15 +25,42 @@ const displayImages = computed(() => {
 })
 
 // 4. Meta SEO (จัดการหลังจากได้ข้อมูล)
-useHead({
-    title: () => `${article.value?.title || 'Article'} | Lanna Chronicles`,
+const articleOgImage = computed(() => {
+    const img = displayImages.value[0]
+    if (!img) return 'https://yipengchiangmaifest.com/og-image.jpg'
+    return /^https?:\/\//i.test(img) ? img : `https://yipengchiangmaifest.com${img.startsWith('/') ? '' : '/'}${img}`
+})
+const articleJsonLd = computed(() => {
+    if (!article.value || props.adminPreview) return null
+    return JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'Article',
+        headline: article.value.title,
+        description: article.value.meta_description || undefined,
+        image: [articleOgImage.value],
+        datePublished: article.value.created_at || undefined,
+        dateModified: article.value.updated_at || article.value.created_at || undefined,
+        author: { '@type': 'Organization', name: 'TAKRA CO., LTD.' },
+        publisher: {
+            '@type': 'Organization',
+            name: 'TAKRA CO., LTD.',
+            logo: { '@type': 'ImageObject', url: 'https://yipengchiangmaifest.com/pwa-512x512.png' },
+        },
+    })
+})
+useHead(() => ({
+    title: `${article.value?.title || 'Article'} | Yi Peng Chiang Mai Fest`,
     meta: [
         ...(props.adminPreview ? [{ name: 'robots', content: 'noindex' }] : []),
-        { name: 'description', content: () => article.value?.meta_description || '' },
-        { property: 'og:title', content: () => article.value?.title },
-        { property: 'og:image', content: () => displayImages.value[0] || '' },
+        { name: 'description', content: article.value?.meta_description || '' },
+        { property: 'og:type', content: 'article' },
+        { property: 'og:title', content: article.value?.title || 'Article' },
+        { property: 'og:description', content: article.value?.meta_description || '' },
+        { property: 'og:image', content: articleOgImage.value },
+        { name: 'twitter:image', content: articleOgImage.value },
     ],
-})
+    script: articleJsonLd.value ? [{ type: 'application/ld+json', innerHTML: articleJsonLd.value }] : [],
+}))
 
 // 5. ระบบ Sharing
 const copyLink = () => {

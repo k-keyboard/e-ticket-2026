@@ -1,4 +1,5 @@
 export const auditMutationLabels = {
+    announcement_created: 'เพิ่มประกาศ', announcement_updated: 'แก้ไขประกาศ', announcement_deleted: 'ลบประกาศ', announcement_image_uploaded: 'อัปโหลดรูปประกาศ',
     faq_created: 'เพิ่มคำถาม', faq_updated: 'แก้ไขคำถาม', faq_deleted: 'ลบคำถาม',
     event_created: 'เพิ่มกิจกรรม', event_updated: 'แก้ไขกิจกรรม', event_deleted: 'ลบกิจกรรม',
     edition_created: 'เพิ่มปีงาน', edition_updated: 'แก้ไขปีงาน', edition_status_updated: 'เปลี่ยนสถานะปีงาน',
