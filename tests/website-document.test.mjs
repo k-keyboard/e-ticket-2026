@@ -84,7 +84,7 @@ test('actual Vue SSR escapes policy text and renders accessible contact and anch
         preview: true,
         content: {
             title: 'Support preview', subtitle: 'TAKRA CO., LTD.', effectiveDate: '2026-11-29',
-            contactEmail: 'help@takra.test', contactPhone: '+66 (0) 80-679-4408',
+            contactEmail: 'help@takra.test', contactPhone: '+66 (0) 80-394-0408',
             sections: [{ id: 'refund-policy', title: 'Refund Policy', body: '<script>alert(1)</script>\nSecond line\n* **Important:** *Note: includes **Stripe** safely.*\n  * Child item\n[Support Page](/support) · [Guide](https://help.test/guide) · [Invalid destination](//help.test)' }],
         },
     })
@@ -93,8 +93,8 @@ test('actual Vue SSR escapes policy text and renders accessible contact and anch
     const html = await renderToString(app)
     assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'))
     assert.ok(html.includes('mailto:help@takra.test'))
-    assert.ok(html.includes('tel:+66806794408'))
-    assert.ok(html.includes('+66 (0) 80-679-4408'))
+    assert.ok(html.includes('tel:+66803940408'))
+    assert.ok(html.includes('+66 (0) 80-394-0408'))
     assert.ok(html.includes('<strong>Important:</strong>'))
     assert.ok(html.includes('<em>Note: includes <strong>Stripe</strong> safely.</em>'))
     assert.ok(html.includes('<ul><li>Child item</li></ul>'))

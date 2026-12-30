@@ -28,8 +28,8 @@ for slug, chunk, ids in zip(slugs, chunks, anchors):
         'title': title,
         'subtitle': subtitle.group(1) if subtitle else ('Service Provider: TAKRA CO., LTD.' if slug == 'terms-of-service' else ''),
         'effectiveDate': '2026-11-29' if slug == 'privacy-policy' else '',
-        'contactEmail': 'banpaosobloem@gmail.com' if slug == 'support' else '',
-        'contactPhone': '+66 (0) 80-679-4408' if slug == 'support' else '',
+        'contactEmail': 'contact@yipengchiangmaifest.com' if slug == 'support' else '',
+        'contactPhone': '+66 (0) 80-394-0408' if slug == 'support' else '',
         'sections': sections,
     }
 (root / 'shared/websiteDefaults.ts').write_text(

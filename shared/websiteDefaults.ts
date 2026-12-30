@@ -4,8 +4,8 @@ export const websiteDefaults = {
         "title": "Customer Support & Contact Us",
         "subtitle": "If you have questions regarding your ticket booking, payment, or need general assistance with the Yi Peng Festival, please reach out to our team.",
         "effectiveDate": "",
-        "contactEmail": "banpaosobloem@gmail.com",
-        "contactPhone": "+66 (0) 80-679-4408",
+        "contactEmail": "contact@yipengchiangmaifest.com",
+        "contactPhone": "+66 (0) 80-394-0408",
         "sections": [
             {
                 "id": "organizer",
@@ -15,7 +15,7 @@ export const websiteDefaults = {
             {
                 "id": "contact",
                 "title": "2. Customer Support Channels",
-                "body": "* **Support Email:** `banpaosobloem@gmail.com`\n* **Official Phone:** +66 (0) 80-679-4408\n* **LINE Official Account:** @TakraChiangMai\n* **Operating Hours:** Daily, 09:00 AM – 06:00 PM (GMT+7 / Thailand Time)\n* **Supported Languages:** English and Thai"
+                "body": "* **Support Email:** `contact@yipengchiangmaifest.com`\n* **Official Phone:** +66 (0) 80-394-0408\n* **LINE Official Account:** @355cdwkj\n* **Operating Hours:** Daily, 09:00 AM – 06:00 PM (GMT+7 / Thailand Time)\n* **Supported Languages:** English and Thai"
             },
             {
                 "id": "faq",
