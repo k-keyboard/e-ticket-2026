@@ -1,5 +1,5 @@
 <script setup>
-import { PlusOutlined, PictureOutlined, SyncOutlined } from '@ant-design/icons-vue'
+import { Plus, Image, RotateCw } from 'lucide-vue-next'
 import { message, Modal } from 'ant-design-vue'
 import { describeProtectedApiError } from '#shared/protectedApiError'
 
@@ -150,19 +150,19 @@ const columns = [
         <div class="header-wrapper">
             <div class="header-content">
                 <a-typography-title :level="2" class="title-text">
-                    <PictureOutlined class="icon-gold" /> จัดการแกลเลอรี
+                    <Image class="icon-gold" /> จัดการแกลเลอรี
                 </a-typography-title>
                 <a-typography-text type="secondary" class="sub-title">
                     จัดการรูปภาพแยกตามปีที่จัดงาน พร้อมคำบรรยายรายรูป (ไม่บังคับ)
                 </a-typography-text>
             </div>
             <div class="header-actions">
-                <a-button type="primary" class="upload-trigger" @click="uploadOpen = true">
-                    <template #icon><PlusOutlined /></template>
-                    <span>อัปโหลดรูปภาพ</span>
+                <a-button class="admin-btn-reload refresh-trigger" aria-label="รีเฟรชรายการรูปภาพ" title="รีเฟรช" @click="refreshAll" :loading="pending">
+                    <template #icon><RotateCw /></template>
                 </a-button>
-                <a-button class="refresh-trigger" aria-label="รีเฟรชรายการรูปภาพ" title="รีเฟรช" @click="refreshAll" :loading="pending">
-                    <template #icon><SyncOutlined /></template>
+                <a-button type="primary" class="admin-btn-add upload-trigger" @click="uploadOpen = true">
+                    <template #icon><Plus /></template>
+                    <span>อัปโหลดรูปภาพ</span>
                 </a-button>
             </div>
         </div>
@@ -240,13 +240,14 @@ const columns = [
 
 <style scoped lang="scss">
 .admin-container { padding: 24px; }
-.header-wrapper, .gallery-toolbar, .bulk-toolbar, .preview-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 20px; }
-.header-wrapper, .preview-actions { justify-content: space-between; }
+.gallery-toolbar, .bulk-toolbar, .preview-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 20px; }
+.header-wrapper { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
+.preview-actions { justify-content: space-between; }
 .header-content { flex: 1 1 320px; min-width: 0; }
 .header-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; max-width: 100%; }
-.header-actions .upload-trigger { width: auto; min-width: 165px; height: 36px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; flex: 0 0 auto; }
+.header-actions .upload-trigger { width: auto; padding: 0 18px; white-space: nowrap; flex: 0 0 auto; }
 .header-actions .upload-trigger > span { margin-inline-start: 0; }
-.header-actions .refresh-trigger { width: 36px; min-width: 36px; height: 36px; padding: 0; flex: 0 0 36px; }
+.header-actions .refresh-trigger { width: 40px; min-width: 40px; padding: 0; flex: 0 0 40px; }
 .icon-gold, .icon-gold-thin { color: #d4af37; }
 .shadow-sm { border: 1px solid #f0f0f0; box-shadow: 0 1px 2px #0000000d; }
 .gallery-error { margin-bottom: 24px; }

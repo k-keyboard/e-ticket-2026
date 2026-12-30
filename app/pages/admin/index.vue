@@ -1,14 +1,5 @@
 <script setup>
-import {
-    TeamOutlined,
-    IdcardOutlined,
-    DollarCircleOutlined,
-    SyncOutlined,
-    ClockCircleOutlined,
-    ArrowRightOutlined,
-    CheckCircleOutlined,
-    QrcodeOutlined, // เพิ่มไอคอน QR
-} from '@ant-design/icons-vue'
+import { Users, IdCard, CircleDollarSign, RotateCw, Clock, ArrowRight, CircleCheck, QrCode } from 'lucide-vue-next'
 import { message } from 'ant-design-vue'
 import { orderPaymentMethodLabel } from '~/utils/orderPaymentMethod'
 
@@ -80,11 +71,11 @@ const formatDate = (date) =>
                 <h1>แผงควบคุมหลัก</h1>
             </div>
             <div class="header-actions">
-                <a-button type="primary" class="scan-btn" @click="navigateTo('/admin/tickets/scanner')">
-                    <QrcodeOutlined /> <span class="btn-text">สแกนตั๋ว</span>
+                <a-button type="primary" class="admin-btn-add scan-btn" @click="navigateTo('/admin/tickets/scanner')">
+                    <QrCode /> <span class="btn-text">สแกนตั๋ว</span>
                 </a-button>
-                <a-button @click="refresh" :loading="pending" class="gold-btn">
-                    <SyncOutlined :spin="pending" /> <span class="btn-text">อัปเดต</span>
+                <a-button @click="refresh" :loading="pending" class="admin-btn-reload">
+                    <RotateCw :class="{ 'lucide-spin': pending }" /> <span class="btn-text">อัปเดต</span>
                 </a-button>
             </div>
         </header>
@@ -102,42 +93,42 @@ const formatDate = (date) =>
 
         <section class="stats-grid">
             <div class="stat-card">
-                <div class="icon-box rev"><DollarCircleOutlined /></div>
+                <div class="icon-box rev"><CircleDollarSign /></div>
                 <div class="info">
                     <label>ยอดชำระรวม (THB)</label>
                     <h2>{{ dashboardData ? formatCurrency(summary.totalRevenue) : '—' }}</h2>
                 </div>
             </div>
             <div class="stat-card">
-                <div class="icon-box rev"><DollarCircleOutlined /></div>
+                <div class="icon-box rev"><CircleDollarSign /></div>
                 <div class="info">
                     <label>ค่าธรรมเนียมตามรายการ Stripe</label>
                     <h2>{{ formatMinor(summary.feeMinor) }}</h2>
                 </div>
             </div>
             <div class="stat-card">
-                <div class="icon-box rev"><DollarCircleOutlined /></div>
+                <div class="icon-box rev"><CircleDollarSign /></div>
                 <div class="info">
                     <label>ยอดสุทธิหลังค่าธรรมเนียม</label>
                     <h2>{{ formatMinor(summary.netMinor) }}</h2>
                 </div>
             </div>
             <div class="stat-card">
-                <div class="icon-box tix"><IdcardOutlined /></div>
+                <div class="icon-box tix"><IdCard /></div>
                 <div class="info">
                     <label>ยอดขายตั๋ว</label>
                     <h2>{{ summary.ticketsSold.toLocaleString() }} <small>ใบ</small></h2>
                 </div>
             </div>
             <div class="stat-card">
-                <div class="icon-box usr"><TeamOutlined /></div>
+                <div class="icon-box usr"><Users /></div>
                 <div class="info">
                     <label>จำนวนสมาชิก (ทั้งระบบ)</label>
                     <h2>{{ summary.totalUsers.toLocaleString() }} <small>คน</small></h2>
                 </div>
             </div>
             <div class="stat-card check">
-                <div class="icon-box rdm"><CheckCircleOutlined /></div>
+                <div class="icon-box rdm"><CircleCheck /></div>
                 <div class="info">
                     <label>สแกนเข้างานแล้ว</label>
                     <h2>{{ summary.redeemedTotal }} <small>ใบ</small></h2>
@@ -151,15 +142,15 @@ const formatDate = (date) =>
                 :message="`มี ${summary.unsyncedOrders.toLocaleString()} รายการที่ยังไม่รวมในค่าธรรมเนียมและยอดสุทธิ`"
                 :description="summary.syncableOrders ? 'กดซิงก์เพื่อขอข้อมูลจาก Stripe ครั้งละไม่เกิน 10 รายการ' : 'ไม่มี Checkout Session ที่ใช้ซิงก์สำหรับรายการที่เหลือ'">
                 <template v-if="summary.syncableOrders && Array.isArray(dashboardData?.years)" #action>
-                    <a-button :loading="syncing" :disabled="pending" @click="syncPayments">ซิงก์ Stripe</a-button>
+                    <a-button class="admin-btn-sync" :loading="syncing" :disabled="pending" @click="syncPayments">ซิงก์ Stripe</a-button>
                 </template>
             </a-alert>
         </section>
 
         <div class="data-panel">
             <div class="panel-header">
-                <h3><ClockCircleOutlined /> รายการล่าสุด</h3>
-                <NuxtLink to="/admin/orders" class="link-gold">ทั้งหมด <ArrowRightOutlined /></NuxtLink>
+                <h3><Clock /> รายการล่าสุด</h3>
+                <NuxtLink to="/admin/orders" class="link-gold">ทั้งหมด <ArrowRight /></NuxtLink>
             </div>
 
             <a-table

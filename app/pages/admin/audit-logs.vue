@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { HistoryOutlined, SearchOutlined, SyncOutlined } from '@ant-design/icons-vue'
+import { History, Search, RotateCw } from 'lucide-vue-next'
 import type { AuditAction } from '#shared/adminAudit'
 import { auditMutationLabels } from '#shared/adminAudit'
 
@@ -91,11 +91,11 @@ onMounted(() => { void load() })
     <div class="admin-container audit-page">
         <div class="header-wrapper">
             <div class="header-content">
-                <a-typography-title :level="2" class="title-text"><HistoryOutlined class="icon-gold" aria-hidden="true" /> ประวัติกิจกรรม</a-typography-title>
+                <a-typography-title :level="2" class="title-text"><History class="icon-gold" aria-hidden="true" /> ประวัติกิจกรรม</a-typography-title>
                 <a-typography-text type="secondary" class="sub-title">ประวัติการเข้าสู่ระบบและการแก้ไขที่บันทึกสำเร็จ เวลาเปิดหน้าแก้ไขบทความอาจรวมช่วงที่เปิดแท็บทิ้งไว้</a-typography-text>
             </div>
             <a-space class="header-actions">
-                <a-button aria-label="รีเฟรชประวัติกิจกรรม" :loading="busy" @click="load(1)"><template #icon><SyncOutlined /></template></a-button>
+                <a-button class="admin-btn-reload" aria-label="รีเฟรชประวัติกิจกรรม" :loading="busy" @click="load(1)"><template #icon><RotateCw /></template></a-button>
             </a-space>
         </div>
         <a-card :bordered="false" class="shadow-sm audit-card">
@@ -106,7 +106,7 @@ onMounted(() => { void load() })
             <a-form-item label="กิจกรรม" html-for="audit-action">
                 <a-select id="audit-action" v-model:value="filters.action" allow-clear placeholder="ทั้งหมด" :options="Object.entries(labels).map(([value, label]) => ({ value, label }))" />
             </a-form-item>
-            <a-form-item><a-button class="gold-btn" html-type="submit" type="primary" :loading="busy"><template #icon><SearchOutlined /></template> ค้นหา</a-button></a-form-item>
+            <a-form-item><a-button class="gold-btn" html-type="submit" type="primary" :loading="busy"><template #icon><Search /></template> ค้นหา</a-button></a-form-item>
         </a-form>
         <a-alert v-if="filterError" type="error" show-icon :message="filterError" class="audit-error" />
         <a-alert v-if="error" type="error" show-icon :message="error" class="audit-error">

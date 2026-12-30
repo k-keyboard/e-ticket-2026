@@ -1,13 +1,5 @@
 <script setup>
-import {
-    PlusOutlined,
-    EditOutlined,
-    DeleteOutlined,
-    EyeOutlined,
-    FileTextOutlined,
-    SyncOutlined,
-    GlobalOutlined,
-} from '@ant-design/icons-vue'
+import { Plus, Pencil, Trash2, Eye, FileText, RotateCw, Globe } from 'lucide-vue-next'
 import { message, Modal } from 'ant-design-vue'
 
 // 1. Setup Meta & Layout
@@ -56,6 +48,15 @@ const columns = [
     { title: 'จัดการ', key: 'action', width: 150, align: 'center' },
 ]
 
+const searchText = ref('')
+const filteredArticles = computed(() => {
+    const term = searchText.value.trim().toLowerCase()
+    if (!term) return articles.value || []
+    return (articles.value || []).filter(item =>
+        item.title?.toLowerCase().includes(term) ||
+        String(item.id).includes(term)
+    )
+})
 // Date Formatter (ให้เหมือนหน้า Orders/Events)
 const formatDate = (dateStr) => {
     return new Date(dateStr).toLocaleDateString('th-TH', {
@@ -71,31 +72,43 @@ const formatDate = (dateStr) => {
         <div class="header-wrapper">
             <div class="header-content">
                 <a-typography-title :level="2" class="title-text">
-                    <FileTextOutlined class="icon-gold" /> จัดการบทความ
+                    <FileText class="icon-gold" /> จัดการบทความ
                 </a-typography-title>
                 <a-typography-text type="secondary" class="sub-title">
                     จัดการเนื้อหา ข่าวสาร และบทความเพื่อสุขภาพ SEO ของเว็บไซต์
                 </a-typography-text>
             </div>
             <a-space class="header-actions">
-                <a-button @click="refresh" :loading="pending">
-                    <template #icon><SyncOutlined /></template>
+                <a-button class="admin-btn-reload" aria-label="รีเฟรชข้อมูล" @click="refresh" :loading="pending">
+                    <template #icon><RotateCw /></template>
                 </a-button>
                 <NuxtLink to="/admin/articles/create">
-                    <a-button type="primary" class="gold-btn">
-                        <template #icon><PlusOutlined /></template> เขียนบทความใหม่
+                    <a-button type="primary" class="admin-btn-add">
+                        <template #icon><Plus /></template> เขียนบทความใหม่
                     </a-button>
                 </NuxtLink>
             </a-space>
         </div>
 
+        <a-row :gutter="[16, 16]" style="margin-bottom: 24px">
+            <a-col :xs="24" :md="12" :lg="8">
+                <a-input-search
+                    v-model:value="searchText"
+                    placeholder="ค้นหาชื่อบทความ หรือ ID..."
+                    size="large"
+                    enter-button
+                    allow-clear
+                />
+            </a-col>
+        </a-row>
+
         <a-alert v-if="error" type="error" show-icon message="โหลดรายการบทความไม่สำเร็จ" />
         <a-card :bordered="false" class="shadow-sm desktop-only">
-            <a-table :columns="columns" :data-source="articles" :loading="pending" :scroll="{ x: 720 }" row-key="id">
+            <a-table :columns="columns" :data-source="filteredArticles" :loading="pending" :scroll="{ x: 720 }" row-key="id">
                 <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'title'">
                         <a-space align="start">
-                            <GlobalOutlined style="margin-top: 4px; color: #bfbfbf" />
+                            <Globe style="margin-top: 4px; color: #bfbfbf" />
                             <a-flex vertical>
                                 <a-typography-text strong>{{ record.title }}</a-typography-text>
                                 <a-typography-text type="secondary" style="font-size: 12px">
@@ -119,18 +132,18 @@ const formatDate = (dateStr) => {
                         <a-space>
                             <a-tooltip title="ดูหน้าเว็บจริง">
                                 <a-button size="small" :href="previewUrl(record)" target="_blank">
-                                    <template #icon><EyeOutlined /></template>
+                                    <template #icon><Eye /></template>
                                 </a-button>
                             </a-tooltip>
                             <a-tooltip title="แก้ไข">
                                 <NuxtLink :to="`/admin/articles/edit/${record.id}`">
                                     <a-button size="small">
-                                        <template #icon><EditOutlined /></template>
+                                        <template #icon><Pencil /></template>
                                     </a-button>
                                 </NuxtLink>
                             </a-tooltip>
                             <a-button size="small" danger @click="handleDelete(record.id)">
-                                <template #icon><DeleteOutlined /></template>
+                                <template #icon><Trash2 /></template>
                             </a-button>
                         </a-space>
                     </template>
@@ -139,7 +152,7 @@ const formatDate = (dateStr) => {
         </a-card>
 
         <div class="mobile-only">
-            <a-list :loading="pending" :data-source="articles">
+            <a-list :loading="pending" :data-source="filteredArticles">
                 <template #renderItem="{ item }">
                     <a-card class="mobile-article-card">
                         <div class="article-card-header">
@@ -151,21 +164,21 @@ const formatDate = (dateStr) => {
                             <a-typography-text strong class="article-title">
                                 {{ item.title }}
                             </a-typography-text>
-                            <div class="article-slug"><GlobalOutlined /> /articles/{{ item.id }}</div>
+                            <div class="article-slug"><Globe /> /articles/{{ item.id }}</div>
                         </div>
 
                         <div class="article-card-actions">
                             <a-button-group block>
                                 <a-button :href="previewUrl(item)" target="_blank" style="width: 33.33%">
-                                    <EyeOutlined />
+                                    <Eye />
                                 </a-button>
                                 <a-button style="width: 33.33%">
                                     <NuxtLink :to="`/admin/articles/edit/${item.id}`">
-                                        <EditOutlined />
+                                        <Pencil />
                                     </NuxtLink>
                                 </a-button>
                                 <a-button danger @click="handleDelete(item.id)" style="width: 33.33%">
-                                    <DeleteOutlined />
+                                    <Trash2 />
                                 </a-button>
                             </a-button-group>
                         </div>

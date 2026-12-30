@@ -1,10 +1,5 @@
 <script setup>
-import { 
-  SaveOutlined, 
-  CloseOutlined, 
-  PlusOutlined, 
-  ArrowLeftOutlined 
-} from '@ant-design/icons-vue'
+import { Save, X, Plus, ArrowLeft } from 'lucide-vue-next'
 import { message } from 'ant-design-vue'
 
 definePageMeta({ layout: 'admin' })
@@ -58,7 +53,7 @@ const handleSave = async () => {
                 <a-flex justify="space-between" align="center" style="margin-bottom: 24px;">
                     <a-space size="middle">
                         <a-button @click="navigateTo('/admin/articles')">
-                            <template #icon><ArrowLeftOutlined /></template>
+                            <template #icon><ArrowLeft /></template>
                         </a-button>
                         <a-typography-title :level="2" style="margin: 0;">
                             เขียนบทความใหม่
@@ -90,7 +85,7 @@ const handleSave = async () => {
                                 :before-upload="() => false"
                             >
                                 <div v-if="fileList.length < 3">
-                                    <PlusOutlined />
+                                    <Plus />
                                     <div style="margin-top: 8px">เพิ่มรูปภาพ</div>
                                 </div>
                             </a-upload>
@@ -123,7 +118,7 @@ const handleSave = async () => {
                         <a-card :bordered="false" style="border-radius: 8px; background-color: #fafafa; border: 1px solid #f0f0f0;">
                             <a-flex justify="center" gap="middle">
                                 <a-button size="large" @click="navigateTo('/admin/articles')">
-                                    <template #icon><CloseOutlined /></template>ยกเลิก
+                                    <template #icon><X /></template>ยกเลิก
                                 </a-button>
                                 <a-button 
                                     type="primary" 
@@ -131,7 +126,7 @@ const handleSave = async () => {
                                     :loading="loading" 
                                     @click="handleSave"
                                 >
-                                    <template #icon><SaveOutlined /></template>บันทึกบทความ
+                                    <template #icon><Save /></template>บันทึกบทความ
                                 </a-button>
                             </a-flex>
                         </a-card>

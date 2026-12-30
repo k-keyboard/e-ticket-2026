@@ -1,7 +1,7 @@
 <script setup>
 import { describeProtectedApiError } from '#shared/protectedApiError'
 import { describeEventEditionError } from '#shared/eventEditionError'
-import { EnvironmentOutlined, SyncOutlined, SaveOutlined, EyeOutlined } from '@ant-design/icons-vue'
+import { MapPin, RotateCw, Save, Eye } from 'lucide-vue-next'
 import { message } from 'ant-design-vue'
 import { MAX_VENUE_PHOTOS, MAX_VENUE_PHOTO_LABEL, validateVenue, validateVenueMapUrl, validateVenuePhotos } from '#shared/venue'
 
@@ -91,13 +91,13 @@ const save = async () => {
     <div class="admin-container">
         <div class="header-wrapper">
             <div class="header-content">
-                <a-typography-title :level="2"><EnvironmentOutlined class="icon-gold" /> สถานที่จัดงาน</a-typography-title>
+                <a-typography-title :level="2"><MapPin class="icon-gold" /> สถานที่จัดงาน</a-typography-title>
                 <a-typography-text type="secondary" class="sub-title">จัดการชื่อ ที่อยู่ บรรยากาศ และแผนที่แยกตามปีงาน หน้าเว็บใช้สถานที่ของงานที่เลือกเปิดขาย</a-typography-text>
             </div>
             <a-space class="header-actions">
-                <a-button aria-label="รีเฟรชรายชื่อปีงานและสถานะสถานที่" :loading="eventsPending || statusesPending" @click="refreshList()"><template #icon><SyncOutlined /></template></a-button>
-                <a-button :disabled="loadedId !== editionId || !loadedId || loading || saving" @click="previewOpen = true"><template #icon><EyeOutlined /></template> ดูตัวอย่าง</a-button>
-                <a-button type="primary" class="gold-btn" :loading="saving" :disabled="loadedId !== editionId || !loadedId || loading || statusSaving" @click="save"><template #icon><SaveOutlined /></template> บันทึก</a-button>
+                <a-button class="admin-btn-reload" aria-label="รีเฟรชรายชื่อปีงานและสถานะสถานที่" :loading="eventsPending || statusesPending" @click="refreshList()"><template #icon><RotateCw /></template></a-button>
+                <a-button class="admin-btn-reload" :disabled="loadedId !== editionId || !loadedId || loading || saving" @click="previewOpen = true"><template #icon><Eye /></template> ดูตัวอย่าง</a-button>
+                <a-button type="primary" class="admin-btn-add" :loading="saving" :disabled="loadedId !== editionId || !loadedId || loading || statusSaving" @click="save"><template #icon><Save /></template> บันทึก</a-button>
             </a-space>
         </div>
         <a-alert v-if="eventsError" type="error" show-icon class="section-spacing" :message="describeEventEditionError(eventsError)" />

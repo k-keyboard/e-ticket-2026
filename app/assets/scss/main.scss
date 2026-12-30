@@ -11,6 +11,134 @@ html {
     background-color: $color-deep-bg;
 }
 
+svg.lucide {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.125em;
+    flex-shrink: 0;
+}
+
+@keyframes lucide-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.lucide-spin {
+    animation: lucide-spin 1s linear infinite;
+}
+
+// Standardized Admin Header Action Buttons
+.admin-btn-add,
+.admin-btn-reload,
+.admin-btn-sync {
+    height: 40px !important;
+    min-width: 40px;
+    border-radius: 8px !important;
+    font-weight: 600 !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.admin-btn-add:not(:disabled) {
+    background: #0f172a !important;
+    border-color: #0f172a !important;
+    color: #fff !important;
+
+    &:hover,
+    &:focus-visible {
+        background: #1e293b !important;
+        border-color: #1e293b !important;
+        color: #fff !important;
+    }
+}
+
+.admin-btn-reload:not(:disabled) {
+    background: #fff !important;
+    border: 1px solid #d9d9d9 !important;
+    color: #0f172a !important;
+
+    &:hover,
+    &:focus-visible {
+        background: #f8fafc !important;
+        border-color: #0f172a !important;
+        color: #0f172a !important;
+    }
+}
+
+.admin-btn-sync:not(:disabled) {
+    background: #635bff !important;
+    border-color: #635bff !important;
+    color: #fff !important;
+
+    &:hover,
+    &:focus-visible {
+        background: #5148e5 !important;
+        border-color: #5148e5 !important;
+        color: #fff !important;
+    }
+}
+
+// Consistent Admin Search Button & Header Alignment
+.admin-shell {
+    .header-wrapper {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+        margin-bottom: 24px;
+    }
+
+    .ant-input-search {
+        .ant-input-wrapper {
+            display: flex;
+            align-items: stretch;
+        }
+
+        .ant-input-affix-wrapper {
+            height: 40px;
+            padding-block: 0;
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .ant-input {
+            height: 38px;
+            padding-block: 0;
+            line-height: 38px;
+        }
+
+        .ant-input-group-addon {
+            width: auto;
+            padding: 0;
+            border: 0;
+            background: transparent;
+        }
+
+        .ant-input-search-button {
+            height: 40px !important;
+            width: 44px;
+            padding: 0 !important;
+            display: inline-flex !important;
+            align-items: center;
+            justify-content: center;
+            background-color: #0f172a !important;
+            border-color: #0f172a !important;
+            color: #fff !important;
+
+            &:hover,
+            &:focus-visible {
+                background-color: #1e293b !important;
+                border-color: #1e293b !important;
+                color: #fff !important;
+            }
+        }
+    }
+}
+
 .auth-container {
     display: flex;
     justify-content: center;
@@ -48,7 +176,7 @@ html {
         color: #8c8c8c;
     }
 }
-input {
+input:not(.ant-input) {
     height: 40px;
 }
 

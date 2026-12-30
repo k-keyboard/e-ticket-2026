@@ -1,6 +1,6 @@
 <script setup>
 import { message } from 'ant-design-vue'
-import { ScheduleOutlined, PlusOutlined, SyncOutlined, EditOutlined, LinkOutlined, StopOutlined } from '@ant-design/icons-vue'
+import { CalendarDays, Plus, RotateCw, Pencil, Link, Ban } from 'lucide-vue-next'
 import { formatEventDates } from '#shared/eventEdition'
 import { describeEventEditionError } from '#shared/eventEditionError'
 import { newEventEditionForm, suggestedEventName } from '#shared/eventEditionForm'
@@ -104,20 +104,35 @@ const select = async (id) => {
         selectionOpen.value = false
     } catch (err) { message.error(err.data?.message || 'เปลี่ยนงานไม่สำเร็จ') } finally { selecting.value = false }
 }
+const searchText = ref('')
+const filteredEditions = computed(() => {
+    const term = searchText.value.trim().toLowerCase()
+    if (!term) return editions.value || []
+    return (editions.value || []).filter(item =>
+        item.name?.toLowerCase().includes(term) ||
+        item.event_code?.toLowerCase().includes(term) ||
+        String(item.event_year).includes(term)
+    )
+})
 </script>
 
 <template>
     <div class="admin-container">
         <div class="header-wrapper">
             <div class="header-content">
-                <a-typography-title :level="2" class="title-text"><ScheduleOutlined class="icon-gold" /> ปีงานและวันจัดงาน</a-typography-title>
+                <a-typography-title :level="2" class="title-text"><CalendarDays class="icon-gold" /> ปีงานและวันจัดงาน</a-typography-title>
                 <a-typography-text type="secondary" class="sub-title">กำหนดวันจัดงานแต่ละปี และเลือกปีที่เปิดขายได้เอง ไม่อิงปีปัจจุบัน</a-typography-text>
             </div>
             <a-space class="header-actions">
-                <a-button aria-label="รีเฟรชข้อมูลงาน" :loading="pending" @click="refresh()"><template #icon><SyncOutlined /></template></a-button>
-                <a-button type="primary" class="gold-btn" @click="edit()"><template #icon><PlusOutlined /></template> เพิ่มงานแต่ละปี</a-button>
+                <a-button class="admin-btn-reload" aria-label="รีเฟรชข้อมูลงาน" :loading="pending" @click="refresh()"><template #icon><RotateCw /></template></a-button>
+                <a-button type="primary" class="admin-btn-add" @click="edit()"><template #icon><Plus /></template> เพิ่มงานแต่ละปี</a-button>
             </a-space>
         </div>
+        <a-row :gutter="[16, 16]" style="margin-bottom: 24px">
+            <a-col :xs="24" :md="12" :lg="8">
+                <a-input-search v-model:value="searchText" placeholder="ค้นหาชื่องาน, รหัส หรือปี..." size="large" enter-button allow-clear />
+            </a-col>
+        </a-row>
         <a-alert v-if="error" class="section-spacing" type="error" show-icon message="โหลดข้อมูลงานไม่สำเร็จ" :description="loadErrorDescription"><template #action><a-button size="small" @click="refresh()">ลองใหม่</a-button></template></a-alert>
         <a-card :bordered="false" class="shadow-sm section-spacing">
             <div class="sales-summary">
@@ -126,14 +141,14 @@ const select = async (id) => {
                     <p class="summary-description">{{ selectedEdition ? `${selectedEdition.name} — ${selectedEdition.event_year}` : 'ยังไม่ได้เลือกงานที่เปิดขาย' }}</p>
                     <a-typography-text v-if="selectedEdition" type="secondary">{{ formatEventDates(selectedEdition.starts_on, selectedEdition.ends_on) }} (Asia/Bangkok)</a-typography-text>
                 </div>
-                <a-button danger :disabled="!data?.selected_id || selecting" @click="requestSelection(null)"><template #icon><StopOutlined /></template> หยุดเปิดขายทุกปี</a-button>
+                <a-button danger :disabled="!data?.selected_id || selecting" @click="requestSelection(null)"><template #icon><Ban /></template> หยุดเปิดขายทุกปี</a-button>
             </div>
         </a-card>
         <a-card :bordered="false" class="shadow-sm desktop-only section-spacing">
-            <a-table :columns="columns" :data-source="editions" :loading="pending" :scroll="{ x: 900 }" row-key="id">
+            <a-table :columns="columns" :data-source="filteredEditions" :loading="pending" :scroll="{ x: 900 }" row-key="id">
                 <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'name'">
-                        <a-space align="start"><ScheduleOutlined class="row-icon" /><a-flex vertical>
+                        <a-space align="start"><CalendarDays class="row-icon" /><a-flex vertical>
                             <a-typography-text strong class="edition-name">{{ record.name }} — {{ record.event_year }}</a-typography-text>
                             <a-typography-text type="secondary" class="edition-code">{{ record.event_code }}</a-typography-text>
                         </a-flex></a-space>
@@ -150,7 +165,7 @@ const select = async (id) => {
                     </template>
                     <template v-else-if="column.key === 'action'">
                         <a-space>
-                            <a-tooltip title="แก้ไขงาน"><a-button size="small" aria-label="แก้ไขงาน" @click="edit(record)"><template #icon><EditOutlined /></template></a-button></a-tooltip>
+                            <a-tooltip title="แก้ไขงาน"><a-button size="small" aria-label="แก้ไขงาน" @click="edit(record)"><template #icon><Pencil /></template></a-button></a-tooltip>
                             <a-button size="small" type="primary" class="gold-btn" :disabled="record.status !== 'published' || selecting || data?.selected_id === record.id" @click="requestSelection(record.id)">{{ data?.selected_id === record.id ? 'เปิดขายอยู่' : 'เลือกเปิดขาย' }}</a-button>
                         </a-space>
                     </template>
@@ -158,7 +173,7 @@ const select = async (id) => {
             </a-table>
         </a-card>
         <div class="mobile-only section-spacing">
-            <a-list :loading="pending" :data-source="editions">
+            <a-list :loading="pending" :data-source="filteredEditions">
                 <template #renderItem="{ item }">
                     <a-card class="mobile-edition-card">
                         <div class="edition-card-header">
@@ -172,7 +187,7 @@ const select = async (id) => {
                         <p class="edition-code">{{ item.event_code }}</p>
                         <p class="text-muted">{{ formatEventDates(item.starts_on, item.ends_on) }}</p>
                         <div class="edition-card-actions">
-                            <a-button @click="edit(item)"><template #icon><EditOutlined /></template> แก้ไข</a-button>
+                            <a-button @click="edit(item)"><template #icon><Pencil /></template> แก้ไข</a-button>
                             <a-button type="primary" class="gold-btn" :disabled="item.status !== 'published' || selecting || data?.selected_id === item.id" @click="requestSelection(item.id)">{{ data?.selected_id === item.id ? 'เปิดขายอยู่' : 'เลือกเปิดขาย' }}</a-button>
                         </div>
                     </a-card>
@@ -180,14 +195,14 @@ const select = async (id) => {
             </a-list>
         </div>
         <a-card :bordered="false" class="shadow-sm binding-card">
-            <template #title><LinkOutlined class="icon-gold" /> ผูกตั๋ว Stripe กับปีงาน</template>
+            <template #title><Link class="icon-gold" /> ผูกตั๋ว Stripe กับปีงาน</template>
             <p>สร้างสินค้าคนละรายการสำหรับแต่ละปี ตั๋วที่ผูกงานแล้วจะไม่สามารถย้ายไปปีอื่นได้</p>
             <a-form layout="vertical" class="binding-form">
                 <a-form-item label="ตั๋ว"><a-select v-model:value="binding.ticket_id" placeholder="เลือกตั๋วจาก Stripe" :options="ticketBindings.map(t => ({ value: t.id, label: `${t.name} (${t.edition ? `${t.edition.name} — ${t.edition.event_year}` : t.event_edition_id ? 'ไม่พบข้อมูลงานที่ผูก' : 'ยังไม่ได้ผูก'})` }))" /></a-form-item>
                 <a-alert v-if="currentBinding" class="section-spacing" :type="currentBinding.edition ? 'info' : 'warning'" show-icon :message="currentBinding.edition ? `ผูกกับ: ${currentBinding.edition.name} — ${currentBinding.edition.event_year}` : currentBinding.event_edition_id ? 'ไม่พบข้อมูลงานที่ผูก กรุณาติดต่อผู้ดูแล' : 'ตั๋วนี้ยังไม่ได้ผูกกับงาน'" :description="currentBinding.edition ? `${formatEventDates(currentBinding.edition.starts_on, currentBinding.edition.ends_on)} · ประเภท: ${currentBinding.ticket_type || 'ยังไม่ระบุ'}` : undefined" />
                 <a-form-item label="งาน"><a-select v-model:value="binding.event_edition_id" :disabled="!!currentBinding?.event_edition_id" placeholder="เลือกงานที่ต้องการผูกตั๋ว" :options="editions.map(e => ({ value: e.id, label: `${e.name} — ${e.event_year}` }))" /></a-form-item>
                 <a-form-item label="ประเภทตั๋ว เช่น standard"><a-input v-model:value="binding.ticket_type" placeholder="ระบุประเภทตั๋ว เช่น standard" :maxlength="100" /></a-form-item>
-                <a-button type="primary" class="gold-btn" :loading="bindingBusy" @click="bindTicket"><template #icon><LinkOutlined /></template> บันทึกการผูกตั๋ว</a-button>
+                <a-button type="primary" class="gold-btn" :loading="bindingBusy" @click="bindTicket"><template #icon><Link /></template> บันทึกการผูกตั๋ว</a-button>
             </a-form>
             <a-divider>การผูกตั๋วปัจจุบัน</a-divider>
             <a-alert type="info" show-icon message="ผูกกับงานแล้ว ไม่ได้หมายถึงกำลังเปิดขาย ต้องเลือกงานที่เปิดขายและเปิดสถานะตั๋วด้วย" class="section-spacing" />

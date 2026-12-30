@@ -1,11 +1,5 @@
 <script setup>
-import {
-    MailOutlined,
-    ReloadOutlined,
-    ClockCircleOutlined,
-    UserOutlined,
-    FileTextOutlined,
-} from '@ant-design/icons-vue'
+import { Mail, RotateCw, Clock, User, FileText } from 'lucide-vue-next'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import { orderPaymentMethodLabel } from '~/utils/orderPaymentMethod'
@@ -79,15 +73,15 @@ const onSearch = (val) => {
         <div class="header-wrapper">
             <div class="header-content">
                 <a-typography-title :level="2" class="title-text">
-                    <FileTextOutlined class="icon-gold" /> จัดการคำสั่งซื้อ
+                    <FileText class="icon-gold" /> จัดการคำสั่งซื้อ
                 </a-typography-title>
                 <a-typography-text type="secondary" class="sub-title">
                     ตรวจสอบประวัติการชำระเงินและจัดการส่งตั๋วซ้ำ
                 </a-typography-text>
             </div>
             <a-space class="header-actions">
-                <a-button @click="refresh" :loading="pending">
-                    <template #icon><ReloadOutlined /></template>
+                <a-button class="admin-btn-reload" aria-label="รีเฟรชข้อมูล" @click="refresh" :loading="pending">
+                    <template #icon><RotateCw /></template>
                 </a-button>
             </a-space>
         </div>
@@ -124,7 +118,7 @@ const onSearch = (val) => {
                 <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'date'">
                         <a-typography-text type="secondary">
-                            <ClockCircleOutlined style="margin-right: 8px; opacity: 0.45" />
+                            <Clock style="margin-right: 8px; opacity: 0.45" />
                             {{ dayjs(record.created_at).format('DD/MM/YYYY HH:mm') }}
                         </a-typography-text>
                     </template>
@@ -138,7 +132,7 @@ const onSearch = (val) => {
                     <template v-else-if="column.key === 'customer'">
                         <a-space direction="vertical" :size="0">
                             <a-typography-text strong>
-                                <UserOutlined style="margin-right: 4px; color: #bfbfbf" />
+                                <User style="margin-right: 4px; color: #bfbfbf" />
                                 {{ record.customer_name }}
                             </a-typography-text>
                             <a-typography-text type="secondary" class="email-text">
@@ -172,7 +166,7 @@ const onSearch = (val) => {
                                 :loading="loadingIds.has(record.id)"
                                 @click="handleResend(record.id)"
                             >
-                                <template #icon><MailOutlined /></template>
+                                <template #icon><Mail /></template>
                             </a-button>
                         </a-tooltip>
                     </template>

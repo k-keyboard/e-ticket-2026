@@ -1,18 +1,6 @@
 <script setup>
 import { QrcodeStream } from 'vue-qrcode-reader'
-import {
-    CloseOutlined,
-    LoadingOutlined,
-    QrcodeOutlined,
-    CameraOutlined,
-    RetweetOutlined,
-    BarcodeOutlined,
-    NumberOutlined,
-    ArrowRightOutlined,
-    UserOutlined,
-    CheckCircleFilled,
-    CloseCircleFilled,
-} from '@ant-design/icons-vue'
+import { X, LoaderCircle, QrCode, Camera, Repeat2, ScanBarcode, Hash, ArrowRight, User, CircleCheck, CircleX } from 'lucide-vue-next'
 import { message } from 'ant-design-vue'
 
 definePageMeta({ layout: false })
@@ -129,9 +117,9 @@ const handleConfirmUse = async () => {
     <div class="scanner-container">
         <nav class="scanner-nav">
             <div class="nav-left">
-                <QrcodeOutlined v-if="!scanMode" class="nav-logo" />
+                <QrCode v-if="!scanMode" class="nav-logo" />
                 <a-button v-else type="text" class="back-btn" @click="exitCamera">
-                    <template #icon><RetweetOutlined /></template>
+                    <template #icon><Repeat2 /></template>
                     สลับโหมด
                 </a-button>
             </div>
@@ -142,7 +130,7 @@ const handleConfirmUse = async () => {
             </div>
             <div class="nav-right">
                 <button class="close-app-btn" @click="navigateTo('/admin')">
-                    <CloseOutlined />
+                    <X />
                 </button>
             </div>
         </nav>
@@ -155,16 +143,16 @@ const handleConfirmUse = async () => {
                 </div>
                 <div class="grid-menu">
                     <button class="menu-item gold" @click="selectMode('camera-back')">
-                        <CameraOutlined /> <span>กล้องหลัง</span>
+                        <Camera /> <span>กล้องหลัง</span>
                     </button>
                     <button class="menu-item" @click="selectMode('camera-front')">
-                        <UserOutlined /> <span>กล้องหน้า</span>
+                        <User /> <span>กล้องหน้า</span>
                     </button>
                     <button class="menu-item dark" @click="selectMode('external-scanner')">
-                        <BarcodeOutlined /> <span>เครื่องสแกนแยก</span>
+                        <ScanBarcode /> <span>เครื่องสแกนแยก</span>
                     </button>
                     <button class="menu-item outline" @click="selectMode('passcode')">
-                        <NumberOutlined /> <span>กรอกรหัส</span>
+                        <Hash /> <span>กรอกรหัส</span>
                     </button>
                 </div>
             </div>
@@ -179,7 +167,7 @@ const handleConfirmUse = async () => {
                     @error="onError"
                 >
                     <div v-if="cameraLoading" class="camera-overlay loading">
-                        <LoadingOutlined spin />
+                        <LoaderCircle class="lucide-spin" />
                         <p>กำลังเชื่อมต่อกล้อง...</p>
                     </div>
                     <div v-if="!cameraLoading" class="camera-overlay scanner-ui">
@@ -198,7 +186,7 @@ const handleConfirmUse = async () => {
             <div v-else class="input-viewport">
                 <div class="input-card">
                     <div class="icon-circle">
-                        <component :is="scanMode === 'passcode' ? NumberOutlined : BarcodeOutlined" />
+                        <component :is="scanMode === 'passcode' ? Hash : ScanBarcode" />
                     </div>
                     <h2>{{ scanMode === 'passcode' ? 'กรอกรหัสตั๋ว' : 'พร้อมรับสัญญาณสแกน' }}</h2>
                     <div class="form-group">
@@ -222,7 +210,7 @@ const handleConfirmUse = async () => {
                             class="go-btn"
                             @click="processScan(scanMode === 'passcode' ? passcodeField : externalInput)"
                         >
-                            <ArrowRightOutlined />
+                            <ArrowRight />
                         </button>
                     </div>
                 </div>
@@ -232,8 +220,8 @@ const handleConfirmUse = async () => {
         <a-modal v-model:open="isModalVisible" :footer="null" centered :closable="false" class="premium-modal">
             <div v-if="scannedTicket" class="result-card">
                 <div class="header" :class="scannedTicket.is_used ? 'is-used' : 'is-ready'">
-                    <CheckCircleFilled v-if="!scannedTicket.is_used" />
-                    <CloseCircleFilled v-else />
+                    <CircleCheck v-if="!scannedTicket.is_used" />
+                    <CircleX v-else />
                     <h3>{{ scannedTicket.is_used ? 'ตั๋วถูกใช้งานแล้ว' : 'ตั๋วพร้อมใช้งาน' }}</h3>
                 </div>
                 <div class="body">
@@ -396,7 +384,7 @@ const handleConfirmUse = async () => {
             z-index: 5;
             color: #d4af37;
             gap: 15px;
-            .anticon {
+            .lucide {
                 font-size: 40px;
             }
         }
@@ -535,7 +523,7 @@ const handleConfirmUse = async () => {
             background: #fff1f0;
             color: #f5222d;
         }
-        .anticon {
+        .lucide {
             font-size: 60px;
             margin-bottom: 10px;
         }

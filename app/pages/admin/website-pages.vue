@@ -1,6 +1,6 @@
 <script setup>
 import { message, Modal } from 'ant-design-vue'
-import { FileTextOutlined, SyncOutlined } from '@ant-design/icons-vue'
+import { FileText, RotateCw } from 'lucide-vue-next'
 import { websitePageSlugs, validateWebsiteContent, cloneWebsiteDefault } from '#shared/websiteContent'
 import { describeProtectedApiError } from '#shared/protectedApiError'
 definePageMeta({ layout: 'admin' })
@@ -84,10 +84,10 @@ const save = async (action) => {
     <div class="admin-container website-editor">
         <div class="header-wrapper">
             <div class="header-content">
-                <a-typography-title :level="2" class="title-text"><FileTextOutlined class="icon-gold" /> หน้าเว็บไซต์และนโยบาย</a-typography-title>
+                <a-typography-title :level="2" class="title-text"><FileText class="icon-gold" /> หน้าเว็บไซต์และนโยบาย</a-typography-title>
                 <a-typography-text type="secondary" class="sub-title">จัดการเนื้อหาช่วยเหลือและนโยบาย แบบร่าง และประวัติฉบับเผยแพร่</a-typography-text>
             </div>
-            <a-space class="header-actions"><a-button aria-label="รีเฟรชข้อมูล" :loading="pending" :disabled="busy" @click="refresh()"><template #icon><SyncOutlined /></template></a-button></a-space>
+            <a-space class="header-actions"><a-button class="admin-btn-reload" aria-label="รีเฟรชข้อมูล" :loading="pending" :disabled="busy" @click="refresh()"><template #icon><RotateCw /></template></a-button></a-space>
         </div>
         <a-card :bordered="false" class="shadow-sm editor-card">
         <a-alert type="warning" show-icon message="เนื้อหาเริ่มต้นเป็นร่างภาษาอังกฤษ ต้องตรวจข้อมูลจริงและกฎหมายก่อน Owner เผยแพร่ ไม่เปิดใช้การคืนเงินอัตโนมัติหรือการเก็บเอกสารประจำตัว" />

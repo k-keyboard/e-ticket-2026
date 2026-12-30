@@ -1,13 +1,5 @@
 <script setup>
-import {
-    SyncOutlined,
-    EditOutlined,
-    PlusOutlined,
-    MinusOutlined,
-    TagsOutlined,
-    DeleteOutlined,
-    ExclamationCircleOutlined,
-} from '@ant-design/icons-vue'
+import { RefreshCw, RotateCw, Pencil, Plus, Minus, Tags, Trash2, CircleAlert } from 'lucide-vue-next'
 import { message, Modal } from 'ant-design-vue'
 import { formatEventDates } from '#shared/eventEdition'
 
@@ -73,7 +65,7 @@ const handleSync = async () => {
 const handleDelete = (id) => {
     Modal.confirm({
         title: 'ยืนยันการลบทิ้ง?',
-        icon: h(ExclamationCircleOutlined, { style: 'color: #ff4d4f' }),
+        icon: h(CircleAlert, { style: 'color: #ff4d4f' }),
         content: 'แพ็กเกจนี้ไม่พร้อมขายใน Stripe และยังไม่เคยออกตั๋ว ระบบจะซ่อนจากรายการจัดการโดยไม่ลบข้อมูลจริง',
         okText: 'ยืนยันการลบ',
         okType: 'danger',
@@ -139,7 +131,17 @@ const toggleStatus = async (record, checked) => {
     }
 }
 
-// 9. Table Columns (ซ่อนบางคอลัมน์ในจอเล็ก)
+// 9. Search & Table Columns (ซ่อนบางคอลัมน์ในจอเล็ก)
+const searchText = ref('')
+const filteredTickets = computed(() => {
+    const term = searchText.value.trim().toLowerCase()
+    if (!term) return tickets.value || []
+    return (tickets.value || []).filter(item =>
+        item.name?.toLowerCase().includes(term) ||
+        item.ticket_type?.toLowerCase().includes(term) ||
+        String(item.id).includes(term)
+    )
+})
 const columns = [
     { title: 'ชื่อตั๋ว', key: 'name' },
     { title: 'ราคา', key: 'price', width: 120 },
@@ -154,25 +156,37 @@ const columns = [
         <div class="header-wrapper">
             <div class="header-content">
                 <a-typography-title :level="2" class="title-text">
-                    <TagsOutlined class="icon-gold" /> จัดการตั๋ว
+                    <Tags class="icon-gold" /> จัดการตั๋ว
                 </a-typography-title>
                 <a-typography-text type="secondary" class="sub-title">
                     การซิงค์จะรักษาสต็อกเดิมและเก็บประวัติตั๋วที่ออกแล้ว
                 </a-typography-text>
             </div>
             <a-space class="header-actions">
-                <a-button @click="refresh" :loading="pending">
-                    <template #icon><SyncOutlined /></template>
+                <a-button class="admin-btn-reload" aria-label="รีเฟรชข้อมูล" @click="refresh" :loading="pending">
+                    <template #icon><RotateCw /></template>
                 </a-button>
-                <a-button type="primary" :loading="syncing" @click="handleSync" class="gold-btn">
-                    <template #icon><SyncOutlined /></template> ซิงค์ Stripe
+                <a-button type="primary" :loading="syncing" @click="handleSync" class="admin-btn-sync">
+                    <template #icon><RefreshCw /></template> ซิงค์ Stripe
                 </a-button>
             </a-space>
         </div>
 
+        <a-row :gutter="[16, 16]" style="margin-bottom: 24px">
+            <a-col :xs="24" :md="12" :lg="8">
+                <a-input-search
+                    v-model:value="searchText"
+                    placeholder="ค้นหาชื่อตั๋ว หรือประเภท..."
+                    size="large"
+                    enter-button
+                    allow-clear
+                />
+            </a-col>
+        </a-row>
+
         <a-alert v-if="catalogError" type="error" show-icon message="โหลดรายการแพ็กเกจไม่สำเร็จ" />
         <a-card :bordered="false" class="shadow-sm desktop-only">
-            <a-table :columns="columns" :data-source="tickets" :loading="pending" :scroll="{ x: 760 }" row-key="id">
+            <a-table :columns="columns" :data-source="filteredTickets" :loading="pending" :scroll="{ x: 760 }" row-key="id">
                 <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'name'">
                         <a-space>
@@ -206,7 +220,7 @@ const columns = [
                             <span :class="record.stock_quantity <= 5 ? 'text-danger' : 'text-success'">{{
                                 record.stock_quantity
                             }}</span>
-                            <EditOutlined v-if="!isArchived(record)" />
+                            <Pencil v-if="!isArchived(record)" />
                         </a-button>
                     </template>
 
@@ -219,7 +233,7 @@ const columns = [
 
                     <template v-else-if="column.key === 'action'">
                         <a-button v-if="canDelete(record)" size="small" danger @click="handleDelete(record.id)">ลบจากรายการ</a-button>
-                        <a-button v-else-if="!isArchived(record)" size="small" @click="inclusionTicket = record"><EditOutlined /> แก้ไขรายละเอียดตั๋ว</a-button>
+                        <a-button v-else-if="!isArchived(record)" size="small" @click="inclusionTicket = record"><Pencil /> แก้ไขรายละเอียดตั๋ว</a-button>
                         <span v-else>เก็บประวัติการออกตั๋ว</span>
                     </template>
                 </template>
@@ -227,7 +241,7 @@ const columns = [
         </a-card>
 
         <div class="mobile-only">
-            <a-list :loading="pending" :data-source="tickets">
+            <a-list :loading="pending" :data-source="filteredTickets">
                 <template #renderItem="{ item }">
                     <a-card class="mobile-ticket-card" :class="{ 'mismatch-card': isArchived(item) }">
                         <div class="card-header">
@@ -254,18 +268,18 @@ const columns = [
                                     :color="item.stock_quantity <= 5 ? 'red' : 'green'"
                                     @click="openStockModal(item)"
                                 >
-                                    {{ item.stock_quantity }} รายการ <EditOutlined v-if="!isArchived(item)" />
+                                    {{ item.stock_quantity }} รายการ <Pencil v-if="!isArchived(item)" />
                                 </a-tag>
                             </div>
                         </div>
 
                         <div v-if="canDelete(item)" class="card-footer">
                             <a-button block danger size="small" @click="handleDelete(item.id)">
-                                <DeleteOutlined /> ลบจากรายการ
+                                <Trash2 /> ลบจากรายการ
                             </a-button>
                         </div>
                         <div v-else-if="!isArchived(item)" class="card-footer">
-                            <a-button block size="small" @click="inclusionTicket = item"><EditOutlined /> แก้ไขรายละเอียดตั๋ว</a-button>
+                            <a-button block size="small" @click="inclusionTicket = item"><Pencil /> แก้ไขรายละเอียดตั๋ว</a-button>
                         </div>
                     </a-card>
                 </template>
@@ -283,7 +297,7 @@ const columns = [
                     <label for="ticket-stock-input">จำนวนสต็อกใหม่</label>
                     <div class="stock-controls">
                         <a-button shape="circle" size="large" aria-label="ลดสต็อกหนึ่งใบ" :disabled="stockLoading || finalStock === null || finalStock === 0" @click="stepStock(-1)">
-                            <template #icon><MinusOutlined /></template>
+                            <template #icon><Minus /></template>
                         </a-button>
 
                         <a-input
@@ -298,7 +312,7 @@ const columns = [
                         />
 
                         <a-button shape="circle" size="large" aria-label="เพิ่มสต็อกหนึ่งใบ" :disabled="stockLoading || finalStock === null || finalStock === Number.MAX_SAFE_INTEGER" @click="stepStock(1)">
-                            <template #icon><PlusOutlined /></template>
+                            <template #icon><Plus /></template>
                         </a-button>
                     </div>
 

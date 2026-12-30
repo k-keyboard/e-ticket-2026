@@ -1,14 +1,6 @@
 <script setup>
 import { describeProtectedApiError } from '#shared/protectedApiError'
-import {
-    UserAddOutlined,
-    EditOutlined,
-    DeleteOutlined,
-    MailOutlined,
-    SyncOutlined,
-    TeamOutlined,
-    MoreOutlined, // เพิ่ม icon สำหรับเมนูมือถือ
-} from '@ant-design/icons-vue'
+import { UserPlus, Pencil, Trash2, Mail, RotateCw, Users, MoreVertical } from 'lucide-vue-next'
 import { message, Modal } from 'ant-design-vue'
 import { canManageAccount } from '#shared/accountPolicy'
 
@@ -145,11 +137,21 @@ const handleDelete = (id) => {
 const columns = [
     { title: 'ผู้ใช้งาน', key: 'user' },
     { title: 'บทบาท', key: 'role', width: 120 },
-    { title: 'สถานะ', key: 'status', width: 100, align: 'center' },
+    { title: 'สถานะ', key: 'status', width: 140, align: 'center' },
     { title: 'จัดการ', key: 'action', width: 150, align: 'right', responsive: ['md'] },
 ]
 
 // Helper function สำหรับสี Tag
+const searchText = ref('')
+const filteredUsers = computed(() => {
+    const term = searchText.value.trim().toLowerCase()
+    if (!term) return userList.value || []
+    return (userList.value || []).filter(item =>
+        item.email?.toLowerCase().includes(term) ||
+        item.role?.toLowerCase().includes(term) ||
+        String(item.id).includes(term)
+    )
+})
 const getRoleColor = (role) => {
     if (role === 'owner') return 'purple'
     if (role === 'staff') return 'gold'
@@ -162,25 +164,37 @@ const getRoleColor = (role) => {
         <div class="header-wrapper">
             <div class="header-content">
                 <a-typography-title :level="2" class="title-text">
-                    <TeamOutlined class="icon-gold" /> จัดการผู้ใช้งาน
+                    <Users class="icon-gold" /> จัดการผู้ใช้งาน
                 </a-typography-title>
                 <a-typography-text type="secondary" class="sub-title">
                     จัดการสิทธิ์เจ้าหน้าที่และผู้ใช้งานในระบบล้านนา
                 </a-typography-text>
             </div>
             <a-space class="header-actions">
-                <a-button @click="refresh" :loading="pending">
-                    <template #icon><SyncOutlined /></template>
+                <a-button class="admin-btn-reload" aria-label="รีเฟรชข้อมูล" @click="refresh" :loading="pending">
+                    <template #icon><RotateCw /></template>
                 </a-button>
-                <a-button type="primary" @click="openAddModal" class="gold-btn">
-                    <template #icon><UserAddOutlined /></template> เพิ่มผู้ใช้งาน
+                <a-button type="primary" @click="openAddModal" class="admin-btn-add">
+                    <template #icon><UserPlus /></template> เพิ่มผู้ใช้งาน
                 </a-button>
             </a-space>
         </div>
 
+        <a-row :gutter="[16, 16]" style="margin-bottom: 24px">
+            <a-col :xs="24" :md="12" :lg="8">
+                <a-input-search
+                    v-model:value="searchText"
+                    placeholder="ค้นหาอีเมล, สิทธิ์ หรือ ID..."
+                    size="large"
+                    enter-button
+                    allow-clear
+                />
+            </a-col>
+        </a-row>
+
         <a-alert v-if="usersError" type="error" show-icon :message="describeProtectedApiError(usersError, 'โหลดผู้ใช้ไม่สำเร็จ กรุณาลองใหม่')" />
         <a-card :bordered="false" class="shadow-sm desktop-only">
-            <a-table :columns="columns" :data-source="userList" :loading="pending" :scroll="{ x: 660 }" row-key="id">
+            <a-table :columns="columns" :data-source="filteredUsers" :loading="pending" :scroll="{ x: 660 }" row-key="id">
                 <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'user'">
                         <a-space direction="vertical" :size="0">
@@ -196,9 +210,11 @@ const getRoleColor = (role) => {
                     </template>
 
                     <template v-else-if="column.key === 'status'">
+                        <a-tag v-if="record.status === 'pending'" color="orange">ยังไม่ตั้งรหัสผ่าน</a-tag>
                         <AdminStatusSwitch
+                            v-else
                             :checked="record.status === 'active'"
-                            :name="record.email" on-label="เปิดใช้งาน" off-label="ระงับ"
+                            :name="record.email" on-label="เปิดใช้" off-label="ระงับ"
                             :disabled="!canManage(record) || record.id === auth.user?.id"
                             :save="checked => handleSwitchStatus(record, checked)"
                         />
@@ -207,13 +223,13 @@ const getRoleColor = (role) => {
                     <template v-else-if="column.key === 'action'">
                         <a-space v-if="canManage(record)">
                             <a-button size="small" @click="openEditModal(record)">
-                                <template #icon><EditOutlined /></template>
+                                <template #icon><Pencil /></template>
                             </a-button>
                             <a-button size="small" @click="sendResetPassword(record.email)">
-                                <template #icon><MailOutlined /></template>
+                                <template #icon><Mail /></template>
                             </a-button>
                             <a-button size="small" danger :disabled="record.id === auth.user?.id" @click="handleDelete(record.id)">
-                                <template #icon><DeleteOutlined /></template>
+                                <template #icon><Trash2 /></template>
                             </a-button>
                         </a-space>
                     </template>
@@ -222,7 +238,7 @@ const getRoleColor = (role) => {
         </a-card>
 
         <div class="mobile-only">
-            <a-list :loading="pending" :data-source="userList">
+            <a-list :loading="pending" :data-source="filteredUsers">
                 <template #renderItem="{ item }">
                     <a-card class="mobile-user-card shadow-sm">
                         <div class="card-header">
@@ -234,9 +250,11 @@ const getRoleColor = (role) => {
                                     </a-tag>
                                 </div>
                             </div>
+                            <a-tag v-if="item.status === 'pending'" color="orange">ยังไม่ตั้งรหัสผ่าน</a-tag>
                             <AdminStatusSwitch
+                                v-else
                                 :checked="item.status === 'active'"
-                                :name="item.email" on-label="เปิดใช้งาน" off-label="ระงับ"
+                                :name="item.email" on-label="เปิดใช้" off-label="ระงับ"
                                 :disabled="!canManage(item) || item.id === auth.user?.id"
                                 :save="checked => handleSwitchStatus(item, checked)"
                             />
@@ -244,12 +262,12 @@ const getRoleColor = (role) => {
 
                         <div class="card-footer">
                             <a-space v-if="canManage(item)" wrap>
-                                <a-button size="small" @click="openEditModal(item)"> <EditOutlined /> แก้ไข </a-button>
+                                <a-button size="small" @click="openEditModal(item)"> <Pencil /> แก้ไข </a-button>
                                 <a-button size="small" @click="sendResetPassword(item.email)">
-                                    <MailOutlined /> รีเซ็ต
+                                    <Mail /> รีเซ็ต
                                 </a-button>
                                 <a-button size="small" danger :disabled="item.id === auth.user?.id" @click="handleDelete(item.id)">
-                                    <DeleteOutlined />
+                                    <Trash2 />
                                 </a-button>
                             </a-space>
                         </div>

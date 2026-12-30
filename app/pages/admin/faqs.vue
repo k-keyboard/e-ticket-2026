@@ -1,5 +1,5 @@
 <script setup>
-import { PlusOutlined, EditOutlined, DeleteOutlined, EyeOutlined, QuestionCircleOutlined, SyncOutlined, GlobalOutlined } from "@ant-design/icons-vue"
+import { Plus, Pencil, Trash2, Eye, CircleHelp, RotateCw, Globe } from "lucide-vue-next"
 import { message, Modal } from "ant-design-vue"
 import { FAQ_ANSWER_LIMIT, FAQ_ORDER_LIMIT, faqAnswerText, hasFaqAnswerText, nextFaqOrder } from "#shared/faqAnswer"
 definePageMeta({ layout: "admin" })
@@ -57,25 +57,39 @@ const remove = (faq) => Modal.confirm({
   } catch (err) { message.error(err.data?.message || "ลบไม่สำเร็จ"); throw err }
  }
 })
+const searchText = ref("")
+const filteredFaqs = computed(() => {
+    const term = searchText.value.trim().toLowerCase()
+    if (!term) return faqs.value || []
+    return (faqs.value || []).filter(item =>
+        item.question?.toLowerCase().includes(term) ||
+        faqAnswerText(item.answer, item.answer_format).toLowerCase().includes(term)
+    )
+})
 </script>
 <template>
     <div class="admin-container">
         <div class="header-wrapper">
             <div class="header-content">
-                <a-typography-title :level="2" class="title-text"><QuestionCircleOutlined class="icon-gold" /> จัดการคำถามที่พบบ่อย</a-typography-title>
+                <a-typography-title :level="2" class="title-text"><CircleHelp class="icon-gold" /> จัดการคำถามที่พบบ่อย</a-typography-title>
                 <a-typography-text type="secondary" class="sub-title">จัดการคำถามและคำตอบสำหรับลูกค้า ลำดับน้อยแสดงก่อน</a-typography-text>
             </div>
             <a-space class="header-actions">
-                <a-button aria-label="รีเฟรชข้อมูล" @click="refresh()" :loading="pending"><template #icon><SyncOutlined /></template></a-button>
-                <a-button type="primary" class="gold-btn" @click="edit()"><template #icon><PlusOutlined /></template> เพิ่มคำถามใหม่</a-button>
+                <a-button class="admin-btn-reload" aria-label="รีเฟรชข้อมูล" @click="refresh()" :loading="pending"><template #icon><RotateCw /></template></a-button>
+                <a-button type="primary" class="admin-btn-add" @click="edit()"><template #icon><Plus /></template> เพิ่มคำถามใหม่</a-button>
             </a-space>
         </div>
+        <a-row :gutter="[16, 16]" style="margin-bottom: 24px">
+            <a-col :xs="24" :md="12" :lg="8">
+                <a-input-search v-model:value="searchText" placeholder="ค้นหาคำถาม หรือคำตอบ..." size="large" enter-button allow-clear />
+            </a-col>
+        </a-row>
         <a-alert v-if="error" class="error-alert" type="error" show-icon message="โหลดข้อมูลไม่สำเร็จ กรุณาตรวจสิทธิ์และการติดตั้งตาราง FAQ"><template #action><a-button size="small" @click="refresh()">ลองใหม่</a-button></template></a-alert>
         <a-card :bordered="false" class="shadow-sm desktop-only">
-            <a-table :columns="columns" :data-source="faqs || []" :loading="pending" :scroll="{ x: 780 }" row-key="id">
+            <a-table :columns="columns" :data-source="filteredFaqs" :loading="pending" :scroll="{ x: 780 }" row-key="id">
                 <template #bodyCell="{ column, record }">
                     <template v-if="column.key === 'question'">
-                        <a-space align="start"><GlobalOutlined class="row-icon" /><a-flex vertical>
+                        <a-space align="start"><Globe class="row-icon" /><a-flex vertical>
                             <a-typography-text strong class="question-text">{{ record.question }}</a-typography-text>
                             <a-typography-text type="secondary" class="answer-preview">{{ answerPreview(record) }}</a-typography-text>
                         </a-flex></a-space>
@@ -83,23 +97,23 @@ const remove = (faq) => Modal.confirm({
                     <template v-else-if="column.key === 'status'"><AdminStatusSwitch :checked="record.is_published" :name="record.question" :save="checked => setPublished(record, checked)" /></template>
                     <template v-else-if="column.key === 'date'"><a-typography-text type="secondary">{{ formatDate(record.created_at) }}</a-typography-text></template>
                     <template v-else-if="column.key === 'action'"><a-space>
-                        <a-tooltip title="ดูหน้าเว็บจริง (เฉพาะรายการเผยแพร่)"><a-button size="small" href="/faq" target="_blank" aria-label="ดูหน้าคำถามที่พบบ่อย"><template #icon><EyeOutlined /></template></a-button></a-tooltip>
-                        <a-tooltip title="แก้ไข"><a-button size="small" aria-label="แก้ไขคำถาม" @click="edit(record)"><template #icon><EditOutlined /></template></a-button></a-tooltip>
-                        <a-tooltip title="ลบ"><a-button size="small" danger aria-label="ลบคำถาม" @click="remove(record)"><template #icon><DeleteOutlined /></template></a-button></a-tooltip>
+                        <a-tooltip title="ดูหน้าเว็บจริง (เฉพาะรายการเผยแพร่)"><a-button size="small" href="/faq" target="_blank" aria-label="ดูหน้าคำถามที่พบบ่อย"><template #icon><Eye /></template></a-button></a-tooltip>
+                        <a-tooltip title="แก้ไข"><a-button size="small" aria-label="แก้ไขคำถาม" @click="edit(record)"><template #icon><Pencil /></template></a-button></a-tooltip>
+                        <a-tooltip title="ลบ"><a-button size="small" danger aria-label="ลบคำถาม" @click="remove(record)"><template #icon><Trash2 /></template></a-button></a-tooltip>
                     </a-space></template>
                 </template>
             </a-table>
         </a-card>
         <div class="mobile-only">
-            <a-list :loading="pending" :data-source="faqs || []">
+            <a-list :loading="pending" :data-source="filteredFaqs">
                 <template #renderItem="{ item }">
                     <a-card class="mobile-faq-card">
                         <div class="faq-card-header"><AdminStatusSwitch :checked="item.is_published" :name="item.question" :save="checked => setPublished(item, checked)" /><small class="text-muted">{{ formatDate(item.created_at) }}</small></div>
                         <div class="faq-card-body"><a-typography-text strong class="faq-title">{{ item.question }}</a-typography-text><p class="answer-preview">{{ answerPreview(item) }}</p><div class="faq-order">ลำดับ: {{ item.sort_order }}</div></div>
                         <div class="faq-card-actions"><a-button-group class="mobile-action-group">
-                            <a-button href="/faq" target="_blank" aria-label="ดูหน้าคำถามที่พบบ่อย"><EyeOutlined /></a-button>
-                            <a-button aria-label="แก้ไขคำถาม" @click="edit(item)"><EditOutlined /></a-button>
-                            <a-button danger aria-label="ลบคำถาม" @click="remove(item)"><DeleteOutlined /></a-button>
+                            <a-button href="/faq" target="_blank" aria-label="ดูหน้าคำถามที่พบบ่อย"><Eye /></a-button>
+                            <a-button aria-label="แก้ไขคำถาม" @click="edit(item)"><Pencil /></a-button>
+                            <a-button danger aria-label="ลบคำถาม" @click="remove(item)"><Trash2 /></a-button>
                         </a-button-group></div>
                     </a-card>
                 </template>

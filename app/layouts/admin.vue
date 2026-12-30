@@ -1,22 +1,5 @@
 <script setup>
-import {
-    QuestionCircleOutlined,
-    DashboardOutlined,
-    IdcardOutlined,
-    UserOutlined,
-    ScheduleOutlined,
-    PictureOutlined,
-    FileTextOutlined,
-    SettingOutlined,
-    LogoutOutlined,
-    MenuUnfoldOutlined,
-    MenuFoldOutlined,
-    ProfileOutlined,
-    ScanOutlined,
-    CaretDownOutlined,
-    GlobalOutlined,
-    EnvironmentOutlined,
-} from '@ant-design/icons-vue'
+import { CircleHelp, LayoutDashboard, IdCard, User, CalendarDays, Image, FileText, Settings, LogOut, PanelLeftOpen, PanelLeftClose, FileUser, ScanLine, ChevronDown, Globe, MapPin, Megaphone } from 'lucide-vue-next'
 import { Grid } from 'ant-design-vue'
 import { storeToRefs } from 'pinia'
 
@@ -38,20 +21,21 @@ const drawerVisible = ref(false)
 const selectedKeys = ref([])
 
 const menuItems = [
-    { key: '1', icon: DashboardOutlined, label: 'Dashboard', path: '/admin' },
-    { key: '2', icon: IdcardOutlined, label: 'จัดการตั๋ว', path: '/admin/tickets' },
-    { key: 'event-editions', icon: ScheduleOutlined, label: 'ปีงานและวันจัดงาน', path: '/admin/event-editions' },
-    { key: 'venues', icon: EnvironmentOutlined, label: 'สถานที่จัดงาน', path: '/admin/venues' },
-    { key: '3', icon: ProfileOutlined, label: 'คำสั่งซื้อ', path: '/admin/orders' },
-    { key: '4', icon: UserOutlined, label: 'จัดการผู้ใช้งาน', path: '/admin/users' },
-    { key: '5', icon: ScheduleOutlined, label: 'จัดการกิจกรรม', path: '/admin/events' },
-    { key: '6', icon: PictureOutlined, label: 'จัดการแกลอรี่', path: '/admin/gallery' },
-    { key: '7', icon: FileTextOutlined, label: 'จัดการบทความ', path: '/admin/articles' },
-    { key: "faq", icon: QuestionCircleOutlined, label: "คำถามที่พบบ่อย", path: "/admin/faqs" },
-    { key: 'website-pages', icon: FileTextOutlined, label: 'หน้าเว็บไซต์และนโยบาย', path: '/admin/website-pages' },
+    { key: '1', icon: LayoutDashboard, label: 'Dashboard', path: '/admin' },
+    { key: '2', icon: IdCard, label: 'จัดการตั๋ว', path: '/admin/tickets' },
+    { key: 'event-editions', icon: CalendarDays, label: 'ปีงานและวันจัดงาน', path: '/admin/event-editions' },
+    { key: 'venues', icon: MapPin, label: 'สถานที่จัดงาน', path: '/admin/venues' },
+    { key: '3', icon: FileUser, label: 'คำสั่งซื้อ', path: '/admin/orders' },
+    { key: '4', icon: User, label: 'จัดการผู้ใช้งาน', path: '/admin/users' },
+    { key: '5', icon: CalendarDays, label: 'จัดการกิจกรรม', path: '/admin/events' },
+    { key: '6', icon: Image, label: 'จัดการแกลอรี่', path: '/admin/gallery' },
+    { key: '7', icon: FileText, label: 'จัดการบทความ', path: '/admin/articles' },
+    { key: "faq", icon: CircleHelp, label: "คำถามที่พบบ่อย", path: "/admin/faqs" },
+    { key: 'announcements', icon: Megaphone, label: 'ประกาศสำคัญ', path: '/admin/announcements' },
+    { key: 'website-pages', icon: FileText, label: 'หน้าเว็บไซต์และนโยบาย', path: '/admin/website-pages' },
 ]
 const visibleMenuItems = computed(() => user.value?.role === 'owner'
-    ? [...menuItems, { key: 'audit-logs', icon: FileTextOutlined, label: 'ประวัติกิจกรรม', path: '/admin/audit-logs' }]
+    ? [...menuItems, { key: 'audit-logs', icon: FileText, label: 'ประวัติกิจกรรม', path: '/admin/audit-logs' }]
     : menuItems)
 
 watchEffect(() => {
@@ -111,7 +95,7 @@ const handleLogout = useAccountLogout()
                 </a-menu-item>
                 <a-menu-divider style="background: rgba(255, 255, 255, 0.1)" />
                 <a-menu-item key="logout" @click="handleLogout" class="logout-menu-item">
-                    <template #icon><LogoutOutlined /></template>
+                    <template #icon><LogOut /></template>
                     <span>ออกจากระบบ</span>
                 </a-menu-item>
             </a-menu>
@@ -121,14 +105,14 @@ const handleLogout = useAccountLogout()
             <a-layout-header class="main-header">
                 <div class="header-left">
                     <div class="menu-toggle" @click="toggleMenu">
-                        <MenuFoldOutlined v-if="!collapsed && screens.md" />
-                        <MenuUnfoldOutlined v-else />
+                        <PanelLeftClose v-if="!collapsed && screens.md" />
+                        <PanelLeftOpen v-else />
                     </div>
                 </div>
 
                 <div class="header-right">
                     <NuxtLink to="/" class="website-link" aria-label="กลับหน้าบ้าน">
-                        <GlobalOutlined aria-hidden="true" />
+                        <Globe aria-hidden="true" />
                         <span>กลับหน้าบ้าน</span>
                     </NuxtLink>
 
@@ -146,7 +130,7 @@ const handleLogout = useAccountLogout()
                                 <span class="user-role">{{ user?.role || 'System Staff' }}</span>
                             </div>
 
-                            <CaretDownOutlined class="chevron-icon" v-if="screens.sm" />
+                            <ChevronDown class="chevron-icon" v-if="screens.sm" />
                         </div>
 
                         <template #overlay>
@@ -156,18 +140,18 @@ const handleLogout = useAccountLogout()
                                     <p>{{ user?.role }}</p>
                                 </div>
                                 <!-- <a-menu-item key="profile">
-                                    <template #icon><UserOutlined /></template>
+                                    <template #icon><User /></template>
                                     โปรไฟล์ส่วนตัว
                                 </a-menu-item>
                                 <a-menu-item key="settings">
-                                    <template #icon><SettingOutlined /></template>
+                                    <template #icon><Settings /></template>
                                     ตั้งค่าบัญชี
                                 </a-menu-item>
                                 <a-menu-divider /> -->
-                                <a-menu-item key="account" @click="navigateTo('/admin/account')"><template #icon><UserOutlined /></template>ข้อมูลส่วนตัว</a-menu-item>
+                                <a-menu-item key="account" @click="navigateTo('/admin/account')"><template #icon><User /></template>ข้อมูลส่วนตัว</a-menu-item>
                                 <a-menu-divider />
                                 <a-menu-item key="logout" @click="handleLogout" class="logout-red">
-                                    <template #icon><LogoutOutlined /></template>
+                                    <template #icon><LogOut /></template>
                                     ออกจากระบบ
                                 </a-menu-item>
                             </a-menu>
@@ -187,7 +171,7 @@ const handleLogout = useAccountLogout()
                 :style="{ right: screens.md ? '30px' : '20px', bottom: '30px', width: '50px', height: '50px' }"
                 @click="navigateTo('/admin/tickets/scanner')"
             >
-                <template #icon><ScanOutlined /></template>
+                <template #icon><ScanLine /></template>
             </a-float-button>
         </a-layout>
     </a-layout>
