@@ -67,7 +67,18 @@ const inclusions = computed(() => purchased ? ownedTicket.value?.inclusions : ti
 const unavailable = computed(() => (purchased && issuedId === undefined) || [400, 404].includes(error.value?.statusCode ?? 0))
 const loading = computed(() => !unavailable.value && (status.value === 'pending' || (purchased && status.value === 'idle')))
 const bookingBlocked = computed(() => purchased || loading.value || !!error.value)
-const { bookingTermsOpen, acceptedBookingTerms, isProcessing, canOpenBooking, openBookingTerms, validateAndCheckout } = useTicketBooking(
+const {
+    bookingTermsOpen,
+    acceptedBookingTerms,
+    isProcessing,
+    canOpenBooking,
+    openBookingTerms,
+    validateAndCheckout,
+    guestModalOpen,
+    guestForm,
+    guestError,
+    submitGuestCheckout,
+} = useTicketBooking(
     () => ticket.value,
     () => bookingBlocked.value,
     displayed => $fetch<TicketDetails | null>('/api/tickets/details', {
@@ -122,6 +133,8 @@ useHead({ title: 'Book Tickets | Yi Peng Chiang Mai Fest',
             <TicketPassDialog v-if="purchased" ref="passDialog" @used="refresh()" />
             <TicketBookingTerms v-if="!purchased" v-model:open="bookingTermsOpen" v-model:accepted="acceptedBookingTerms"
                 :busy="isProcessing" :blocked="bookingBlocked" @confirm="validateAndCheckout" />
+            <GuestCheckoutModal v-if="!purchased" v-model:open="guestModalOpen" v-model:form="guestForm"
+                :busy="isProcessing" :error="guestError" @confirm="submitGuestCheckout" />
         </div>
     </main>
 </template>
