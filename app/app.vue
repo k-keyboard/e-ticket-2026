@@ -14,20 +14,28 @@
     const eventYear = computed(() => selectedEvent.value?.event_year)
 
     // --- 2. SEO Setup ---
+    const route = useRoute()
     const requestUrl = useRequestURL()
+    const isProductionHost = requestUrl.hostname === "yipengchiangmaifest.com" || requestUrl.hostname === "www.yipengchiangmaifest.com"
     const siteUrl = requestUrl.hostname.includes("yipengchiangmaifest.com")
         ? `https://${requestUrl.hostname}`
         : requestUrl.origin
+    const canonicalUrl = computed(() => `https://yipengchiangmaifest.com${route.path === "/" ? "/" : route.path.replace(/\/+$/, "")}`)
     const seoDescription = () =>
         `Experience the magic of Yi Peng Festival${eventYear.value ? ` ${eventYear.value}` : ""}. Secure your golden passage now.`
     const ogImageUrl = `${siteUrl}/og-image.jpg`
+
+    useHead({
+        link: [{ rel: "canonical", href: canonicalUrl }],
+        meta: isProductionHost ? [] : [{ name: "robots", content: "noindex, nofollow" }],
+    })
 
     useSeoMeta({
         title: "Yi Peng Chiang Mai Fest",
         description: seoDescription,
         ogSiteName: "Yi Peng Chiang Mai Fest",
         ogType: "website",
-        ogUrl: siteUrl,
+        ogUrl: canonicalUrl,
         ogTitle: "Yi Peng Chiang Mai Fest",
         ogDescription: seoDescription,
         ogImage: ogImageUrl,
@@ -42,6 +50,7 @@
     // --- 3. States ---
     const showBanner = ref(false)
     const {
+        allows,
         bannerVisible: showCookieConsent,
         settingsOpen,
         draft,
@@ -49,6 +58,15 @@
         openCookieSettings,
         saveCookiePreferences,
     } = useCookiePreferences()
+    const { initialize: initGtag, disableAnalytics } = useGtag()
+    watch(
+        () => allows("analytics"),
+        (enabled) => {
+            if (!import.meta.client || !isProductionHost) return
+            if (enabled) initGtag()
+            else disableAnalytics()
+        },
+    )
     const isIOS = ref(false)
     const isMacSafari = ref(false)
     const deferredPrompt = ref(null)
@@ -174,7 +192,8 @@
                                     <p>
                                         Essential storage keeps the site
                                         working. You can choose whether to load
-                                        Google Translate and Google Maps.
+                                        Google Translate, Google Maps, and
+                                        Google Analytics.
                                         <NuxtLink
                                             to="/privacy-policy"
                                             class="gold-link"
@@ -189,6 +208,7 @@
                                             saveCookiePreferences({
                                                 translation: false,
                                                 maps: false,
+                                                analytics: false,
                                             })
                                         ">
                                         Essential only
@@ -204,6 +224,7 @@
                                             saveCookiePreferences({
                                                 translation: true,
                                                 maps: true,
+                                                analytics: true,
                                             })
                                         ">
                                         Accept all
@@ -250,6 +271,16 @@
                             <p>
                                 Loads the embedded venue map. The venue address
                                 remains available without it.
+                            </p>
+                            <label
+                                ><input
+                                    v-model="draft.analytics"
+                                    type="checkbox" />
+                                Google Analytics</label
+                            >
+                            <p>
+                                Helps us understand visitor traffic and improve
+                                the website. Off unless enabled.
                             </p>
                         </fieldset>
                         <NuxtLink
