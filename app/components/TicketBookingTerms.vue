@@ -17,6 +17,7 @@ defineEmits<{ confirm: [] }>()
                 including the <a href="/terms-of-service#refund-policy" target="_blank" rel="noopener noreferrer">Non-Refundable Policy</a>:
                 all ticket sales are final and non-refundable in the event of customer-initiated cancellation.
                 A full refund will only be issued if the event is cancelled by the organizer.
+                Please double-check your email address before checkout; the organizer is not responsible for non-delivery or unauthorized access caused by an incorrect email address provided by the buyer.
             </span>
         </label>
     </a-modal>

@@ -89,6 +89,9 @@ export default defineEventHandler(async (event) => {
                 terms_of_service_acceptance: {
                     message: 'All ticket sales are final and non-refundable for customer-initiated cancellations. A full refund will only be issued if the event is cancelled by the organizer. Tickets are valid for one-time entry only, and attendees must present their E-Ticket together with an original ID or passport at check-in.',
                 },
+                submit: {
+                    message: `Your E-Ticket will be sent to: ${customerEmail}`,
+                },
             },
             metadata: {
                 ...metadata,
