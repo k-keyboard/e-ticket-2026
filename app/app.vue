@@ -14,7 +14,10 @@
     const eventYear = computed(() => selectedEvent.value?.event_year)
 
     // --- 2. SEO Setup ---
-    const siteUrl = "https://yipengchiangmaifest.com"
+    const requestUrl = useRequestURL()
+    const siteUrl = requestUrl.hostname.includes("yipengchiangmaifest.com")
+        ? `https://${requestUrl.hostname}`
+        : requestUrl.origin
     const seoDescription = () =>
         `Experience the magic of Yi Peng Festival${eventYear.value ? ` ${eventYear.value}` : ""}. Secure your golden passage now.`
     const ogImageUrl = `${siteUrl}/og-image.jpg`

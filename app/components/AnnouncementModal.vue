@@ -19,7 +19,7 @@ const DISMISSED_KEY = 'announcement_dismissed_versions_v1'
 const LAST_SHOWN_DATE_KEY = 'announcement_last_shown_date_v1'
 const LAST_SHOWN_VERSION_KEY = 'announcement_last_shown_version_v1'
 
-const { showCookieConsent, settingsOpen } = useCookiePreferences()
+const { bannerVisible: showCookieConsent, settingsOpen } = useCookiePreferences()
 const open = ref(false)
 const dontShowAgain = ref(false)
 const announcement = ref<ActiveAnnouncement | null>(null)
