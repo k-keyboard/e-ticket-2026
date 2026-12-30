@@ -10,7 +10,7 @@ defineProps<{ content: WebsiteContent, version?: number, preview?: boolean }>()
         <WebsitePageHero :title="content.title" :subtitle="content.subtitle" />
         <div class="document-container">
         <header class="document-heading">
-            <p class="eyebrow">TAKRA CO., LTD. · YI PENG LANNA</p>
+            <p class="eyebrow">TAKRA CO., LTD. · YI PENG FESTIVAL</p>
             <p v-if="preview" class="preview-notice">DRAFT PREVIEW — not a published policy</p>
             <p v-if="content.effectiveDate || version" class="document-meta">
                 <span v-if="content.effectiveDate">Effective date: {{ content.effectiveDate }}</span>

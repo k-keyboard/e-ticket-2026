@@ -19,7 +19,7 @@ export const requestAccountReset = async (event: H3Event, input: unknown, admin 
         const token = randomBytes(32).toString('hex')
         await connection.query('DELETE FROM verification_tokens WHERE email = ?', [email])
         await connection.query('INSERT INTO verification_tokens (email, token, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 1 HOUR))', [email, token])
-        await sendAccountMail(email, 'ตั้งรหัสผ่านบัญชี Lanna', `เปิดลิงก์เพื่อตั้งรหัสผ่านภายใน 1 ชั่วโมง:\n${site}/setup-password?token=${token}`)
+        await sendAccountMail(email, 'ตั้งรหัสผ่านบัญชี Yi Peng Festival', `เปิดลิงก์เพื่อตั้งรหัสผ่านภายใน 1 ชั่วโมง:\n${site}/setup-password?token=${token}`)
         if (actor) await writeAdminAudit(connection, actor, { action: 'user_reset_requested', targetId: user.id })
     }
     if (rows[0]) {

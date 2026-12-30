@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { message } from 'ant-design-vue'
-import { LockOutlined, MailOutlined } from '@ant-design/icons-vue'
+import { Lock, Mail } from 'lucide-vue-next'
 import { validateAccountPassword } from '#shared/accountPolicy'
 import { canShowAdminShortcut } from '~/utils/adminShortcut'
 
@@ -8,7 +8,7 @@ definePageMeta({ middleware: ['auth-user', () => {
     const auth = useAuthStore()
     if (canShowAdminShortcut(auth.isLoggedIn, auth.user?.role)) return navigateTo('/admin/account')
 }] })
-useHead({ title: 'My Account | Lanna' })
+useHead({ title: 'My Account | Yi Peng Chiang Mai Fest' })
 
 const auth = useAuthStore()
 const sessionFetch = useSessionFetch()
@@ -65,12 +65,12 @@ async function changePassword() {
             </a-alert>
             <template v-else>
                 <section class="account-panel" aria-labelledby="account-email-heading">
-                    <h2 id="account-email-heading"><MailOutlined aria-hidden="true" /> Account email</h2>
+                    <h2 id="account-email-heading"><Mail aria-hidden="true" /> Account email</h2>
                     <p class="account-email">{{ account.email }}</p>
                     <p class="account-hint">This email address cannot be changed.</p>
                 </section>
                 <section class="account-panel" aria-labelledby="account-password-heading">
-                    <h2 id="account-password-heading"><LockOutlined aria-hidden="true" /> Change password</h2>
+                    <h2 id="account-password-heading"><Lock aria-hidden="true" /> Change password</h2>
                     <a-form layout="vertical" :model="form" :disabled="busy" @finish="changePassword">
                         <a-form-item label="Current password" name="currentPassword" required>
                             <a-input-password v-model:value="form.currentPassword" placeholder="Enter your current password" autocomplete="current-password" />

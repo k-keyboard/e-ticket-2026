@@ -1,7 +1,7 @@
 <script setup>
 import { message } from 'ant-design-vue'
 import { canShowAdminShortcut } from '~/utils/adminShortcut'
-useHead({ title: 'Confirm New Email | Lanna', meta: [{ name: 'referrer', content: 'no-referrer' }] })
+useHead({ title: 'Confirm New Email | Yi Peng Chiang Mai Fest', meta: [{ name: 'referrer', content: 'no-referrer' }] })
 const auth = useAuthStore()
 const sessionFetch = useSessionFetch()
 const canConfirm = computed(() => canShowAdminShortcut(auth.isLoggedIn, auth.user?.role))

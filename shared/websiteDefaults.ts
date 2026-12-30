@@ -2,7 +2,7 @@
 export const websiteDefaults = {
     "support": {
         "title": "Customer Support & Contact Us",
-        "subtitle": "If you have questions regarding your ticket booking, payment, or need general assistance with the Yi Peng Lanna Lantern Festival, please reach out to our team.",
+        "subtitle": "If you have questions regarding your ticket booking, payment, or need general assistance with the Yi Peng Festival, please reach out to our team.",
         "effectiveDate": "",
         "contactEmail": "banpaosobloem@gmail.com",
         "contactPhone": "+66 (0) 80-679-4408",
@@ -68,7 +68,7 @@ export const websiteDefaults = {
             {
                 "id": "booking",
                 "title": "1. General Provisions & Ticket Pricing",
-                "body": "* This booking system is operated by **TAKRA CO., LTD.**, the official organizer of the Yi Peng Lanna Lantern Festival.\n* All ticket prices, event dates, venues, and specific package inclusions are shown on the booking page for the selected event and ticket type. By purchasing a ticket, you agree to the specifications listed on your selected ticket package."
+                "body": "* This booking system is operated by **TAKRA CO., LTD.**, the official organizer of the Yi Peng Festival.\n* All ticket prices, event dates, venues, and specific package inclusions are shown on the booking page for the selected event and ticket type. By purchasing a ticket, you agree to the specifications listed on your selected ticket package."
             },
             {
                 "id": "refund-policy",
