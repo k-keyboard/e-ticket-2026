@@ -12,6 +12,9 @@ export const auditMutationLabels = {
     account_password_updated: 'เปลี่ยนรหัสผ่าน', account_email_requested: 'ขอเปลี่ยนอีเมล', account_email_updated: 'เปลี่ยนอีเมล',
     ticket_hidden: 'ซ่อนตั๋ว', ticket_checked_in: 'ยืนยันใช้ตั๋ว', ticket_synced: 'ซิงก์ตั๋วจาก Stripe',
     order_email_resent: 'ส่งอีเมลคำสั่งซื้อซ้ำ',
+    orders_exported: 'ส่งออกรายงานคำสั่งซื้อ (Excel)',
+    audit_logs_exported: 'ส่งออกประวัติกิจกรรม (Excel)',
+    users_exported: 'ส่งออกรายชื่อผู้ใช้งาน (Excel)',
 } as const
 type AuditMutationAction = keyof typeof auditMutationLabels
 export const auditActions = ['login', 'logout', 'ticket_updated', 'ticket_inclusions_updated', 'article_created',
