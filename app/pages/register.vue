@@ -6,11 +6,9 @@
 
         <a-card class="auth-card" :bordered="false">
             <div class="auth-header">
-                <div class="logo-circle">
-                    <span class="logo-text">YP</span>
-                </div>
-                <h1 class="brand-title">JOIN<span v-if="selectedEvent" class="gold-text">{{ ` ${selectedEvent.event_year}` }}</span><template v-else> YI PENG</template></h1>
-                <p class="auth-subtitle">Enter your email to receive a setup link</p>
+                <img src="/pwa-192x192.png" alt="Yi Peng Festival" class="auth-logo" />
+                <h1 class="brand-title">CREATE <span class="gold-text">ACCOUNT</span></h1>
+                <p class="auth-subtitle">Enter your email to receive a password setup link</p>
             </div>
 
             <a-form :model="form" layout="vertical" @finish="handleRegister">
@@ -23,17 +21,17 @@
                         { type: 'email', message: 'Please enter a valid email address!' },
                     ]"
                 >
-                    <a-input v-model:value.trim="form.email" placeholder="yourname@domain.com" size="large">
+                    <a-input v-model:value.trim="form.email" placeholder="you@example.com" size="large">
                         <template #prefix><Mail class="prefix-icon" /></template>
                     </a-input>
                 </a-form-item>
 
                 <a-button type="primary" html-type="submit" block size="large" :loading="loading" class="login-button">
-                    SEND INVITATION LINK
+                    SEND SETUP LINK
                 </a-button>
 
                 <div class="auth-footer">
-                    Already have an account? <NuxtLink to="/login" class="gold-link">Sign In</NuxtLink>
+                    Already have an account? <NuxtLink to="/login" class="gold-link">Sign in</NuxtLink>
                 </div>
             </a-form>
         </a-card>
@@ -114,19 +112,12 @@ const handleRegister = async () => {
 .auth-header {
     text-align: center;
     margin-bottom: 24px;
-    .logo-circle {
-        width: 50px;
-        height: 50px;
-        background: $color-gold;
-        border-radius: 50%;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        margin: 0 auto 12px;
-        .logo-text {
-            font-weight: 900;
-            color: $color-night;
-        }
+    .auth-logo {
+        display: block;
+        width: 120px;
+        height: 120px;
+        object-fit: contain;
+        margin: 0 auto 16px;
     }
     .brand-title {
         font-size: 22px;
