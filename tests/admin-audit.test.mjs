@@ -39,6 +39,9 @@ test('each supported admin mutation declares a filterable audit action at its wr
         'utils/accountReset': ['user_reset_requested'], 'api/account/password.put': ['account_password_updated'],
         'api/account/email.post': ['account_email_requested'], 'api/account/email/confirm.post': ['account_email_updated'],
         'api/admin/website-pages/[slug].put': ['website_draft_saved', 'website_published'], 'api/orders/resend.post': ['order_email_resent'],
+        'api/admin/orders/export.get': ['orders_exported'],
+        'api/admin/audit-logs/export.get': ['audit_logs_exported'],
+        'api/admin/users/export.get': ['users_exported'],
     }
     for (const [path, actions] of Object.entries(coverage)) {
         const source = readFileSync(new URL(`../server/${path}.ts`, import.meta.url), 'utf8')
@@ -212,13 +215,13 @@ test('audit table loads numbered pages, resets on search or size change, and ret
     const requests = []
     let fail = false
     const ref = value => ({ value })
-    const ui = new Function('definePageMeta', 'useHead', 'useAuthStore', 'useSessionFetch', 'reactive', 'ref', 'onMounted', 'auditMutationLabels',
+    const ui = new Function('definePageMeta', 'useHead', 'useAuthStore', 'useSessionFetch', 'reactive', 'ref', 'computed', 'onMounted', 'auditMutationLabels',
         `${setup}\nreturn { load, changePage, search, filters, page, pageSize, rows, total, retryPage, error }`)(
         () => {}, () => {}, () => ({ token: 'test-only' }), () => async (_path, { query }) => {
             requests.push(query)
             if (fail) throw new Error('test failure')
             return { items: [{ id: String(query.page) }], total: 60, page: query.page, pageSize: query.pageSize }
-        }, value => value, ref, () => {}, {},
+        }, value => value, ref, fn => ({ get value() { return fn() } }), () => {}, {},
     )
     await ui.load()
     assert.deepEqual([ui.page.value, ui.pageSize.value, ui.total.value], [1, 10, 60])
