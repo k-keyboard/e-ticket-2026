@@ -1,6 +1,6 @@
 <script setup>
 import { describeProtectedApiError } from '#shared/protectedApiError'
-import { UserPlus, Pencil, Trash2, Mail, RotateCw, Users, MoreVertical } from 'lucide-vue-next'
+import { UserPlus, Pencil, Trash2, Mail, RotateCw, Users, MoreVertical, FileSpreadsheet } from 'lucide-vue-next'
 import { message, Modal } from 'ant-design-vue'
 import { canManageAccount } from '#shared/accountPolicy'
 
@@ -143,6 +143,13 @@ const columns = [
 
 // Helper function สำหรับสี Tag
 const searchText = ref('')
+const exportModalOpen = ref(false)
+const exportRole = ref(undefined)
+const exportStatus = ref(undefined)
+const exportExtraQuery = computed(() => ({
+    role: exportRole.value || undefined,
+    status: exportStatus.value || undefined,
+}))
 const filteredUsers = computed(() => {
     const term = searchText.value.trim().toLowerCase()
     if (!term) return userList.value || []
@@ -171,6 +178,9 @@ const getRoleColor = (role) => {
                 </a-typography-text>
             </div>
             <a-space class="header-actions">
+                <a-button class="admin-btn-reload" @click="exportModalOpen = true">
+                    <template #icon><FileSpreadsheet /></template> ส่งออก Excel
+                </a-button>
                 <a-button class="admin-btn-reload" aria-label="รีเฟรชข้อมูล" @click="refresh" :loading="pending">
                     <template #icon><RotateCw /></template>
                 </a-button>
@@ -275,6 +285,50 @@ const getRoleColor = (role) => {
                 </template>
             </a-list>
         </div>
+
+        <AdminExportXlsxModal
+            v-model:open="exportModalOpen"
+            title="ส่งออกรายชื่อผู้ใช้งาน (.xlsx)"
+            endpoint="/api/admin/users/export"
+            fallback-filename="users_export.xlsx"
+            default-preset="all"
+            search-label="กรองตามคำค้นหาปัจจุบัน"
+            :search-value="searchText"
+            :extra-query="exportExtraQuery"
+        >
+            <template #filters>
+                <a-row :gutter="[12, 12]">
+                    <a-col :span="12">
+                        <a-form-item label="บทบาท" style="margin-bottom: 0">
+                            <a-select
+                                v-model:value="exportRole"
+                                allow-clear
+                                placeholder="ทั้งหมด"
+                                :options="[
+                                    { value: 'owner', label: 'OWNER' },
+                                    { value: 'staff', label: 'STAFF' },
+                                    { value: 'user', label: 'USER' },
+                                ]"
+                            />
+                        </a-form-item>
+                    </a-col>
+                    <a-col :span="12">
+                        <a-form-item label="สถานะ" style="margin-bottom: 0">
+                            <a-select
+                                v-model:value="exportStatus"
+                                allow-clear
+                                placeholder="ทั้งหมด"
+                                :options="[
+                                    { value: 'active', label: 'เปิดใช้งาน' },
+                                    { value: 'pending', label: 'ยังไม่ตั้งรหัสผ่าน' },
+                                    { value: 'suspended', label: 'ระงับใช้งาน' },
+                                ]"
+                            />
+                        </a-form-item>
+                    </a-col>
+                </a-row>
+            </template>
+        </AdminExportXlsxModal>
 
         <a-modal
             v-model:open="isModalOpen"

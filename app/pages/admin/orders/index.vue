@@ -1,5 +1,5 @@
 <script setup>
-import { Mail, RotateCw, Clock, User, FileText } from 'lucide-vue-next'
+import { Mail, RotateCw, Clock, User, FileText, FileSpreadsheet } from 'lucide-vue-next'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import { orderPaymentMethodLabel } from '~/utils/orderPaymentMethod'
@@ -19,6 +19,11 @@ const orders = computed(() => response.value?.data || [])
 // 3. States
 const searchText = ref('')
 const loadingIds = ref(new Set())
+const exportModalOpen = ref(false)
+const exportPaymentStatus = ref(undefined)
+const exportExtraQuery = computed(() => ({
+    status: exportPaymentStatus.value || undefined,
+}))
 
 // 4. Search Logic
 const filteredOrders = computed(() => {
@@ -80,6 +85,9 @@ const onSearch = (val) => {
                 </a-typography-text>
             </div>
             <a-space class="header-actions">
+                <a-button class="admin-btn-reload" @click="exportModalOpen = true">
+                    <template #icon><FileSpreadsheet /></template> ส่งออก Excel
+                </a-button>
                 <a-button class="admin-btn-reload" aria-label="รีเฟรชข้อมูล" @click="refresh" :loading="pending">
                     <template #icon><RotateCw /></template>
                 </a-button>
@@ -173,6 +181,33 @@ const onSearch = (val) => {
                 </template>
             </a-table>
         </a-card>
+
+        <AdminExportXlsxModal
+            v-model:open="exportModalOpen"
+            title="ส่งออกรายงานคำสั่งซื้อ (.xlsx)"
+            endpoint="/api/admin/orders/export"
+            fallback-filename="orders_export.xlsx"
+            default-preset="30d"
+            search-label="กรองตามคำค้นหาปัจจุบัน"
+            :search-value="searchText"
+            :extra-query="exportExtraQuery"
+        >
+            <template #filters>
+                <a-form-item label="สถานะการชำระเงิน" style="margin-bottom: 0">
+                    <a-select
+                        v-model:value="exportPaymentStatus"
+                        allow-clear
+                        placeholder="ทั้งหมด"
+                        :options="[
+                            { value: 'paid', label: 'ชำระแล้ว' },
+                            { value: 'pending', label: 'รอชำระ' },
+                            { value: 'failed', label: 'ล้มเหลว' },
+                            { value: 'expired', label: 'หมดอายุ' },
+                        ]"
+                    />
+                </a-form-item>
+            </template>
+        </AdminExportXlsxModal>
     </div>
 </template>
 
