@@ -4,16 +4,7 @@ import { normalizeAccountEmail } from '../../../shared/accountPolicy'
 import { writeAdminAudit } from '../../utils/adminAudit'
 
 export default defineEventHandler(async (event) => {
-  // 1. ตั้งค่า Header เพื่อรองรับการเรียกจากต่าง Domain (CORS)
-  setResponseHeaders(event, {
-    'Access-Control-Allow-Origin': 'http://localhost:3000',
-    'Access-Control-Allow-Credentials': 'true',
-  })
-
-  // ข้าม Preflight request (OPTIONS)
-  if (isPreflightRequest(event)) {
-    return null
-  }
+  setResponseHeader(event, 'Cache-Control', 'no-store')
 
   // 2. รับข้อมูลจาก Body
   const body = await readBody(event)
@@ -41,7 +32,7 @@ export default defineEventHandler(async (event) => {
     if (!users || users.length === 0) {
       throw createError({
         statusCode: 401,
-        statusMessage: 'Email address not found',
+        statusMessage: 'Invalid email or password',
       })
     }
 
@@ -68,7 +59,7 @@ export default defineEventHandler(async (event) => {
     if (!isPasswordCorrect) {
       throw createError({
         statusCode: 401,
-        statusMessage: 'Invalid password',
+        statusMessage: 'Invalid email or password',
       })
     }
 

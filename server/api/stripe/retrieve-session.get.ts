@@ -5,6 +5,7 @@ import { fulfillCheckoutSession } from '../../utils/checkoutFulfillment'
 
 export default defineEventHandler(async (event) => {
     setResponseHeader(event, 'Cache-Control', 'no-store')
+    await limitAccountAction(event, 'retrieve-session')
     const { session_id } = getQuery(event)
     if (typeof session_id !== 'string' || !session_id.startsWith('cs_')) {
         throw createError({ statusCode: 400, message: 'Missing or invalid session_id' })

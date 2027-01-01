@@ -34,9 +34,10 @@ export default defineEventHandler(async (event) => {
           data: rows 
       }
   } catch (error: any) {
-      throw createError({ 
-          statusCode: 500, 
-          message: `Database Error: ${error.message}` 
+      console.error('Orders load error:', error?.message)
+      throw createError({
+          statusCode: 500,
+          message: 'Unable to load orders',
       })
   }
 })

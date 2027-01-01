@@ -28,14 +28,30 @@ export default defineEventHandler(async (event) => {
             await connection.commit()
             return { success: true, revision: body.revision }
         }
+        let publishedVersion: number | null = null
         if (publishing) {
             const version = rows[0].published_version + 1
+            publishedVersion = version
             await connection.query('INSERT INTO website_page_versions (slug, version, content, published_by) VALUES (?, ?, ?, ?)', [slug, version, serialized, String(user.id)])
             await connection.query('UPDATE website_pages SET draft_content = ?, published_content = ?, published_version = ?, published_at = NOW(), revision = revision + 1 WHERE slug = ?', [serialized, serialized, version, slug])
         } else {
             await connection.query('UPDATE website_pages SET draft_content = ?, revision = revision + 1 WHERE slug = ?', [serialized, slug])
         }
-        await writeAdminAudit(connection, user, { action: publishing ? 'website_published' : 'website_draft_saved', details: { changes: [{ label: 'หน้าเว็บไซต์', after: slug }, { label: 'revision', after: body.revision + 1 }] } })
+        const auditChanges = publishing
+            ? [
+                { label: 'หน้าเว็บไซต์', after: slug },
+                { label: 'เวอร์ชันเผยแพร่', before: rows[0].published_version, after: publishedVersion },
+                { label: 'revision', before: body.revision, after: body.revision + 1 },
+            ]
+            : [
+                { label: 'หน้าเว็บไซต์', after: slug },
+                { label: 'เวอร์ชันเผยแพร่ปัจจุบัน', after: rows[0].published_version },
+                { label: 'revision (บันทึกร่าง)', before: body.revision, after: body.revision + 1 },
+            ]
+        await writeAdminAudit(connection, user, {
+            action: publishing ? 'website_published' : 'website_draft_saved',
+            details: { changes: auditChanges },
+        })
         await connection.commit()
         return { success: true, revision: body.revision + 1 }
     } catch (error) {

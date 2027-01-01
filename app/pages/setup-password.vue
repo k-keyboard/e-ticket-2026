@@ -5,12 +5,10 @@
         <a-card class="auth-card" :bordered="false" :loading="verifying">
             <div v-if="validToken">
                 <div class="auth-header">
-                    <div class="logo-circle">
-                        <span class="logo-text">YP</span>
-                    </div>
+                    <img src="/pwa-192x192.png" alt="Yi Peng Festival" class="auth-logo" />
                     <h1 class="brand-title">SET <span class="gold-text">PASSWORD</span></h1>
                     <p class="auth-subtitle">
-                        Setting up account for: <br />
+                        Set a password for your account: <br />
                         <strong class="gold-text">{{ email }}</strong>
                     </p>
                 </div>
@@ -52,7 +50,7 @@
                         :loading="loading"
                         class="login-button"
                     >
-                        COMPLETE REGISTRATION
+                        SET PASSWORD
                     </a-button>
                 </a-form>
             </div>
@@ -60,11 +58,11 @@
             <div v-else class="error-state">
                 <a-result status="error" title="Link Expired">
                     <template #subTitle>
-                        <span class="error-subtitle">This invitation link is no longer valid.</span>
+                        <span class="error-subtitle">This link is invalid or has expired.</span>
                     </template>
                     <template #extra>
                         <a-button type="primary" class="login-button" @click="navigateTo('/login')">
-                            Request New Link
+                            Back to Sign In
                         </a-button>
                     </template>
                 </a-result>
@@ -177,19 +175,12 @@ const handleSetup = async () => {
 .auth-header {
     text-align: center;
     margin-bottom: 24px;
-    .logo-circle {
-        width: 50px;
-        height: 50px;
-        background: $color-gold;
-        border-radius: 50%;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        margin: 0 auto 12px;
-        .logo-text {
-            font-weight: 900;
-            color: $color-night;
-        }
+    .auth-logo {
+        display: block;
+        width: 120px;
+        height: 120px;
+        object-fit: contain;
+        margin: 0 auto 16px;
     }
     .brand-title {
         font-size: 22px;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { History, Search, RotateCw } from 'lucide-vue-next'
+import { History, Search, RotateCw, FileSpreadsheet } from 'lucide-vue-next'
 import type { AuditAction } from '#shared/adminAudit'
 import { auditMutationLabels } from '#shared/adminAudit'
 
@@ -29,6 +29,11 @@ const error = ref('')
 const filterError = ref('')
 const retryPage = ref({ page: 1, pageSize: 10 })
 const hasLoaded = ref(false)
+const exportModalOpen = ref(false)
+const exportExtraQuery = computed(() => ({
+    actor: applied.value.actor.trim() || undefined,
+    action: applied.value.action || undefined,
+}))
 const labels: Record<AuditAction, string> = {
     ...auditMutationLabels,
     login: 'เข้าสู่ระบบ', logout: 'ออกจากระบบ', ticket_updated: 'แก้ไขตั๋ว', ticket_inclusions_updated: 'แก้ไขรายละเอียดตั๋ว',
@@ -95,6 +100,9 @@ onMounted(() => { void load() })
                 <a-typography-text type="secondary" class="sub-title">ประวัติการเข้าสู่ระบบและการแก้ไขที่บันทึกสำเร็จ เวลาเปิดหน้าแก้ไขบทความอาจรวมช่วงที่เปิดแท็บทิ้งไว้</a-typography-text>
             </div>
             <a-space class="header-actions">
+                <a-button class="admin-btn-reload" @click="exportModalOpen = true">
+                    <template #icon><FileSpreadsheet /></template> ส่งออก Excel
+                </a-button>
                 <a-button class="admin-btn-reload" aria-label="รีเฟรชประวัติกิจกรรม" :loading="busy" @click="load(1)"><template #icon><RotateCw /></template></a-button>
             </a-space>
         </div>
@@ -134,6 +142,16 @@ onMounted(() => { void load() })
             </template>
         </a-table>
         </a-card>
+        <AdminExportXlsxModal
+            v-model:open="exportModalOpen"
+            title="ส่งออกประวัติกิจกรรม (.xlsx)"
+            endpoint="/api/admin/audit-logs/export"
+            fallback-filename="audit_logs_export.xlsx"
+            default-preset="30d"
+            :initial-from="applied.from"
+            :initial-to="applied.to"
+            :extra-query="exportExtraQuery"
+        />
         <a-modal :open="!!selected" title="รายละเอียดกิจกรรม" @cancel="selected = null">
             <template #footer><a-button @click="selected = null">ปิด</a-button></template>
             <a-descriptions v-if="selected" :column="1" size="small" class="audit-details">

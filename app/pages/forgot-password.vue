@@ -1,13 +1,11 @@
 <template>
     <div class="auth-wrapper">
-        <NuxtLink to="/login" class="back-home"> <ArrowLeft /> Back to Login </NuxtLink>
+        <NuxtLink to="/login" class="back-home"> <ArrowLeft /> Back to Sign In </NuxtLink>
 
         <a-card class="auth-card" :bordered="false">
             <div class="auth-header">
-                <div class="logo-circle">
-                    <span class="logo-text">YP</span>
-                </div>
-                <h1 class="brand-title">RESET <span class="gold-text">KEY</span></h1>
+                <img src="/pwa-192x192.png" alt="Yi Peng Festival" class="auth-logo" />
+                <h1 class="brand-title">RESET <span class="gold-text">PASSWORD</span></h1>
                 <p class="auth-subtitle">Enter your email to receive a password reset link</p>
             </div>
 
@@ -21,7 +19,7 @@
                         { type: 'email', message: 'Please enter a valid email address!' },
                     ]"
                 >
-                    <a-input v-model:value.trim="form.email" placeholder="yourname@domain.com" size="large">
+                    <a-input v-model:value.trim="form.email" placeholder="you@example.com" size="large">
                         <template #prefix><Mail class="prefix-icon" /></template>
                     </a-input>
                 </a-form-item>
@@ -31,7 +29,7 @@
                 </a-button>
 
                 <div class="auth-footer">
-                    Remembered your password? <NuxtLink to="/login" class="gold-link">Back to Login</NuxtLink>
+                    Remember your password? <NuxtLink to="/login" class="gold-link">Sign in</NuxtLink>
                 </div>
             </a-form>
         </a-card>
@@ -105,19 +103,12 @@ const handleForgotPassword = async () => {
 .auth-header {
     text-align: center;
     margin-bottom: 24px;
-    .logo-circle {
-        width: 50px;
-        height: 50px;
-        background: $color-gold;
-        border-radius: 50%;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        margin: 0 auto 12px;
-        .logo-text {
-            font-weight: 900;
-            color: $color-night;
-        }
+    .auth-logo {
+        display: block;
+        width: 120px;
+        height: 120px;
+        object-fit: contain;
+        margin: 0 auto 16px;
     }
     .brand-title {
         font-size: 22px;

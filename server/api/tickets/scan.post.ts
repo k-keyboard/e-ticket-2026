@@ -74,12 +74,12 @@ export default defineEventHandler(async (event) => {
         return { success: true, ticket }
 
     } catch (error: any) {
-        // พ่น Error จริงออกมาที่ Terminal เพื่อให้เราแก้ได้ถูกจุด
-        console.error("Database Query Error:", error.message)
+        if (error?.statusCode && error.statusCode < 500) throw error
+        console.error("Ticket scan error:", error?.message)
 
         throw createError({
-            statusCode: error.statusCode || 500,
-            message: error.message || 'Internal Server Error'
+            statusCode: 500,
+            message: 'Internal Server Error',
         })
     }
 })
