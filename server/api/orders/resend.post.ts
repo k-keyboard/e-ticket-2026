@@ -43,9 +43,11 @@ export default defineEventHandler(async (event) => {
           message: 'Email has been resent' 
       }
   } catch (error: any) {
-      throw createError({ 
-          statusCode: 500, 
-          message: `Mailer Error: ${error.message}` 
+      if (error?.statusCode && error.statusCode < 500) throw error
+      console.error('Order email resend error:', error?.message)
+      throw createError({
+          statusCode: 500,
+          message: 'Unable to resend confirmation email',
       })
   }
 })

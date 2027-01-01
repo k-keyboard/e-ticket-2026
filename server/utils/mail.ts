@@ -26,7 +26,6 @@ export const sendConfirmationEmail = async (data: {
             user: process.env.SMTP_USER,
             pass: process.env.SMTP_PASS,
         },
-        tls: { rejectUnauthorized: false },
     })
 
     const siteUrl = process.env.PUBLIC_SITE_URL
@@ -113,7 +112,6 @@ export const sendTicketScannedEmail = async (data: {
             user: process.env.SMTP_USER,
             pass: process.env.SMTP_PASS,
         },
-        tls: { rejectUnauthorized: false },
     })
 
     const eventTitle = formatEmailEventName(data.eventName, data.eventYear)

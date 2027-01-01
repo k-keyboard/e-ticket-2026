@@ -99,6 +99,7 @@ export default defineNuxtConfig({
                         : [],
                     cleanupOutdatedCaches: true,
                     maximumFileSizeToCacheInBytes: 5242880,
+                    navigateFallback: undefined,
                 }
             }
         ],
@@ -143,17 +144,19 @@ export default defineNuxtConfig({
     },
 
     routeRules: {
+        '/**': {
+            headers: {
+                'X-Content-Type-Options': 'nosniff',
+                'X-Frame-Options': 'SAMEORIGIN',
+                'Referrer-Policy': 'strict-origin-when-cross-origin',
+                'Permissions-Policy': 'camera=(self), microphone=(), geolocation=()',
+            },
+        },
         '/api/**': useHostedDevApi ? {
             proxy: {
                 to: 'https://dev.yipengchiangmaifest.com/api/**',
                 fetchOptions: { redirect: 'manual' },
             },
-        } : {
-            cors: true,
-            headers: {
-                'Access-Control-Allow-Origin': process.env.PUBLIC_SITE_URL || '*',
-                'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
-            },
-        },
+        } : {},
     },
 })
