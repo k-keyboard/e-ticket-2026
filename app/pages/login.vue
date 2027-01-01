@@ -19,6 +19,7 @@ const loading = ref(false)
 const route = useRoute()
 const api = useApi()
 const authStore = useAuthStore()
+const { public: { appVersion } } = useRuntimeConfig()
 
 const handleLogin = async () => {
     if (!form.email || !form.password) {
@@ -84,6 +85,7 @@ const handleLogin = async () => {
                 <div class="auth-footer">
                     Don't have an account? <NuxtLink to="/register" class="gold-link">Create account</NuxtLink>
                 </div>
+                <div class="auth-version">v{{ appVersion }}</div>
             </a-form>
         </a-card>
     </div>
@@ -229,5 +231,14 @@ const handleLogin = async () => {
 :deep(.ant-input-affix-wrapper-focused) {
     border-color: $color-gold !important;
     box-shadow: 0 0 0 2px rgba($color-gold, 0.1) !important;
+}
+
+.auth-version {
+    margin-top: 14px;
+    text-align: center;
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    color: rgba(255, 255, 255, 0.38);
+    font-variant-numeric: tabular-nums;
 }
 </style>

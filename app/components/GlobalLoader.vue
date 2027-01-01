@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const { isLoading, progress } = useLoadingIndicator()
 const percentage = computed(() => Math.round(progress.value))
+const { public: { appVersion } } = useRuntimeConfig()
 </script>
 
 <template>
@@ -19,6 +20,7 @@ const percentage = computed(() => Math.round(progress.value))
                 </div>
                 <span class="global-loader__percentage" aria-hidden="true">{{ percentage }}%</span>
             </div>
+            <span class="global-loader__version" aria-hidden="true">v{{ appVersion }}</span>
         </div>
     </Transition>
 </template>
@@ -67,6 +69,18 @@ const percentage = computed(() => Math.round(progress.value))
 .global-loader__percentage {
     color: #f8fafc;
     font-variant-numeric: tabular-nums;
+}
+
+.global-loader__version {
+    position: fixed;
+    left: 50%;
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    color: rgb(248 250 252 / 45%);
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
 }
 
 .global-loader-fade-enter-active {

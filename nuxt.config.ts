@@ -1,5 +1,10 @@
 // nuxt.config.ts
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+
+const pkg = JSON.parse(
+    readFileSync(fileURLToPath(new URL('./package.json', import.meta.url)), 'utf-8')
+) as { version?: string }
 
 const useHostedDevApi = process.env.NODE_ENV === 'development' && process.env.DEV_HOSTING_API === '1'
 
@@ -115,7 +120,8 @@ export default defineNuxtConfig({
 
         public: {
             siteUrl: process.env.PUBLIC_SITE_URL || 'http://localhost:3000',
-            apiBase: process.env.NUXT_PUBLIC_API_BASE || 'http://localhost:3000'
+            apiBase: process.env.NUXT_PUBLIC_API_BASE || 'http://localhost:3000',
+            appVersion: process.env.NUXT_PUBLIC_APP_VERSION || pkg.version || '1.0.0',
         }
     },
 
